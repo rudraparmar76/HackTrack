@@ -34,7 +34,7 @@ select cron.schedule(
   '0 6 * * *',
   $$
   select net.http_post(
-    url := 'https://YOUR_BACKEND_URL/api/cron/reminder-dispatch',
+    url := 'https://hack-trackk-backend.vercel.app/api/cron/reminder-dispatch',
     headers := jsonb_build_object(
       'Authorization', 'Bearer YOUR_CRON_SECRET',
       'Content-Type', 'application/json'
@@ -50,7 +50,7 @@ select cron.schedule(
   '0 7 * * *',
   $$
   select net.http_post(
-    url := 'https://YOUR_BACKEND_URL/api/cron/daily-deadlines',
+    url := 'https://hack-trackk-backend.vercel.app/api/cron/daily-deadlines',
     headers := jsonb_build_object(
       'Authorization', 'Bearer YOUR_CRON_SECRET',
       'Content-Type', 'application/json'
