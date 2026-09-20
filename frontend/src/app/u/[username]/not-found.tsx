@@ -1,53 +1,108 @@
 import Link from "next/link";
-import { UserX, Home, Search } from "lucide-react";
+import { UserX, Home, Search, Heart } from "lucide-react";
 
 export default function ProfileNotFound() {
   return (
-    <div className="min-h-screen bg-[#0F1117] flex flex-col items-center justify-center p-6 relative overflow-hidden">
-      {/* Background aesthetic blobs */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[#EF9F27]/[0.05] rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-[300px] h-[300px] bg-[rgba(123,47,255,0.04)] rounded-full blur-[80px] pointer-events-none" />
+    <div
+      className="min-h-screen flex flex-col items-center justify-center p-6 relative overflow-hidden"
+      style={{ backgroundColor: "#FFEDD5" }}
+    >
+      {/* Background ambient blobs */}
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[100px] pointer-events-none"
+        style={{ backgroundColor: "rgba(244, 165, 115, 0.1)" }}
+      />
+      <div
+        className="absolute bottom-0 right-1/4 w-[300px] h-[300px] rounded-full blur-[80px] pointer-events-none"
+        style={{ backgroundColor: "rgba(176, 165, 209, 0.08)" }}
+      />
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full">
-        {/* Abstract 404 Icon Container */}
+        {/* Friendly icon container */}
         <div className="relative w-24 h-24 mb-8">
-          <div className="absolute inset-0 bg-[#EF9F27]/10 rounded-2xl rotate-3" />
-          <div className="absolute inset-0 bg-[#1A1F2E] border border-[#1E2330] rounded-2xl -rotate-3 backdrop-blur-sm flex items-center justify-center shadow-2xl">
-            <UserX className="w-10 h-10 text-[#EF9F27]" />
+          <div
+            className="absolute inset-0 rounded-3xl rotate-3"
+            style={{ backgroundColor: "rgba(244, 165, 115, 0.15)" }}
+          />
+          <div
+            className="absolute inset-0 rounded-3xl -rotate-3 flex items-center justify-center"
+            style={{
+              backgroundColor: "#ffffff",
+              boxShadow: "0 8px 24px rgba(244, 165, 115, 0.2)",
+            }}
+          >
+            <UserX className="w-10 h-10" style={{ color: "#F4A573" }} />
           </div>
         </div>
 
-        <h1 className="text-4xl font-bold text-[#E8EAF0] mb-3 tracking-tight">
-          Hacker Not Found
+        <h1
+          className="text-3xl font-bold mb-3 tracking-tight"
+          style={{
+            color: "#1B3A47",
+            fontFamily: "var(--font-nunito, Nunito, sans-serif)",
+          }}
+        >
+          Profile Not Found
         </h1>
-        
-        <p className="text-[#7A8099] mb-8 leading-relaxed">
-          We searched the mainframe but couldn&apos;t locate a public profile with that username. They might be in stealth mode, or the URL might be incorrect.
+
+        <p
+          className="mb-8 leading-relaxed"
+          style={{
+            color: "#5C6B7A",
+            fontFamily: "var(--font-nunito, Nunito, sans-serif)",
+          }}
+        >
+          We couldn&apos;t find a public profile with that username. They might
+          not have set one up yet, or the link might be incorrect.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-          <Link 
-            href="/discover" 
-            className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#1A1F2E] hover:bg-[#1E2330] border border-[#1E2330] hover:border-[#EF9F27]/30 text-[#E8EAF0] rounded-xl font-medium transition-all duration-200"
+          <Link
+            href="/discover"
+            className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold transition-all hover:-translate-y-0.5"
+            style={{
+              backgroundColor: "#ffffff",
+              color: "#1B3A47",
+              boxShadow: "0 4px 12px rgba(244, 165, 115, 0.12)",
+              fontFamily: "var(--font-nunito, Nunito, sans-serif)",
+            }}
           >
-            <Search className="w-4 h-4 text-[#EF9F27]" />
-            Find Hackers
+            <Search className="w-4 h-4" style={{ color: "#F4A573" }} />
+            Discover Hackathons
           </Link>
-          
-          <Link 
-            href="/" 
-            className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[rgba(123,47,255,0.12)] hover:bg-[rgba(123,47,255,0.2)] border border-[rgba(123,47,255,0.25)] text-[var(--purple-primary)] rounded-xl font-medium transition-all duration-200"
+
+          <Link
+            href="/"
+            className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold transition-all hover:-translate-y-0.5"
+            style={{
+              background: "linear-gradient(135deg, #F4A573, #F5867B)",
+              color: "#ffffff",
+              boxShadow: "0 4px 12px rgba(244, 165, 115, 0.3)",
+              fontFamily: "var(--font-nunito, Nunito, sans-serif)",
+            }}
           >
             <Home className="w-4 h-4" />
-            Home Base
+            Go Home
           </Link>
         </div>
 
-        {/* Decorative status code */}
-        <div className="mt-12 pt-8 border-t border-[#1E2330]/50 w-full flex items-center justify-center gap-3 opacity-50">
-          <span className="w-2 h-2 rounded-full bg-[#EF9F27] animate-pulse" />
-          <span className="text-xs font-mono text-[#7A8099] tracking-widest uppercase">
-            Error 404 • Profile Sync Failed
+        {/* Soft decorative element */}
+        <div
+          className="mt-12 pt-8 w-full flex items-center justify-center gap-3"
+          style={{
+            borderTop: "1px solid rgba(244, 165, 115, 0.15)",
+            opacity: 0.6,
+          }}
+        >
+          <Heart className="w-3 h-3" style={{ color: "#F4A573" }} />
+          <span
+            className="text-xs tracking-wide"
+            style={{
+              color: "#8C9BA8",
+              fontFamily: "var(--font-nunito, Nunito, sans-serif)",
+            }}
+          >
+            404 · Profile not found
           </span>
         </div>
       </div>
