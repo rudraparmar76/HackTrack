@@ -98,7 +98,7 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
           particleCount: 150,
           spread: 70,
           origin: { y: 0.6 },
-          colors: ['#FFD700', '#FFA500', '#7b2fff', '#00D4FF']
+          colors: ['#F4A573', '#9DB67A', '#B0A5D1', '#F5867B']
         });
       }
 
@@ -116,7 +116,7 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
   return (
     <div className="sticky top-0 z-40 relative pt-4 pb-2">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center">
-        <div className="flex items-center justify-center overflow-x-auto py-2 px-6 scrollbar-hide bg-[rgba(6,3,18,0.95)] border border-[rgba(123,47,255,0.3)] rounded-xl shadow-md">
+        <div className="flex items-center justify-center overflow-x-auto py-2.5 px-6 scrollbar-hide bg-white/90 backdrop-blur-md border border-[#F0D5BA] rounded-full shadow-sm">
           <div className="flex items-center min-w-max gap-1">
             {STAGES.map((stage, idx) => {
               const isCompleted = idx <= currentIndex;
@@ -124,31 +124,39 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
               const isPast = idx < currentIndex;
               
               let StatusIcon = Circle;
-              let iconColor = "text-[#454D66]";
-              let textColor = "text-[#7A8099]";
-              let bgColor = "bg-transparent";
+              let iconColor = "text-[#8C9BA8]";
+              let textColor = "text-[#5C6B7A]";
+              let pillBg = "hover:bg-[#FFF5EA]";
 
               if (isCompleted) {
                 StatusIcon = CheckCircle2;
-                iconColor = "text-[var(--purple-primary)]";
-                textColor = isCurrent ? "text-[#E8EAF0] font-bold" : "text-[#E8EAF0]";
+                iconColor = "text-[#9DB67A]";
+                textColor = "text-[#1B3A47] font-semibold";
+              }
+
+              if (isCurrent && stage.id !== "result") {
+                pillBg = "bg-[#FFE8D6] text-[#F4A573]";
+                textColor = "text-[#1B3A47] font-bold";
+                iconColor = "text-[#F4A573]";
               }
 
               // Special handling for result stage
               if (stage.id === "result" && isCompleted) {
                 if (currentStatus === "won") {
                   StatusIcon = Trophy;
-                  iconColor = "text-[#FFD700]";
-                  bgColor = "bg-[#FFD700]/10 border-[#FFD700]/30 shadow-[0_0_15px_rgba(255,215,0,0.15)]";
-                  textColor = "text-[#FFD700] font-bold";
+                  iconColor = "text-[#9DB67A]";
+                  pillBg = "bg-[#EAF3DE] text-[#9DB67A]";
+                  textColor = "text-[#2D5A27] font-bold";
                 } else if (currentStatus === "lost") {
                   StatusIcon = XCircle;
-                  iconColor = "text-[#EF4444]";
-                  textColor = "text-[#EF4444]";
+                  iconColor = "text-[#F5867B]";
+                  pillBg = "bg-[#FDE8E7] text-[#F5867B]";
+                  textColor = "text-[#C23B22] font-bold";
                 } else if (currentStatus === "withdrew") {
                   StatusIcon = LogOut;
-                  iconColor = "text-[#EF9F27]";
-                  textColor = "text-[#EF9F27]";
+                  iconColor = "text-[#B0A5D1]";
+                  pillBg = "bg-[#F3EBF9] text-[#6E59A8]";
+                  textColor = "text-[#503E7B] font-bold";
                 }
               }
 
@@ -157,20 +165,14 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
                   <button
                     onClick={() => handleStageClick(stage.id, idx)}
                     disabled={loading !== null}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-none font-mono transition-all border border-transparent whitespace-nowrap ${
-                      isCurrent && stage.id !== "result"
-                        ? "bg-[rgba(0,212,255,0.05)] border-l-2 border-l-[var(--cyan-accent)] text-[var(--cyan-accent)]"
-                        : "hover:bg-[rgba(123,47,255,0.05)] hover:border-l-2 hover:border-l-[rgba(123,47,255,0.3)]"
-                    } ${bgColor}`}
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${pillBg}`}
                   >
                     {loading === stage.id ? (
                       <Loader2 className={`w-3.5 h-3.5 animate-spin ${iconColor}`} />
                     ) : (
-                      <span className={`text-[#454D66] font-bold`}>
-                         {isCompleted ? "[x]" : "[ ]"}
-                      </span>
+                      <StatusIcon className={`w-3.5 h-3.5 ${iconColor}`} />
                     )}
-                    <span className={`text-xs tracking-wide uppercase ${textColor}`}>
+                    <span className={`tracking-wide capitalize ${textColor}`}>
                       {stage.id === "result" && isCompleted && currentStatus !== "submitted"
                         ? currentStatus
                         : stage.label}
@@ -178,9 +180,7 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
                   </button>
 
                   {idx < STAGES.length - 1 && (
-                    <span className={`mx-2 text-xs font-mono ${isPast ? "text-[var(--cyan-accent)]/50" : "text-[#454D66]"}`}>
-                      {">"}
-                    </span>
+                    <ChevronRight className={`w-3.5 h-3.5 mx-1 ${isPast ? "text-[#F4A573]" : "text-[#D5C2AF]"}`} />
                   )}
                 </div>
               );
@@ -190,10 +190,10 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
       </div>
 
       <Dialog open={resultDialogOpen} onOpenChange={setResultDialogOpen}>
-        <DialogContent className="bg-[#0a0520] border-[rgba(123,47,255,0.2)] sm:max-w-md">
+        <DialogContent className="bg-white border-[#F0D5BA] sm:max-w-md rounded-2xl shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-[#E8EAF0] pixel text-sm">HACKATHON RESULT</DialogTitle>
-            <DialogDescription className="text-[#7A8099]">
+            <DialogTitle className="text-[#1B3A47] font-bold text-lg">Hackathon Result</DialogTitle>
+            <DialogDescription className="text-[#5C6B7A]">
               How did the hackathon go? Update your final status.
             </DialogDescription>
           </DialogHeader>
@@ -201,36 +201,36 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
           <div className="grid grid-cols-3 gap-3 py-4">
             <button
               onClick={() => setResultType("won")}
-              className={`flex flex-col items-center justify-center gap-2 p-4 rounded-xl border transition-all ${
+              className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border transition-all ${
                 resultType === "won"
-                  ? "bg-[#FFD700]/10 border-[#FFD700] text-[#FFD700] shadow-[0_0_15px_rgba(255,215,0,0.2)]"
-                  : "bg-[rgba(6,3,18,0.5)] border-[rgba(123,47,255,0.2)] text-[#7A8099] hover:border-[var(--cyan-accent)]"
+                  ? "bg-[#EAF3DE] border-[#9DB67A] text-[#2D5A27] shadow-sm font-semibold"
+                  : "bg-[#FFF9F3] border-[#F0D5BA] text-[#5C6B7A] hover:border-[#9DB67A]"
               }`}
             >
-              <Trophy className="w-6 h-6" />
-              <span className="font-mono font-medium text-sm">Won</span>
+              <Trophy className="w-6 h-6 text-[#9DB67A]" />
+              <span className="font-medium text-sm">Won</span>
             </button>
             <button
               onClick={() => setResultType("lost")}
-              className={`flex flex-col items-center justify-center gap-2 p-4 rounded-xl border transition-all ${
+              className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border transition-all ${
                 resultType === "lost"
-                  ? "bg-red-500/10 border-red-500 text-red-400"
-                  : "bg-[rgba(6,3,18,0.5)] border-[rgba(123,47,255,0.2)] text-[#7A8099] hover:border-[var(--cyan-accent)]"
+                  ? "bg-[#FDE8E7] border-[#F5867B] text-[#C23B22] shadow-sm font-semibold"
+                  : "bg-[#FFF9F3] border-[#F0D5BA] text-[#5C6B7A] hover:border-[#F5867B]"
               }`}
             >
-              <XCircle className="w-6 h-6" />
-              <span className="font-mono font-medium text-sm">Lost</span>
+              <XCircle className="w-6 h-6 text-[#F5867B]" />
+              <span className="font-medium text-sm">Lost</span>
             </button>
             <button
               onClick={() => setResultType("withdrew")}
-              className={`flex flex-col items-center justify-center gap-2 p-4 rounded-xl border transition-all ${
+              className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border transition-all ${
                 resultType === "withdrew"
-                  ? "bg-[#EF9F27]/10 border-[#EF9F27] text-[#EF9F27]"
-                  : "bg-[rgba(6,3,18,0.5)] border-[rgba(123,47,255,0.2)] text-[#7A8099] hover:border-[var(--cyan-accent)]"
+                  ? "bg-[#F3EBF9] border-[#B0A5D1] text-[#503E7B] shadow-sm font-semibold"
+                  : "bg-[#FFF9F3] border-[#F0D5BA] text-[#5C6B7A] hover:border-[#B0A5D1]"
               }`}
             >
-              <LogOut className="w-6 h-6" />
-              <span className="font-mono font-medium text-sm">Withdrew</span>
+              <LogOut className="w-6 h-6 text-[#B0A5D1]" />
+              <span className="font-medium text-sm">Withdrew</span>
             </button>
           </div>
 
@@ -240,36 +240,32 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
               animate={{ opacity: 1, height: "auto" }}
               className="space-y-3"
             >
-              <label className="text-sm font-medium font-mono text-[#E8EAF0]">
+              <label className="text-sm font-medium text-[#1B3A47]">
                 What place did you finish? (Optional)
               </label>
               <Input
                 placeholder="e.g. 1st Place, Best UI/UX"
                 value={placement}
                 onChange={(e) => setPlacement(e.target.value)}
-                className="bg-[rgba(6,3,18,0.5)] border-[rgba(123,47,255,0.2)] font-mono text-[#E8EAF0] focus-visible:ring-[#FFD700]/30 focus-visible:border-[#FFD700]"
+                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573] focus-visible:border-[#F4A573]"
               />
             </motion.div>
           )}
 
-          <DialogFooter className="mt-4">
+          <DialogFooter className="mt-4 gap-2">
             <Button
               variant="outline"
               onClick={() => setResultDialogOpen(false)}
-              className="border-[rgba(123,47,255,0.3)] text-[#7A8099] hover:bg-[rgba(123,47,255,0.1)] hover:text-[#E8EAF0] font-mono"
+              className="border-[#F0D5BA] text-[#5C6B7A] hover:bg-[#FFF5EA] hover:text-[#1B3A47] rounded-full"
             >
               Cancel
             </Button>
             <Button
               onClick={submitResult}
               disabled={!resultType || loading === "result"}
-              className={`font-mono ${
-                resultType === "won" 
-                  ? "bg-[#FFD700] hover:bg-[#FFD700]/90 text-black font-bold shadow-[0_0_10px_rgba(255,215,0,0.5)]" 
-                  : "bg-[var(--cyan-accent)] hover:bg-[var(--cyan-accent)]/90 text-black shadow-[0_0_10px_rgba(0,212,255,0.5)]"
-              }`}
+              className="bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium rounded-full shadow-sm hover:shadow"
             >
-              {loading === "result" ? <Loader2 className="w-4 h-4 animate-spin" /> : "SAVE RESULT"}
+              {loading === "result" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save Result"}
             </Button>
           </DialogFooter>
         </DialogContent>

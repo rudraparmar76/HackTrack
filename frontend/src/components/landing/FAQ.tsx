@@ -1,32 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 const faqs = [
   {
     q: "What platforms does the scraper support?",
-    a: "Currently Devfolio, Unstop, and Devpost. Dorahacks and MLH support are in active development.",
+    a: "Currently Devfolio, Unstop, and Devpost. Dorahacks and MLH support are actively being developed.",
   },
   {
     q: "Is HackTrack free to use?",
-    a: "Yes, completely free. No credit card, no paywalls. We may introduce optional Pro features in the future.",
+    a: "Yes, completely free. No credit card, no hidden paywalls. Built to support developers everywhere.",
   },
   {
     q: "How accurate is the auto-scraper?",
-    a: "Structured data (dates, prizes) is pulled directly from platform APIs and Next.js __NEXT_DATA__ — typically 95%+ accurate. For complex pages, we fall back to smart regex.",
+    a: "Structured dates, prize pools, and tracks are pulled directly from platform APIs with high precision so you never miss an official detail.",
   },
   {
-    q: "Can I use HackTrack for team hackathons?",
-    a: "Absolutely. Invite teammates via email to share a hackathon workspace. Everyone sees the same kanban, notes, and deadlines.",
+    q: "Can I use HackTrack with my hackathon team?",
+    a: "Absolutely! You can invite your teammates via email to collaborate on a shared workspace with live deadlines and a shared kanban board.",
   },
   {
-    q: "Does HackTrack work for in-person hackathons?",
-    a: "Yes. The Discover feed supports city-based filtering — find hackathons in Mumbai, Bangalore, Delhi, and 30+ cities.",
+    q: "Does HackTrack work for in-person local events?",
+    a: "Yes, the Discover feed allows you to filter hackathons by location, city, or remote participation.",
   },
   {
-    q: "How do I get the AI idea generator to work?",
-    a: "Add at least one problem statement or track to your hackathon. The AI reads those and generates 4 tailored project ideas using Groq's LLaMA 3.3 70B model.",
+    q: "How does the AI idea generator work?",
+    a: "Simply attach a problem statement or track theme, and our gentle Groq LLaMA integration generates thoughtfully tailored project proposals.",
   },
 ];
 
@@ -36,8 +36,8 @@ const container = {
 };
 
 const item = {
-  hidden: { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
+  hidden: { opacity: 0, y: 15 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.25, 1, 0.5, 1] } },
 };
 
 export default function FAQ() {
@@ -45,41 +45,69 @@ export default function FAQ() {
 
   return (
     <motion.section
-      className="faq-section"
+      className="faq-section max-w-4xl mx-auto my-16 px-6"
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: "-100px" }}
+      viewport={{ once: true, margin: "-80px" }}
       variants={container}
     >
-      <motion.p variants={item} className="terminal-prefix">
-        $ ./FAQ<span className="cursor" />
-      </motion.p>
+      <div className="text-center mb-10">
+        <motion.span
+          variants={item}
+          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-pill bg-[#B0A5D1]/20 text-[#1B3A47] text-xs font-semibold tracking-wider uppercase mb-3"
+        >
+          Common Questions
+        </motion.span>
+        <motion.h2
+          variants={item}
+          className="text-3xl sm:text-4xl font-display font-bold text-[#1B3A47]"
+        >
+          Everything you might want to know
+        </motion.h2>
+        <motion.p
+          variants={item}
+          className="font-script text-2xl text-[#5C6B7A] mt-1"
+        >
+          Clear answers, zero confusion
+        </motion.p>
+      </div>
 
-      <div className="faq-list">
+      <div className="faq-list space-y-4">
         {faqs.map((faq, i) => (
           <motion.div
             key={i}
             variants={item}
-            className="faq-item"
+            className="faq-item rounded-3xl bg-white border border-[#F4A573]/25 p-6 shadow-warm-sm cursor-pointer transition-all duration-300 hover:shadow-warm hover:border-[#F4A573]"
             onClick={() => setOpen(open === i ? null : i)}
           >
-            <div className="faq-question">
-              <div className="faq-question-left">
-                <span className="faq-index">[{i + 1}]</span>
-                <span className="faq-q-text">{faq.q}</span>
+            <div className="faq-question flex items-center justify-between gap-4">
+              <div className="faq-question-left flex items-center gap-4">
+                <span className="faq-index w-8 h-8 rounded-full bg-[#F4A573]/15 text-[#F4A573] font-bold text-xs flex items-center justify-center flex-shrink-0">
+                  0{i + 1}
+                </span>
+                <span className="faq-q-text text-base sm:text-lg font-bold text-[#1B3A47]">
+                  {faq.q}
+                </span>
               </div>
-              <span className="faq-toggle">{open === i ? "−" : "+"}</span>
+              <span className="faq-toggle text-[#F4A573] text-2xl font-bold flex-shrink-0">
+                {open === i ? "−" : "+"}
+              </span>
             </div>
-            <div
-              className="faq-answer"
-              style={{
-                maxHeight: open === i ? 300 : 0,
-                opacity: open === i ? 1 : 0,
-                padding: open === i ? "12px 0 12px 32px" : "0 0 0 32px",
-              }}
-            >
-              {faq.a}
-            </div>
+            <AnimatePresence>
+              {open === i && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.35, ease: "easeInOut" }}
+                  className="overflow-hidden"
+                >
+                  <p className="faq-answer text-sm sm:text-base text-[#5C6B7A] leading-relaxed pt-4 pl-12">
+                    {faq.a}
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
         ))}
       </div>

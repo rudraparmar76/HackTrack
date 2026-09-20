@@ -1,71 +1,30 @@
 "use client";
 
+import React from "react";
 import { motion } from "framer-motion";
-import dynamic from "next/dynamic";
 import Link from "next/link";
-
-const StarCanvas = dynamic(() => import("./StarCanvas"), { ssr: false });
+import Mascot from "./Mascot";
 
 const stagger = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.15 } },
+  visible: { transition: { staggerChildren: 0.12 } },
 };
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 1, 0.5, 1] } },
 };
 
 export default function Hero() {
   return (
     <section className="hero-section">
-      <StarCanvas />
-
-      {/* Circuit board trace pattern overlay */}
-      <svg
-        className="absolute inset-0 w-full h-full z-[2] pointer-events-none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <defs>
-          <pattern
-            id="circuit-pattern"
-            x="0"
-            y="0"
-            width="120"
-            height="120"
-            patternUnits="userSpaceOnUse"
-          >
-            {/* Horizontal traces */}
-            <line x1="0" y1="30" x2="50" y2="30" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            <line x1="70" y1="30" x2="120" y2="30" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            <line x1="0" y1="90" x2="40" y2="90" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            <line x1="80" y1="90" x2="120" y2="90" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            {/* Vertical traces */}
-            <line x1="30" y1="0" x2="30" y2="50" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            <line x1="90" y1="40" x2="90" y2="120" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            <line x1="60" y1="0" x2="60" y2="30" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            <line x1="60" y1="60" x2="60" y2="120" stroke="rgba(123,47,255,0.08)" strokeWidth="1" />
-            {/* Nodes at junctions */}
-            <rect x="28" y="28" width="4" height="4" fill="rgba(123,47,255,0.12)" />
-            <rect x="58" y="28" width="4" height="4" fill="rgba(123,47,255,0.12)" />
-            <rect x="88" y="28" width="4" height="4" fill="rgba(123,47,255,0.10)" />
-            <rect x="28" y="88" width="4" height="4" fill="rgba(123,47,255,0.10)" />
-            <rect x="58" y="58" width="4" height="4" fill="rgba(123,47,255,0.14)" />
-            <rect x="88" y="88" width="4" height="4" fill="rgba(123,47,255,0.12)" />
-            {/* Diagonal trace */}
-            <line x1="50" y1="30" x2="60" y2="60" stroke="rgba(123,47,255,0.06)" strokeWidth="1" />
-            <line x1="40" y1="90" x2="60" y2="60" stroke="rgba(123,47,255,0.06)" strokeWidth="1" />
-            {/* Extra connector */}
-            <line x1="70" y1="30" x2="90" y2="40" stroke="rgba(123,47,255,0.06)" strokeWidth="1" />
-            <line x1="80" y1="90" x2="90" y2="80" stroke="rgba(123,47,255,0.06)" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#circuit-pattern)" />
-      </svg>
-
-      {/* Nebula layers */}
+      {/* Background Soft Pastel Blobs & Gradients */}
       <div className="hero-nebula" />
+
+      {/* Floating decorative soft pastels */}
+      <div className="absolute top-24 left-[10%] w-72 h-72 rounded-full bg-[#B0A5D1]/20 blur-3xl pointer-events-none -z-10 anim-float" />
+      <div className="absolute top-36 right-[12%] w-80 h-80 rounded-full bg-[#9DB67A]/20 blur-3xl pointer-events-none -z-10 anim-breathe" />
+      <div className="absolute bottom-32 left-[20%] w-64 h-64 rounded-full bg-[#F5867B]/20 blur-3xl pointer-events-none -z-10" />
 
       <motion.div
         className="hero-content"
@@ -73,62 +32,77 @@ export default function Hero() {
         initial="hidden"
         animate="visible"
       >
-        {/* Eyebrow */}
-        <motion.div variants={fadeUp} className="hero-eyebrow">
-          Code With Purpose • Innovate, Collaborate, Dominate
+        {/* Mascot with warm greeting speech bubble */}
+        <motion.div variants={fadeUp} className="mb-6">
+          <Mascot
+            size={150}
+            mood="calm"
+            showSpeechBubble={true}
+            speechText="Take a moment. We'll wait."
+          />
         </motion.div>
 
-        {/* Title */}
-        <motion.h1 variants={fadeUp} className="hero-title glitch">
-          <span style={{ color: "#fff" }}>HACK</span>
+        {/* Friendly Eyebrow Pill */}
+        <motion.div variants={fadeUp} className="hero-eyebrow">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#9DB67A]" />
+          <span>Mindful Hackathon Workspace</span>
+          <span className="text-[#5C6B7A]">•</span>
+          <span className="font-script text-base text-[#F4A573]">stress-free tracking</span>
+        </motion.div>
+
+        {/* Friendly Display Title */}
+        <motion.h1 variants={fadeUp} className="hero-title">
+          <span>Hackathons without</span>
           <br />
-          <span style={{ color: "var(--purple-primary)" }}>TRACK</span>
+          <span className="text-[#F4A573]">the burnout.</span>
         </motion.h1>
 
-        <motion.p variants={fadeUp} className="hero-tagline">
-          Your All-In-One Hackathon Command Center
+        {/* Script Accent Subtitle */}
+        <motion.p variants={fadeUp} className="font-script text-2xl sm:text-3xl text-[#5C6B7A] -mt-2 mb-4">
+          breathe in… gather your team… build something kind
         </motion.p>
 
         {/* Description */}
         <motion.p variants={fadeUp} className="hero-description">
-          From discovering the perfect hackathon to tracking deadlines,
-          building your team, and bringing home the trophy — HackTrack
-          has your entire journey covered.
+          From finding the right event to organizing deadlines and sharing your wins,
+          HackTrack brings gentle clarity to every stage of your hackathon sprint.
         </motion.p>
 
-        {/* CTA Buttons */}
+        {/* Pill Buttons */}
         <motion.div variants={fadeUp} className="hero-cta-row">
           <Link href="/login" className="btn-primary-lg">
-            Start Tracking →
+            Start Your Journey →
           </Link>
           <Link href="/discover" className="btn-ghost-lg">
-            Explore Hackathons
+            Explore Peaceful Events
           </Link>
         </motion.div>
 
-        {/* Live stats */}
+        {/* Calm Stats Bar */}
         <motion.div variants={fadeUp} className="hero-stats">
           <span className="inline-flex items-center gap-2">
-            <span className="live-dot" />
-            <span className="stat-number">247</span> hackathons tracked live
+            <span className="w-2.5 h-2.5 rounded-full bg-[#9DB67A] animate-pulse" />
+            <span className="stat-number">240+</span> active hackathons
           </span>
-          <span className="stat-separator">·</span>
-          <span>⚡ <span className="stat-number">3</span> platforms synced</span>
-          <span className="stat-separator">·</span>
-          <span>🏆 <span className="stat-number">50+</span> wins recorded</span>
+          <span className="stat-separator">•</span>
+          <span>🌱 <span className="stat-number">3</span> platforms unified</span>
+          <span className="stat-separator">•</span>
+          <span>✨ <span className="stat-number">100%</span> peaceful focus</span>
         </motion.div>
       </motion.div>
 
-      {/* Mountains */}
-      <div className="hero-mountains">
-        <svg viewBox="0 0 1440 180" preserveAspectRatio="none" width="100%" height="180">
-          <polygon
-            points="0,180 0,140 80,90 160,120 240,60 320,100 400,40 500,80 600,20 700,70 800,30 900,90 1000,50 1100,110 1200,70 1300,120 1380,85 1440,100 1440,180"
-            fill="#0d0525"
-          />
-          <polygon
-            points="0,180 0,160 100,130 200,150 350,110 450,140 600,105 750,135 900,115 1050,145 1200,120 1350,150 1440,130 1440,180"
-            fill="#060315"
+      {/* Gentle Rolling Hills / Wave */}
+      <div className="w-full line-none leading-none z-10 -mb-1">
+        <svg
+          viewBox="0 0 1440 120"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="w-full h-16 sm:h-24 text-white/55"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0,40 C320,110 540,10 920,60 C1200,100 1340,30 1440,50 L1440,120 L0,120 Z"
+            fill="currentColor"
           />
         </svg>
       </div>

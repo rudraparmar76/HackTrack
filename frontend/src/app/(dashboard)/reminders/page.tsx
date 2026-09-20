@@ -79,7 +79,7 @@ export default function RemindersPage() {
     setNewMessage(""); setNewDate(""); setNewHackathonId(""); setNewType("in-app");
     setShowAdd(false);
     fetchReminders();
-    toast({ title: "Reminder created" });
+    toast({ title: "Reminder created", description: "You will be gently notified when it's time." });
   };
 
   const deleteReminder = async (id: string) => {
@@ -92,88 +92,114 @@ export default function RemindersPage() {
   const past = reminders.filter((r) => r.sent || new Date(r.remind_at) <= new Date());
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
-          <div className="dash-terminal mb-2">
-            <span>$ crontab -l</span>
-            <span className="cursor"></span>
-          </div>
-          <h1 className="dash-heading">Reminders</h1>
-          <p className="text-sm text-[#8888bb] mt-2 mono">Stay on top of your hackathon deadlines</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display">Reminders</h1>
+          <p className="text-sm text-[#5C6B7A] mt-1">Stay mindful and on top of your hackathon milestones.</p>
         </div>
         <Dialog open={showAdd} onOpenChange={setShowAdd}>
           <DialogTrigger asChild>
-            <Button className="gap-2 font-mono text-xs hover:opacity-90 transition-opacity shadow-none" style={{ background: "var(--purple-primary)", color: "white" }}><Plus className="w-4 h-4" /> New Reminder</Button>
+            <Button className="gap-2 text-xs font-medium rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white shadow-sm px-4 h-9">
+              <Plus className="w-4 h-4" /> New Reminder
+            </Button>
           </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Create Reminder</DialogTitle></DialogHeader>
+          <DialogContent className="bg-white border-[#F0D5BA] rounded-3xl p-6 sm:p-8 shadow-xl">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold text-[#1B3A47]">Create Reminder</DialogTitle>
+            </DialogHeader>
             <div className="space-y-4 pt-2">
-              <div className="space-y-2">
-                <Label>Hackathon</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#1B3A47]">Hackathon</Label>
                 <Select value={newHackathonId} onValueChange={setNewHackathonId}>
-                  <SelectTrigger><SelectValue placeholder="Select hackathon" /></SelectTrigger>
-                  <SelectContent>
-                    {hackathons.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
+                  <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl">
+                    <SelectValue placeholder="Select hackathon" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
+                    {hackathons.map((h) => <SelectItem key={h.id} value={h.id} className="hover:bg-[#FFF5EA] text-[#1B3A47]">{h.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Message</Label>
-                <Input value={newMessage} onChange={(e) => setNewMessage(e.target.value)} placeholder="What should we remind you about?" />
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#1B3A47]">Message</Label>
+                <Input
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  placeholder="What should we remind you about?"
+                  className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
+                />
               </div>
-              <div className="space-y-2">
-                <Label>Remind At</Label>
-                <Input type="datetime-local" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="font-mono" />
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#1B3A47]">Remind At</Label>
+                <Input
+                  type="datetime-local"
+                  value={newDate}
+                  onChange={(e) => setNewDate(e.target.value)}
+                  className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl focus-visible:ring-[#F4A573]"
+                />
               </div>
-              <div className="space-y-2">
-                <Label>Type</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#1B3A47]">Type</Label>
                 <Select value={newType} onValueChange={setNewType}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="in-app">In-App</SelectItem>
-                    <SelectItem value="email">Email</SelectItem>
-                    <SelectItem value="both">Both</SelectItem>
+                  <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
+                    <SelectItem value="in-app" className="hover:bg-[#FFF5EA] text-[#1B3A47]">In-App Notification</SelectItem>
+                    <SelectItem value="email" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Email</SelectItem>
+                    <SelectItem value="both" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Both</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <Button onClick={addReminder} className="w-full">Create Reminder</Button>
+              <Button
+                onClick={addReminder}
+                className="w-full bg-[#F4A573] hover:bg-[#F2945B] text-white rounded-full font-medium h-10 mt-2 shadow-sm"
+              >
+                Create Reminder
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
       {loading ? (
-        <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="hack-card rounded-xl h-20 animate-pulse" />)}</div>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => <div key={i} className="rounded-2xl bg-white/60 border border-[#F0D5BA] h-20 animate-pulse" />)}
+        </div>
       ) : (
         <>
           {upcoming.length > 0 && (
-            <div>
-              <h2 className="text-sm font-medium text-[#7A8099] mb-3 flex items-center gap-2">
-                <Clock className="w-4 h-4" /> Upcoming ({upcoming.length})
+            <div className="space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#8C9BA8] flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-[#F4A573]" /> Upcoming ({upcoming.length})
               </h2>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {upcoming.map((r, i) => (
                   <motion.div
                     key={r.id}
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.05 }}
-                    className="hack-card dash-card-glow rounded-xl p-4 flex items-center gap-4"
+                    className="rounded-2xl p-4 bg-white border border-[#F0D5BA] shadow-sm flex items-center gap-4 hover:border-[#F4A573] transition-all"
                   >
-                    <div className="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center shrink-0">
-                      <Bell className="w-5 h-5 text-purple-400" />
+                    <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center shrink-0 border border-[#F0D5BA]">
+                      <Bell className="w-5 h-5 text-[#F4A573]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#E8EAF0]">{r.message}</p>
-                      <div className="flex items-center gap-2 text-xs text-[#7A8099] mt-0.5">
-                        <Calendar className="w-3 h-3" />
-                        <span className="font-mono">{formatDate(r.remind_at)}</span>
+                      <p className="text-sm font-semibold text-[#1B3A47]">{r.message}</p>
+                      <div className="flex items-center gap-2 text-xs text-[#5C6B7A] mt-0.5">
+                        <Calendar className="w-3 h-3 text-[#8C9BA8]" />
+                        <span>{formatDate(r.remind_at)}</span>
                         {r.hackathons && <span>· {(r.hackathons as any).name}</span>}
-                        <span className="px-1.5 py-0.5 rounded bg-[#151820] text-[10px] font-mono border border-[#1E2330]">{r.type}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFF0E6] text-[#E07A3E] text-[10px] font-medium border border-[#F4A573]/20 capitalize">
+                          {r.type}
+                        </span>
                       </div>
                     </div>
-                    <button onClick={() => deleteReminder(r.id)} className="text-[#454D66] hover:text-red-400 transition-colors p-1">
+                    <button
+                      onClick={() => deleteReminder(r.id)}
+                      className="text-[#8C9BA8] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-all p-2 rounded-full"
+                    >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </motion.div>
@@ -183,21 +209,24 @@ export default function RemindersPage() {
           )}
 
           {past.length > 0 && (
-            <div>
-              <h2 className="text-sm font-medium text-[#7A8099] mb-3 flex items-center gap-2">
-                <CheckCircle className="w-4 h-4" /> Past ({past.length})
+            <div className="space-y-3 pt-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#8C9BA8] flex items-center gap-2">
+                <CheckCircle className="w-3.5 h-3.5 text-[#9DB67A]" /> Completed & Past ({past.length})
               </h2>
-              <div className="space-y-2 opacity-60">
+              <div className="space-y-2 opacity-75">
                 {past.map((r) => (
-                  <div key={r.id} className="hack-card rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-lg bg-[#454D66]/15 flex items-center justify-center shrink-0">
-                      <CheckCircle className="w-5 h-5 text-[#454D66]" />
+                  <div key={r.id} className="rounded-2xl p-4 bg-white/70 border border-[#F0D5BA] flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-[#EAF3DE] flex items-center justify-center shrink-0 border border-[#9DB67A]/30">
+                      <CheckCircle className="w-5 h-5 text-[#9DB67A]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#7A8099]">{r.message}</p>
-                      <p className="text-xs text-[#454D66] font-mono">{formatDate(r.remind_at)}</p>
+                      <p className="text-sm font-medium text-[#5C6B7A] line-through">{r.message}</p>
+                      <p className="text-xs text-[#8C9BA8]">{formatDate(r.remind_at)}</p>
                     </div>
-                    <button onClick={() => deleteReminder(r.id)} className="text-[#454D66] hover:text-red-400 transition-colors p-1">
+                    <button
+                      onClick={() => deleteReminder(r.id)}
+                      className="text-[#8C9BA8] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-all p-2 rounded-full"
+                    >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -207,11 +236,13 @@ export default function RemindersPage() {
           )}
 
           {reminders.length === 0 && (
-            <div className="text-center py-20">
-              <Bell className="w-16 h-16 text-[#1E2330] mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-[#E8EAF0] mb-1">No reminders yet</h3>
-              <p className="text-sm text-[#7A8099]">
-                Reminders are auto-created when you add a hackathon with deadlines.
+            <div className="text-center py-20 bg-white rounded-3xl border border-[#F0D5BA] p-8">
+              <div className="w-16 h-16 rounded-full bg-[#FFE8D6] flex items-center justify-center mx-auto mb-4 border border-[#F0D5BA]">
+                <Bell className="w-8 h-8 text-[#F4A573]" />
+              </div>
+              <h3 className="text-lg font-bold text-[#1B3A47] mb-1">No reminders yet</h3>
+              <p className="text-sm text-[#5C6B7A] max-w-sm mx-auto">
+                Reminders are created automatically when you track a hackathon, or you can add custom ones anytime.
               </p>
             </div>
           )}

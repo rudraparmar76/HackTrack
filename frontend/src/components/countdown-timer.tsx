@@ -53,24 +53,24 @@ export default function CountdownTimer({
 
   if (!deadline || !time) {
     return (
-      <span className="text-[10px] text-[#454D66] font-mono">TBD</span>
+      <span className="text-[10px] text-[#8C9BA8] font-sans font-semibold">TBD</span>
     );
   }
 
   const resolvedVariant = variant === "auto" ? autoVariant(deadline) : variant;
 
   const variantStyles = {
-    danger: "text-red-400",
-    warning: "text-[#EF9F27]",
-    normal: "text-[#7A8099]",
+    danger: "text-[#F5867B]",
+    warning: "text-[#F4A573]",
+    normal: "text-[#5C6B7A]",
   };
 
   // Overdue
   if (time.overdue) {
     return (
       <div className={`flex items-center gap-1.5 ${compact ? "" : "flex-col items-start"}`}>
-        {label && <span className="text-[10px] text-[#454D66] line-through">{label}</span>}
-        <span className="text-[10px] font-mono text-[#454D66]">Overdue</span>
+        {label && <span className="text-[10px] text-[#8C9BA8] line-through">{label}</span>}
+        <span className="text-[10px] font-sans font-semibold text-[#8C9BA8]">Overdue</span>
       </div>
     );
   }
@@ -79,8 +79,8 @@ export default function CountdownTimer({
   if (time.total <= 60 * 60 * 1000) {
     return (
       <div className={`flex items-center gap-1.5 ${compact ? "" : "flex-col items-start"}`}>
-        {label && <span className="text-[10px] text-[#454D66]">{label}</span>}
-        <span className="text-[10px] font-mono text-red-400 animate-pulse font-bold">
+        {label && <span className="text-[10px] text-[#8C9BA8]">{label}</span>}
+        <span className="text-[10px] font-sans font-bold text-[#F5867B] animate-pulse">
           Due today!
         </span>
       </div>
@@ -95,7 +95,7 @@ export default function CountdownTimer({
 
   if (compact) {
     return (
-      <span className={`text-[10px] font-mono font-semibold ${variantStyles[resolvedVariant]}`}>
+      <span className={`text-[10px] font-sans font-bold ${variantStyles[resolvedVariant]}`}>
         {display}
       </span>
     );
@@ -103,8 +103,8 @@ export default function CountdownTimer({
 
   return (
     <div className="flex flex-col items-start gap-0.5">
-      {label && <span className="text-[10px] text-[#454D66]">{label}</span>}
-      <span className={`text-xs font-mono font-semibold tabular-nums ${variantStyles[resolvedVariant]}`}>
+      {label && <span className="text-[10px] text-[#8C9BA8]">{label}</span>}
+      <span className={`text-xs font-sans font-bold tabular-nums ${variantStyles[resolvedVariant]}`}>
         {display}
       </span>
     </div>

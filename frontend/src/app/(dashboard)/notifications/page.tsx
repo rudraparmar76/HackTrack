@@ -44,42 +44,62 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <div className="dash-terminal mb-2">
-            <span>$ tail -f ALERTS</span>
-            <span className="cursor"></span>
-          </div>
-          <h1 className="dash-heading">Notifications</h1>
-          <p className="text-sm text-[#8888bb] mt-2 mono">{unread.length} unread</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display">Notifications</h1>
+          <p className="text-sm text-[#5C6B7A] mt-1 font-medium">
+            {unread.length > 0 ? (
+              <span className="inline-flex items-center gap-1.5 text-[#F4A573]">
+                <span className="w-2 h-2 rounded-full bg-[#F4A573]"></span>
+                {unread.length} unread {unread.length === 1 ? "notification" : "notifications"}
+              </span>
+            ) : (
+              "All caught up!"
+            )}
+          </p>
         </div>
         {unread.length > 0 && (
-          <Button variant="outline" size="sm" onClick={markAllRead} className="gap-2 mono text-xs" style={{ borderColor: 'rgba(123,47,255,0.25)' }}>
-            <CheckCheck className="w-4 h-4" /> Mark all read
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={markAllRead}
+            className="gap-2 text-xs rounded-full border-[#F0D5BA] text-[#5C6B7A] hover:bg-[#FFF5EA] hover:text-[#1B3A47]"
+          >
+            <CheckCheck className="w-4 h-4 text-[#9DB67A]" /> Mark all read
           </Button>
         )}
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-[var(--purple-primary)]" /></div>
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="w-8 h-8 animate-spin text-[#F4A573]" />
+        </div>
       ) : notifications.length === 0 ? (
-        <div className="text-center py-20">
-          <Bell className="w-16 h-16 text-[#1E2330] mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-[#E8EAF0] mb-1">No notifications</h3>
-          <p className="text-sm text-[#7A8099]">You&apos;re all caught up!</p>
+        <div className="text-center py-20 bg-white rounded-3xl border border-[#F0D5BA] p-8">
+          <div className="w-16 h-16 rounded-full bg-[#FFE8D6] flex items-center justify-center mx-auto mb-4 border border-[#F0D5BA]">
+            <Bell className="w-8 h-8 text-[#F4A573]" />
+          </div>
+          <h3 className="text-lg font-bold text-[#1B3A47] mb-1">No notifications yet</h3>
+          <p className="text-sm text-[#5C6B7A]">You&apos;re completely up to date. Take a breath and relax!</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {notifications.map((n, i) => (
             <motion.div
               key={n.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03 }}
-              className={`hack-card dash-card-glow rounded-xl p-4 flex items-center gap-3 ${!n.read ? "border-l-[3px] unread-purple" : "opacity-60"}`}
+              className={`rounded-2xl p-4 flex items-center gap-3 border transition-all ${
+                !n.read 
+                  ? "bg-white border-[#F4A573] shadow-sm" 
+                  : "bg-white/70 border-[#F0D5BA] opacity-80"
+              }`}
             >
-              <div className={`w-2 h-2 rounded-full shrink-0 ${!n.read ? "bg-purple-400 pulse-dot" : "bg-[#454D66]"}`} />
+              <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${!n.read ? "bg-[#F4A573]" : "bg-[#D5C2AF]"}`} />
               <div className="flex-1">
-                <p className="text-sm text-[#E8EAF0]">{n.message}</p>
-                <p className="text-xs text-[#454D66] mt-0.5 font-mono">{formatDate(n.created_at)}</p>
+                <p className={`text-sm ${!n.read ? "text-[#1B3A47] font-semibold" : "text-[#5C6B7A]"}`}>
+                  {n.message}
+                </p>
+                <p className="text-xs text-[#8C9BA8] mt-0.5">{formatDate(n.created_at)}</p>
               </div>
             </motion.div>
           ))}

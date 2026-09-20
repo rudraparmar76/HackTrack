@@ -118,18 +118,21 @@ export default function SettingsPage() {
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    await supabase.from("profiles").update({ name, avatar_url: avatarUrl }).eq("id", user.id);
-    await supabase.auth.updateUser({ data: { name, full_name: name, avatar_url: avatarUrl } });
-    toast({ title: "Account updated" });
-    setSaving(false);
+
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: { full_name: name, avatar_url: avatarUrl },
+      });
+      if (error) throw error;
+      toast({ title: "Account updated", description: "Your details have been saved." });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSaveProfile = async () => {
-    if (usernameStatus === "taken" || usernameStatus === "invalid") {
-      toast({ title: "Fix username issues before saving", variant: "destructive" });
-      return;
-    }
-
     setSaving(true);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
@@ -143,112 +146,125 @@ export default function SettingsPage() {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          username,
-          display_name: displayName,
-          bio,
-          github_url: githubUrl,
-          linkedin_url: linkedinUrl,
-          twitter_url: twitterUrl,
+          username: username || null,
+          display_name: displayName || null,
+          bio: bio || null,
+          github_url: githubUrl || null,
+          linkedin_url: linkedinUrl || null,
+          twitter_url: twitterUrl || null,
           is_public: isPublic,
         }),
       });
 
-      if (res.ok) {
-        setOriginalUsername(username);
-        setUsernameStatus("idle");
-        toast({ title: "Profile updated" });
-      } else {
-        const err = await res.json();
-        toast({ title: err.error || "Failed to update", variant: "destructive" });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to save profile");
       }
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
+
+      setOriginalUsername(username);
+      toast({ title: "Profile updated", description: "Your public profile has been saved." });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-[#F4A573]" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="space-y-6 max-w-3xl">
       <div>
-        <div className="dash-terminal mb-2">
-          <span>$ vi CONFIG</span>
-          <span className="cursor"></span>
-        </div>
-        <h1 className="dash-heading flex items-center gap-3">
-          <Settings className="w-5 h-5 text-purple-400" /> Settings
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display flex items-center gap-3">
+          <Settings className="w-7 h-7 text-[#F4A573]" /> Settings
         </h1>
-        <p className="text-sm text-[#8888bb] mt-2 mono">Manage your account and public profile</p>
+        <p className="text-sm text-[#5C6B7A] mt-1">Manage your account credentials and personal profile.</p>
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex gap-1 bg-[#0a0520] p-1 rounded-xl border border-purple-500/15 w-fit">
+      <div className="flex gap-1.5 bg-[#FFE8D6] p-1.5 rounded-full border border-[#F0D5BA] w-fit">
         <button
           onClick={() => setActiveTab("account")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+          className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${
             activeTab === "account"
-              ? "bg-purple-500/10 text-purple-400"
-              : "text-[#7A8099] hover:text-[#E8EAF0]"
+              ? "bg-white text-[#1B3A47] shadow-sm"
+              : "text-[#5C6B7A] hover:text-[#1B3A47]"
           }`}
         >
-          <User className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+          <User className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
           Account
         </button>
         <button
           onClick={() => setActiveTab("profile")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+          className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${
             activeTab === "profile"
-              ? "bg-purple-500/10 text-purple-400"
-              : "text-[#7A8099] hover:text-[#E8EAF0]"
+              ? "bg-white text-[#1B3A47] shadow-sm"
+              : "text-[#5C6B7A] hover:text-[#1B3A47]"
           }`}
         >
-          <Globe className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+          <Globe className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
           Public Profile
         </button>
       </div>
 
       {/* Account Tab */}
       {activeTab === "account" && (
-        <div className="hack-card dash-card-glow rounded-xl p-6 space-y-6">
+        <div className="rounded-3xl p-6 sm:p-8 bg-white border border-[#F0D5BA] shadow-sm space-y-6">
           <div className="flex items-center gap-4">
-            <Avatar className="w-16 h-16">
+            <Avatar className="w-16 h-16 border-2 border-[#F0D5BA]">
               <AvatarImage src={avatarUrl} />
-              <AvatarFallback className="bg-purple-500/10 text-purple-400 text-xl font-bold">
+              <AvatarFallback className="bg-[#FFE8D6] text-[#F4A573] text-xl font-bold">
                 {(name || email || "U").charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div>
-              <p className="font-medium text-[#E8EAF0]">{name || "User"}</p>
-              <p className="text-sm text-[#7A8099] font-mono">{email}</p>
+              <p className="font-bold text-[#1B3A47] text-base">{name || "User"}</p>
+              <p className="text-xs text-[#5C6B7A]">{email}</p>
             </div>
           </div>
 
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Full Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#1B3A47]">Full Name</Label>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
+              />
             </div>
-            <div className="space-y-2">
-              <Label>Email</Label>
-              <Input value={email} disabled className="opacity-50 font-mono" />
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#1B3A47]">Email</Label>
+              <Input
+                value={email}
+                disabled
+                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#5C6B7A] opacity-60 rounded-xl"
+              />
             </div>
-            <div className="space-y-2">
-              <Label>Avatar URL</Label>
-              <Input value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://..." />
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#1B3A47]">Avatar URL</Label>
+              <Input
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                placeholder="https://..."
+                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
+              />
             </div>
           </div>
 
-          <Button onClick={handleSaveAccount} disabled={saving} style={{ background: "var(--purple-primary)", color: "white" }} className="gap-2 font-mono text-xs hover:opacity-90 transition-opacity shadow-none">
+          <Button
+            onClick={handleSaveAccount}
+            disabled={saving}
+            className="gap-2 text-xs font-medium rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white shadow-sm px-6 h-10"
+          >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
             Save Changes
-            
           </Button>
         </div>
       )}
@@ -257,22 +273,22 @@ export default function SettingsPage() {
       {activeTab === "profile" && (
         <div className="space-y-5">
           {/* Visibility Toggle */}
-          <div className="hack-card rounded-xl p-5 flex items-center justify-between">
+          <div className="rounded-3xl p-5 bg-white border border-[#F0D5BA] shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-3">
               {isPublic ? (
-                <div className="w-9 h-9 rounded-lg bg-[rgba(123,47,255,0.1)] flex items-center justify-center">
-                  <Eye className="w-4 h-4 text-[var(--purple-primary)]" />
+                <div className="w-10 h-10 rounded-full bg-[#EAF3DE] border border-[#9DB67A]/30 flex items-center justify-center">
+                  <Eye className="w-5 h-5 text-[#9DB67A]" />
                 </div>
               ) : (
-                <div className="w-9 h-9 rounded-lg bg-[#454D66]/20 flex items-center justify-center">
-                  <EyeOff className="w-4 h-4 text-[#454D66]" />
+                <div className="w-10 h-10 rounded-full bg-[#F3EBF9] border border-[#B0A5D1]/30 flex items-center justify-center">
+                  <EyeOff className="w-5 h-5 text-[#B0A5D1]" />
                 </div>
               )}
               <div>
-                <p className="text-sm font-medium text-[#E8EAF0]">
+                <p className="text-sm font-bold text-[#1B3A47]">
                   Public Profile {isPublic ? "Enabled" : "Disabled"}
                 </p>
-                <p className="text-xs text-[#7A8099]">
+                <p className="text-xs text-[#5C6B7A]">
                   {isPublic
                     ? "Anyone can view your profile and hackathon history"
                     : "Your profile is hidden from public view"}
@@ -281,121 +297,125 @@ export default function SettingsPage() {
             </div>
             <button
               onClick={() => setIsPublic(!isPublic)}
-              className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${
-                isPublic ? "bg-[var(--purple-primary)]" : "bg-[#1E2330]"
+              className={`relative w-12 h-6 rounded-full transition-colors duration-200 ${
+                isPublic ? "bg-[#9DB67A]" : "bg-[#D5C2AF]"
               }`}
             >
               <span
                 className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
-                  isPublic ? "translate-x-5" : "translate-x-0"
+                  isPublic ? "translate-x-6" : "translate-x-0"
                 }`}
               />
             </button>
           </div>
 
           {/* Profile Fields */}
-          <div className="hack-card rounded-xl p-6 space-y-5">
+          <div className="rounded-3xl p-6 sm:p-8 bg-white border border-[#F0D5BA] shadow-sm space-y-5">
             {/* Username */}
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2">
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-2 text-xs font-semibold text-[#1B3A47]">
                 Username
                 {usernameStatus === "checking" && (
-                  <Loader2 className="w-3 h-3 animate-spin text-[#7A8099]" />
+                  <Loader2 className="w-3 h-3 animate-spin text-[#8C9BA8]" />
                 )}
                 {usernameStatus === "available" && (
-                  <span className="flex items-center gap-1 text-xs text-[var(--purple-primary)]">
+                  <span className="flex items-center gap-1 text-xs text-[#9DB67A] font-semibold">
                     <Check className="w-3 h-3" /> Available
                   </span>
                 )}
                 {usernameStatus === "taken" && (
-                  <span className="flex items-center gap-1 text-xs text-red-400">
+                  <span className="flex items-center gap-1 text-xs text-[#F5867B] font-semibold">
                     <X className="w-3 h-3" /> Taken
                   </span>
                 )}
                 {usernameStatus === "invalid" && (
-                  <span className="flex items-center gap-1 text-xs text-[#EF9F27]">
+                  <span className="flex items-center gap-1 text-xs text-[#F4A573] font-semibold">
                     <X className="w-3 h-3" /> Invalid
                   </span>
                 )}
               </Label>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 text-sm text-[#454D66]">@</span>
+                <span className="absolute left-3.5 top-2.5 text-sm text-[#8C9BA8]">@</span>
                 <Input
                   value={username}
                   onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                  className="pl-7 font-mono"
+                  className="pl-8 bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
                   placeholder="your-username"
                   maxLength={30}
                 />
               </div>
-              <p className="text-[11px] text-[#454D66]">
+              <p className="text-[11px] text-[#8C9BA8]">
                 hack-track.tech/u/{username || "..."}
               </p>
             </div>
 
             {/* Display Name */}
-            <div className="space-y-2">
-              <Label>Display Name</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#1B3A47]">Display Name</Label>
               <Input
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Your display name"
+                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
               />
             </div>
 
             {/* Bio */}
-            <div className="space-y-2">
-              <Label className="flex items-center justify-between">
+            <div className="space-y-1.5">
+              <Label className="flex items-center justify-between text-xs font-semibold text-[#1B3A47]">
                 Bio
-                <span className={`text-[11px] font-mono ${bio.length > 200 ? "text-red-400" : "text-[#454D66]"}`}>
+                <span className={`text-[11px] ${bio.length > 200 ? "text-[#F5867B] font-semibold" : "text-[#8C9BA8]"}`}>
                   {bio.length}/200
                 </span>
               </Label>
               <Textarea
                 value={bio}
                 onChange={(e) => setBio(e.target.value.slice(0, 200))}
-                placeholder="Builder, hacker, coffee enthusiast..."
+                placeholder="Builder, designer, mindful hacker..."
                 rows={3}
-                className="resize-none"
+                className="resize-none bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
               />
             </div>
           </div>
 
           {/* Social Links */}
-          <div className="hack-card rounded-xl p-6 space-y-5">
-            <h3 className="text-sm font-semibold text-[#7A8099] uppercase tracking-wider flex items-center gap-2">
-              <Link2 className="w-3.5 h-3.5" /> Social Links
+          <div className="rounded-3xl p-6 sm:p-8 bg-white border border-[#F0D5BA] shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-[#1B3A47] flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-[#F4A573]" /> Social Links
             </h3>
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5">
-                  <Github className="w-3.5 h-3.5" /> GitHub
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold text-[#1B3A47]">
+                  <Github className="w-3.5 h-3.5 text-[#5C6B7A]" /> GitHub
                 </Label>
                 <Input
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
                   placeholder="https://github.com/username"
+                  className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
                 />
               </div>
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5">
-                  <Linkedin className="w-3.5 h-3.5" /> LinkedIn
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold text-[#1B3A47]">
+                  <Linkedin className="w-3.5 h-3.5 text-[#0A66C2]" /> LinkedIn
                 </Label>
                 <Input
                   value={linkedinUrl}
                   onChange={(e) => setLinkedinUrl(e.target.value)}
                   placeholder="https://linkedin.com/in/username"
+                  className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
                 />
               </div>
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5">
-                  <Twitter className="w-3.5 h-3.5" /> Twitter / X
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold text-[#1B3A47]">
+                  <Twitter className="w-3.5 h-3.5 text-[#1DA1F2]" /> Twitter / X
                 </Label>
                 <Input
                   value={twitterUrl}
                   onChange={(e) => setTwitterUrl(e.target.value)}
                   placeholder="https://twitter.com/username"
+                  className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573]"
                 />
               </div>
             </div>
@@ -403,7 +423,11 @@ export default function SettingsPage() {
 
           {/* Actions */}
           <div className="flex items-center gap-3">
-            <Button onClick={handleSaveProfile} disabled={saving || usernameStatus === "taken" || usernameStatus === "invalid"} className="gap-2">
+            <Button
+              onClick={handleSaveProfile}
+              disabled={saving || usernameStatus === "taken" || usernameStatus === "invalid"}
+              className="gap-2 text-xs font-medium rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white shadow-sm px-6 h-10"
+            >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
               Save Profile
             </Button>
@@ -411,7 +435,7 @@ export default function SettingsPage() {
               <a
                 href={`/u/${username}`}
                 target="_blank"
-                className="inline-flex items-center gap-1.5 text-sm text-[#7A8099] hover:text-[var(--purple-primary)] transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F4A573] hover:text-[#E07A3E] transition-colors"
               >
                 View Public Profile <ExternalLink className="w-3.5 h-3.5" />
               </a>

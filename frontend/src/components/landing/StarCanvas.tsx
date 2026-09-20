@@ -63,7 +63,7 @@ export default function StarCanvas() {
           0,
           Math.PI * 2
         );
-        ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+        ctx.fillStyle = `rgba(244, 165, 115, ${opacity * 0.35})`;
         ctx.fill();
       }
       animId = requestAnimationFrame(draw);

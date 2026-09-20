@@ -57,12 +57,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=Nunito:ital,wght@0,300..1000;1,300..1000&display=swap"
+          rel="stylesheet"
+        />
       </head>
-      <body className="min-h-screen bg-[#0F1117]">
+      <body className="min-h-screen bg-[#FFEDD5] text-[#1B3A47] antialiased selection:bg-[#F4A573]/30 selection:text-[#1B3A47]">
         {children}
         <Analytics />
         <Toaster />

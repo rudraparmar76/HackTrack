@@ -9,7 +9,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Nunito', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Nunito', 'system-ui', '-apple-system', 'sans-serif'],
+        script: ['Caveat', 'cursive'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       colors: {
@@ -46,61 +48,64 @@ module.exports = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        hack: {
-          page: "#0F1117",
-          card: "#1A1F2E",
-          sidebar: "#151820",
-          green: "#00FF87",
-          cyan: "#00D4FF",
-          amber: "#EF9F27",
-          border: "#1E2330",
-          "border-hover": "#2A3045",
-          "text-primary": "#E8EAF0",
-          "text-secondary": "#7A8099",
-          "text-muted": "#454D66",
+        // Headspace / Calm Design Tokens
+        headspace: {
+          peach: "#FFEDD5",
+          "peach-deep": "#FFE2C5",
+          coral: "#F4A573",
+          "coral-hover": "#E89460",
+          ink: "#1B3A47",
+          secondary: "#5C6B7A",
+          muted: "#8C9BA8",
+          lavender: "#B0A5D1",
+          sage: "#9DB67A",
+          salmon: "#F5867B",
+          card: "#FFFFFF",
+          "card-tint": "rgba(255, 255, 255, 0.75)",
+          border: "rgba(244, 165, 115, 0.25)",
         },
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        sm: "16px",
+        md: "24px",
+        lg: "32px",
+        xl: "40px",
+        pill: "9999px",
+      },
+      boxShadow: {
+        warm: "0 8px 24px rgba(244, 165, 115, 0.20)",
+        "warm-lg": "0 16px 36px rgba(244, 165, 115, 0.25)",
+        "warm-soft": "0 4px 16px rgba(244, 165, 115, 0.12)",
+        "warm-hover": "0 12px 30px rgba(244, 165, 115, 0.28)",
       },
       keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
+        breathe: {
+          "0%, 100%": { transform: "scale(1)", opacity: "0.95" },
+          "50%": { transform: "scale(1.08)", opacity: "1" },
         },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
+        "breathe-subtle": {
+          "0%, 100%": { transform: "scale(1)" },
+          "50%": { transform: "scale(1.03)" },
+        },
+        buoyant: {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-8px)" },
+        },
+        "gentle-drift": {
+          "0%, 100%": { transform: "translate(0, 0)" },
+          "50%": { transform: "translate(10px, -10px)" },
         },
         "fade-in": {
-          from: { opacity: "0", transform: "translateY(10px)" },
+          from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
-        },
-        "slide-in": {
-          from: { opacity: "0", transform: "translateX(-10px)" },
-          to: { opacity: "1", transform: "translateX(0)" },
-        },
-        shimmer: {
-          "100%": { transform: "translateX(100%)" },
-        },
-        "pulse-dot": {
-          "0%, 100%": { opacity: "1", transform: "scale(1)" },
-          "50%": { opacity: "0.5", transform: "scale(1.4)" },
-        },
-        "glow-pulse": {
-          "0%, 100%": { boxShadow: "0 0 12px rgba(0,255,135,0.08)" },
-          "50%": { boxShadow: "0 0 20px rgba(0,255,135,0.15)" },
         },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-        "fade-in": "fade-in 0.5s ease-out forwards",
-        "slide-in": "slide-in 0.3s ease-out forwards",
-        "pulse-dot": "pulse-dot 2s ease-in-out infinite",
-        "glow-pulse": "glow-pulse 3s ease-in-out infinite",
+        breathe: "breathe 4s ease-in-out infinite",
+        "breathe-subtle": "breathe-subtle 3.5s ease-in-out infinite",
+        buoyant: "buoyant 5s ease-in-out infinite",
+        "gentle-drift": "gentle-drift 8s ease-in-out infinite",
+        "fade-in": "fade-in 0.6s cubic-bezier(0.25, 1, 0.5, 1) forwards",
       },
     },
   },

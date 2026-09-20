@@ -84,17 +84,17 @@ function SortableChecklistItem({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20, height: 0, marginBottom: 0, overflow: "hidden" }}
       transition={{ duration: 0.2 }}
-      className={`group flex items-center gap-3 px-4 py-3 rounded-xl border transition-all duration-200 ${
+      className={`group flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all duration-200 ${
         item.checked
-          ? "bg-[rgba(123,47,255,0.08)] border-[rgba(123,47,255,0.25)]"
-          : "bg-[rgba(6,3,18,0.5)] border-[rgba(123,47,255,0.2)] hover:border-[var(--cyan-accent)] shadow-sm hover:shadow-[0_0_8px_rgba(0,212,255,0.1)]"
-      } ${isDragging ? "shadow-xl shadow-[var(--cyan-accent)]/10 ring-1 ring-[var(--cyan-accent)]/20" : ""}`}
+          ? "bg-[#9DB67A]/10 border-[#9DB67A]/30"
+          : "bg-white border-[#F4A573]/25 hover:border-[#F4A573] shadow-warm-sm hover:shadow-warm"
+      } ${isDragging ? "shadow-warm-lg ring-1 ring-[#F4A573]/30" : ""}`}
     >
       {/* Drag handle */}
       <button
         {...attributes}
         {...listeners}
-        className="text-[#454D66] hover:text-[var(--cyan-accent)] cursor-grab active:cursor-grabbing transition-colors shrink-0 touch-none"
+        className="text-[#8C9BA8] hover:text-[#F4A573] cursor-grab active:cursor-grabbing transition-colors shrink-0 touch-none"
         aria-label="Drag to reorder"
       >
         <GripVertical className="w-4 h-4" />
@@ -107,18 +107,18 @@ function SortableChecklistItem({
         aria-label={item.checked ? "Uncheck item" : "Check item"}
       >
         {item.checked ? (
-          <CheckCircle2 className="w-5 h-5 text-[var(--purple-primary)] drop-shadow-[0_0_6px_rgba(123,47,255,0.3)]" />
+          <CheckCircle2 className="w-5 h-5 text-[#9DB67A]" />
         ) : (
-          <Circle className="w-5 h-5 text-[rgba(123,47,255,0.5)] hover:text-[var(--cyan-accent)] transition-colors" />
+          <Circle className="w-5 h-5 text-[#F4A573]/50 hover:text-[#F4A573] transition-colors" />
         )}
       </button>
 
       {/* Label */}
       <span
-        className={`flex-1 text-sm font-mono transition-all duration-200 select-none ${
+        className={`flex-1 text-sm font-sans font-semibold transition-all duration-200 select-none ${
           item.checked
-            ? "line-through text-[rgba(123,47,255,0.6)]"
-            : "text-[#E8EAF0]"
+            ? "line-through text-[#9DB67A]/70"
+            : "text-[#1B3A47]"
         }`}
       >
         {item.label}
@@ -127,7 +127,7 @@ function SortableChecklistItem({
       {/* Delete */}
       <button
         onClick={() => onDelete(item.id)}
-        className="opacity-0 group-hover:opacity-100 text-[#2A3045] hover:text-red-400 transition-all duration-200 shrink-0 p-1"
+        className="opacity-0 group-hover:opacity-100 text-[#8C9BA8] hover:text-[#F5867B] transition-all duration-200 shrink-0 p-1"
         aria-label="Delete item"
       >
         <Trash2 className="w-3.5 h-3.5" />
@@ -319,7 +319,7 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-[var(--purple-primary)]" />
+        <Loader2 className="w-6 h-6 animate-spin text-[#F4A573]" />
       </div>
     );
   }
@@ -327,52 +327,52 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
   return (
     <div className="space-y-5">
       {/* Header + Progress */}
-      <div className="hack-card dash-card-glow rounded-xl p-5 border border-[rgba(123,47,255,0.2)] bg-[rgba(6,3,18,0.5)]">
+      <div className="bg-white rounded-[24px] p-5 border border-[#F4A573]/25 shadow-warm-sm">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all duration-500 border ${
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-500 border ${
               allComplete
-                ? "bg-gradient-to-br from-[rgba(123,47,255,0.2)] to-[#00D4FF]/20 border-[rgba(123,47,255,0.3)] shadow-[0_0_15px_rgba(123,47,255,0.2)]"
-                : "bg-[rgba(123,47,255,0.1)] border-[rgba(123,47,255,0.2)] shadow-[0_0_10px_rgba(123,47,255,0.1)]"
+                ? "bg-[#9DB67A]/20 border-[#9DB67A]/40"
+                : "bg-[#F4A573]/15 border-[#F4A573]/30"
             }`}>
               {allComplete ? (
-                <Trophy className="w-5 h-5 text-[var(--purple-primary)] drop-shadow-[0_0_5px_rgba(123,47,255,0.5)]" />
+                <Trophy className="w-5 h-5 text-[#F4A573]" />
               ) : (
-                <CheckCircle2 className="w-5 h-5 text-[var(--cyan-accent)]" />
+                <CheckCircle2 className="w-5 h-5 text-[#9DB67A]" />
               )}
             </div>
             <div>
-              <h3 className="text-xs font-mono font-bold text-[var(--cyan-accent)] uppercase tracking-wider mb-0.5 flex items-center gap-2">
-                <span className="text-[var(--text-secondary)]">//</span> Submission Checklist
+              <h3 className="text-sm font-display font-bold text-[#1B3A47] flex items-center gap-2">
+                Submission Checklist
               </h3>
-              <p className="text-[10px] font-mono text-[var(--text-secondary)]">TRACK YOUR HACKATHON PROGRESS</p>
+              <p className="text-xs text-[#5C6B7A]">Track your hackathon progress</p>
             </div>
           </div>
           <div className="text-right">
-            <p className={`text-xl font-bold font-mono transition-colors duration-300 ${
-              allComplete ? "text-[var(--purple-primary)] drop-shadow-[0_0_8px_rgba(123,47,255,0.5)]" : progressPercent > 50 ? "text-[var(--cyan-accent)]" : "text-[#E8EAF0]"
+            <p className={`text-xl font-display font-bold transition-colors duration-300 ${
+              allComplete ? "text-[#9DB67A]" : progressPercent > 50 ? "text-[#F4A573]" : "text-[#1B3A47]"
             }`}>
               {checkedCount}/{totalCount}
             </p>
-            <p className="text-[10px] font-mono text-[#454D66] uppercase">completed</p>
+            <p className="text-[10px] font-semibold text-[#8C9BA8] uppercase tracking-wider">completed</p>
           </div>
         </div>
 
         {/* Progress bar */}
         <div className="relative">
-          <div className="h-2 bg-[rgba(6,3,18,0.8)] rounded-sm overflow-hidden border border-[rgba(123,47,255,0.3)]">
+          <div className="h-2.5 bg-[#FFEDD5] rounded-pill overflow-hidden border border-[#F4A573]/20">
             <motion.div
-              className={`h-full rounded-sm ${
+              className={`h-full rounded-pill ${
                 allComplete
-                  ? "bg-gradient-to-r from-[var(--purple-primary)] to-[var(--cyan-accent)] shadow-[0_0_10px_rgba(123,47,255,0.5)]"
-                  : "bg-[var(--cyan-accent)] shadow-[0_0_10px_rgba(0,212,255,0.3)]"
+                  ? "bg-gradient-to-r from-[#9DB67A] to-[#F4A573]"
+                  : "bg-[#F4A573]"
               }`}
               initial={{ width: 0 }}
               animate={{ width: `${progressPercent}%` }}
               transition={{ duration: 0.6, ease: "easeOut" }}
             />
           </div>
-          <p className="text-[10px] text-[#454D66] text-right mt-1.5 font-mono uppercase tracking-widest">
+          <p className="text-[10px] text-[#8C9BA8] text-right mt-1.5 font-semibold uppercase tracking-wider">
             {progressPercent}% complete
           </p>
         </div>
@@ -385,15 +385,15 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
               animate={{ opacity: 1, y: 0, height: "auto" }}
               exit={{ opacity: 0, y: -10, height: 0 }}
               transition={{ duration: 0.4 }}
-              className="mt-4 bg-gradient-to-r from-[rgba(123,47,255,0.12)] via-[#00D4FF]/10 to-[rgba(123,47,255,0.12)] border border-[rgba(123,47,255,0.2)] rounded-xl px-5 py-4 text-center"
+              className="mt-4 bg-gradient-to-r from-[#9DB67A]/15 via-[#F4A573]/10 to-[#9DB67A]/15 border border-[#9DB67A]/30 rounded-2xl px-5 py-4 text-center"
             >
               <div className="flex items-center justify-center gap-2 mb-1">
-                <PartyPopper className="w-5 h-5 text-[var(--purple-primary)]" />
-                <Trophy className="w-5 h-5 text-[#EF9F27]" />
-                <Sparkles className="w-5 h-5 text-[#00D4FF]" />
+                <PartyPopper className="w-5 h-5 text-[#F4A573]" />
+                <Trophy className="w-5 h-5 text-[#F4A573]" />
+                <Sparkles className="w-5 h-5 text-[#9DB67A]" />
               </div>
-              <p className="text-sm font-bold text-[var(--purple-primary)]">Ready to submit! 🚀</p>
-              <p className="text-[11px] text-[#7A8099] mt-0.5">
+              <p className="text-sm font-bold text-[#1B3A47]">Ready to submit! 🚀</p>
+              <p className="text-[11px] text-[#5C6B7A] mt-0.5">
                 All checklist items completed. You&apos;re good to go!
               </p>
             </motion.div>
@@ -427,20 +427,20 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
 
         {items.length === 0 && (
           <div className="text-center py-12">
-            <CheckCircle2 className="w-10 h-10 text-[var(--text-secondary)] mx-auto mb-3 opacity-50" />
-            <p className="text-xs font-mono text-[var(--text-secondary)] mb-1 uppercase">NO CHECKLIST ITEMS YET</p>
-            <p className="text-[10px] font-mono text-[#454D66]">
-              // ADD YOUR FIRST ITEM OR CREATE A NEW HACKATHON TO GET DEFAULT ITEMS
+            <CheckCircle2 className="w-10 h-10 text-[#8C9BA8] mx-auto mb-3 opacity-50" />
+            <p className="text-xs font-semibold text-[#5C6B7A] mb-1">No checklist items yet</p>
+            <p className="text-[11px] text-[#8C9BA8]">
+              Add your first item or create a new hackathon to get default items
             </p>
           </div>
         )}
       </div>
 
       {/* Add custom item */}
-      <div className="hack-card dash-card-glow rounded-xl p-4 border border-[rgba(123,47,255,0.2)] bg-[rgba(6,3,18,0.5)]">
+      <div className="bg-white rounded-2xl p-4 border border-[#F4A573]/25 shadow-warm-sm">
         <div className="flex items-center gap-3">
-          <div className="w-5 h-5 rounded-md border border-dashed border-[rgba(123,47,255,0.4)] flex items-center justify-center shrink-0">
-            <Plus className="w-3 h-3 text-[var(--text-secondary)]" />
+          <div className="w-5 h-5 rounded-lg border border-dashed border-[#F4A573]/40 flex items-center justify-center shrink-0">
+            <Plus className="w-3 h-3 text-[#8C9BA8]" />
           </div>
           <Input
             ref={inputRef}
@@ -449,14 +449,14 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
             onKeyDown={(e) => {
               if (e.key === "Enter" && !adding) addItem();
             }}
-            placeholder="// Add a custom checklist item..."
-            className="flex-1 bg-transparent border-none shadow-none focus-visible:ring-0 text-sm font-mono text-[#E8EAF0] placeholder:text-[#454D66] h-8 px-0 selection:bg-[var(--cyan-accent)] selection:text-black"
+            placeholder="Add a custom checklist item..."
+            className="flex-1 bg-transparent border-none shadow-none focus-visible:ring-0 text-sm font-sans text-[#1B3A47] placeholder:text-[#8C9BA8] h-8 px-0"
           />
           <Button
             size="sm"
             onClick={addItem}
             disabled={adding || !newLabel.trim()}
-            className="gap-1.5 h-8 text-[10px] font-mono bg-[rgba(0,212,255,0.1)] text-[var(--cyan-accent)] hover:bg-[rgba(0,212,255,0.2)] border border-[rgba(0,212,255,0.3)] disabled:opacity-30 uppercase tracking-wider"
+            className="gap-1.5 h-8 text-xs font-bold bg-[#F4A573]/15 text-[#F4A573] hover:bg-[#F4A573]/25 border border-[#F4A573]/30 rounded-pill disabled:opacity-30 uppercase tracking-wider"
           >
             {adding ? (
               <Loader2 className="w-3 h-3 animate-spin" />

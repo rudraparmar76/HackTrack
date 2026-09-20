@@ -4,6 +4,7 @@ import Navbar from "@/components/landing/Navbar";
 import Hero from "@/components/landing/Hero";
 import Schedule from "@/components/landing/Schedule";
 import Features from "@/components/landing/Features";
+import BreathingWidget from "@/components/landing/BreathingWidget";
 import About from "@/components/landing/About";
 import Tracks from "@/components/landing/Tracks";
 import FAQ from "@/components/landing/FAQ";
@@ -13,7 +14,7 @@ import CustomCursor from "@/components/landing/CustomCursor";
 
 export default function LandingPage() {
   return (
-    <div className="landing-page">
+    <div className="landing-page min-h-screen bg-[#FFEDD5] text-[#1B3A47]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -34,6 +35,7 @@ export default function LandingPage() {
       <Hero />
       <Schedule />
       <Features />
+      <BreathingWidget />
       <About />
       <Tracks />
       <FAQ />

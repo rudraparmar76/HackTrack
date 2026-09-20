@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Terminal, Mail, Lock, User, Chrome } from "lucide-react";
+import { Mail, Lock, User, Chrome } from "lucide-react";
 import Link from "next/link";
+import Logo from "@/components/Logo";
+import Mascot from "@/components/landing/Mascot";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -70,142 +72,130 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden" style={{ backgroundColor: 'var(--bg-void)' }}>
-      {/* Nebula background */}
-      <div className="hero-nebula" />
-      
-      {/* Grid overlay */}
-      <div className="absolute inset-0 pointer-events-none" style={{
-        backgroundImage: 'linear-gradient(rgba(123,47,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(123,47,255,0.03) 1px, transparent 1px)',
-        backgroundSize: '50px 50px'
-      }} />
+    <div className="min-h-screen flex items-center justify-center px-4 py-12 relative overflow-hidden bg-gradient-to-b from-[#FFEDD5] via-[#FFE2C5] to-[#FFEDD5] text-[#1B3A47]">
+      {/* Background Soft Floating Pastels */}
+      <div className="absolute top-12 left-10 w-64 h-64 rounded-full bg-[#B0A5D1]/20 blur-3xl pointer-events-none anim-float" />
+      <div className="absolute bottom-12 right-10 w-72 h-72 rounded-full bg-[#9DB67A]/20 blur-3xl pointer-events-none anim-breathe" />
 
-      <div className="relative w-full max-w-md z-10">
-        {/* Terminal Prefix */}
-        <div className="dash-terminal justify-center mb-4">
-          <span>$ sudo login</span>
-          <span className="cursor"></span>
-        </div>
+      <div className="relative w-full max-w-md z-10 flex flex-col items-center">
+        {/* Mascot Header */}
+        <Mascot
+          size={100}
+          mood="calm"
+          showSpeechBubble={true}
+          speechText="Take a moment. We'll wait."
+          className="mb-2"
+        />
 
         {/* Logo */}
-        <Link href="/" className="flex items-center justify-center gap-2.5 mb-8">
-          <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center" style={{ boxShadow: 'var(--glow-sm)' }}>
-            <Terminal className="w-5 h-5 text-purple-400" />
-          </div>
-          <span className="pixel text-xs text-[#E8EAF0] tracking-wider">
-            HACK<span className="text-purple-400">TRACK</span>
-          </span>
+        <Link href="/" className="flex items-center justify-center mb-6">
+          <Logo size="md" showText={true} />
         </Link>
 
         {/* Card */}
-        <div className="login-card rounded-xl p-8">
+        <div className="w-full bg-white/90 backdrop-blur-md rounded-[32px] p-8 sm:p-10 border border-[#F4A573]/30 shadow-warm">
           <div className="text-center mb-6">
-            <h1 className="pixel text-sm mb-3 text-[#E8EAF0]" style={{ textShadow: '0 0 20px rgba(123,47,255,0.4)' }}>
-              {isLogin ? "WELCOME BACK" : "CREATE ACCOUNT"}
+            <h1 className="text-2xl font-display font-bold text-[#1B3A47]">
+              {isLogin ? "Welcome Back" : "Join HackTrack"}
             </h1>
-            <p className="text-sm mono text-[#8888bb]">
+            <p className="font-script text-xl text-[#F4A573] mt-1">
               {isLogin
-                ? "Sign in to your hackathon dashboard"
-                : "Start tracking your hackathons"}
+                ? "find your calm and resume your build"
+                : "a peaceful sanctuary for your hackathon sprints"}
             </p>
           </div>
 
           {/* Google OAuth */}
           <Button
             variant="outline"
-            className="w-full mb-6 h-11 gap-2 mono text-xs"
-            style={{ 
-              background: 'rgba(123,47,255,0.08)',
-              borderColor: 'rgba(123,47,255,0.25)',
-              color: '#E8EAF0'
-            }}
+            className="w-full mb-6 h-12 gap-3 font-sans font-bold text-sm rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 transition-all shadow-warm-sm"
             onClick={handleGoogleAuth}
           >
-            <Chrome className="w-4 h-4" />
+            <Chrome className="w-5 h-5 text-[#F4A573]" />
             Continue with Google
           </Button>
 
           {/* Divider */}
           <div className="relative mb-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t" style={{ borderColor: 'rgba(123,47,255,0.2)' }} />
+              <div className="w-full border-t border-[#F4A573]/20" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="px-3 mono text-[#8888bb]" style={{ backgroundColor: 'var(--bg-card)' }}>or continue with email</span>
+              <span className="px-3 bg-white font-semibold text-[#8C9BA8]">or with email</span>
             </div>
           </div>
 
           {/* Email Form */}
           <form onSubmit={handleEmailAuth} className="space-y-4">
             {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="name" className="text-[#8888bb] mono text-xs">Name</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="name" className="text-xs font-bold text-[#5C6B7A] pl-2">Name</Label>
                 <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-purple-400/50" />
+                  <User className="absolute left-3.5 top-3.5 h-4 w-4 text-[#F4A573]" />
                   <Input
                     id="name"
-                    placeholder="Your full name"
+                    placeholder="Your name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="pl-10 input-terminal"
+                    className="pl-10 h-11 rounded-pill bg-[#FFFDFB] border-[#F4A573]/30 focus-visible:ring-[#F4A573] text-[#1B3A47]"
                     required={!isLogin}
                   />
                 </div>
               </div>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-[#8888bb] mono text-xs">Email</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className="text-xs font-bold text-[#5C6B7A] pl-2">Email</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-3 h-4 w-4 text-purple-400/50" />
+                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-[#F4A573]" />
                 <Input
                   id="email"
                   type="email"
-                  placeholder="you@example.com"
+                  placeholder="builder@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10 input-terminal"
+                  className="pl-10 h-11 rounded-pill bg-[#FFFDFB] border-[#F4A573]/30 focus-visible:ring-[#F4A573] text-[#1B3A47]"
                   required
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-[#8888bb] mono text-xs">Password</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="password" className="text-xs font-bold text-[#5C6B7A] pl-2">Password</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-3 h-4 w-4 text-purple-400/50" />
+                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-[#F4A573]" />
                 <Input
                   id="password"
                   type="password"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 input-terminal"
+                  className="pl-10 h-11 rounded-pill bg-[#FFFDFB] border-[#F4A573]/30 focus-visible:ring-[#F4A573] text-[#1B3A47]"
                   required
                   minLength={6}
                 />
               </div>
             </div>
-            <Button 
-              type="submit" 
-              className="btn-purple w-full h-11 mono text-xs font-semibold tracking-wider" 
+            <Button
+              type="submit"
+              className="w-full h-12 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-sm shadow-warm transition-all"
               disabled={loading}
             >
               {loading ? (
                 <span className="flex items-center gap-2">
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  {isLogin ? "SIGNING IN..." : "CREATING ACCOUNT..."}
+                  {isLogin ? "Signing in..." : "Creating account..."}
                 </span>
               ) : (
-                isLogin ? "SIGN IN →" : "CREATE ACCOUNT →"
+                isLogin ? "Sign In →" : "Create Account →"
               )}
             </Button>
           </form>
 
           {/* Toggle */}
-          <p className="text-center text-sm text-[#8888bb] mt-6 mono">
+          <p className="text-center text-sm text-[#5C6B7A] mt-6">
             {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
             <button
               onClick={() => setIsLogin(!isLogin)}
-              className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
+              className="text-[#F4A573] hover:text-[#E89460] font-bold transition-colors"
             >
               {isLogin ? "Sign up" : "Sign in"}
             </button>
@@ -213,8 +203,8 @@ export default function LoginPage() {
         </div>
 
         {/* Bottom text */}
-        <p className="text-center text-[10px] mono text-[#8888bb]/50 mt-6">
-          // secure auth powered by supabase
+        <p className="text-center text-xs text-[#8C9BA8] mt-6">
+          Protected with care • Free for all developers
         </p>
       </div>
     </div>

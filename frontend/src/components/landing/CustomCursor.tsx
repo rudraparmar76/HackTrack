@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 export default function CustomCursor() {
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
-  const mouse = useRef({ x: 0, y: 0 });
-  const dotPos = useRef({ x: 0, y: 0 });
-  const ringPos = useRef({ x: 0, y: 0 });
+  const mouse = useRef({ x: -100, y: -100 });
+  const dotPos = useRef({ x: -100, y: -100 });
+  const ringPos = useRef({ x: -100, y: -100 });
   const [isHovering, setIsHovering] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -34,22 +34,19 @@ export default function CustomCursor() {
 
     let animId: number;
     const animate = () => {
-      dotPos.current.x += (mouse.current.x - dotPos.current.x) * 0.35;
-      dotPos.current.y += (mouse.current.y - dotPos.current.y) * 0.35;
-      ringPos.current.x += (mouse.current.x - ringPos.current.x) * 0.1;
-      ringPos.current.y += (mouse.current.y - ringPos.current.y) * 0.1;
+      dotPos.current.x += (mouse.current.x - dotPos.current.x) * 0.3;
+      dotPos.current.y += (mouse.current.y - dotPos.current.y) * 0.3;
+      ringPos.current.x += (mouse.current.x - ringPos.current.x) * 0.12;
+      ringPos.current.y += (mouse.current.y - ringPos.current.y) * 0.12;
 
       if (dotRef.current) {
-        dotRef.current.style.transform = `translate(${dotPos.current.x - 3}px, ${dotPos.current.y - 3}px)`;
+        dotRef.current.style.transform = `translate(${dotPos.current.x - 4}px, ${dotPos.current.y - 4}px)`;
       }
       if (ringRef.current) {
-        const size = isHovering ? 36 : 24;
+        const size = isHovering ? 38 : 26;
         ringRef.current.style.transform = `translate(${ringPos.current.x - size / 2}px, ${ringPos.current.y - size / 2}px)`;
         ringRef.current.style.width = `${size}px`;
         ringRef.current.style.height = `${size}px`;
-        ringRef.current.style.background = isHovering
-          ? "rgba(123,47,255,0.1)"
-          : "transparent";
       }
       animId = requestAnimationFrame(animate);
     };
@@ -63,43 +60,24 @@ export default function CustomCursor() {
       });
       cancelAnimationFrame(animId);
     };
-  }, [isHovering, isVisible]);
+  }, [isVisible, isHovering]);
 
-  if (typeof window !== "undefined" && "ontouchstart" in window) return null;
+  if (!isVisible) return null;
 
   return (
     <>
       <div
         ref={dotRef}
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: 6,
-          height: 6,
-          background: "var(--purple-primary)",
-          borderRadius: "50%",
-          pointerEvents: "none",
-          zIndex: 99999,
-          opacity: isVisible ? 1 : 0,
-          transition: "opacity 0.3s",
-        }}
+        className="fixed top-0 left-0 w-2 h-2 rounded-full pointer-events-none z-[9999] bg-[#F4A573] transition-opacity duration-300"
+        style={{ opacity: isHovering ? 0.6 : 0.85 }}
       />
       <div
         ref={ringRef}
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: 24,
-          height: 24,
-          border: "1px solid rgba(123,47,255,0.5)",
-          borderRadius: "50%",
-          pointerEvents: "none",
-          zIndex: 99998,
-          opacity: isVisible ? 1 : 0,
-          transition: "width 150ms ease, height 150ms ease, background 150ms ease, opacity 0.3s",
-        }}
+        className={`fixed top-0 left-0 rounded-full pointer-events-none z-[9998] transition-all duration-300 ease-out ${
+          isHovering
+            ? "bg-[#F4A573]/20 border border-[#F4A573]/50 scale-110"
+            : "border border-[#F4A573]/30"
+        }`}
       />
     </>
   );

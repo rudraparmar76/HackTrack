@@ -59,29 +59,27 @@ interface LftPost {
   twitter_handle: string | null;
   is_active: boolean;
   created_at: string;
-  updated_at: string;
   display_name: string;
-  avatar_url: string | null;
-  is_own: boolean;
+  is_own?: boolean;
 }
 
 interface FindTeammatesProps {
   hackathonId: string;
 }
 
-// ─── Tag Input Component ────────────────────────────────────────────────────
+// ─── Tag Input Component ───────────────────────────────────────────────────
 function TagInput({
   value,
   onChange,
   presets,
   placeholder,
-  color = "teal",
+  color = "coral",
 }: {
   value: string[];
   onChange: (tags: string[]) => void;
   presets: string[];
   placeholder: string;
-  color?: "teal" | "purple";
+  color?: "coral" | "lavender" | "sage";
 }) {
   const [input, setInput] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
@@ -121,14 +119,11 @@ function TagInput({
   }, []);
 
   const pillColor =
-    color === "teal"
-      ? "bg-[#00D4FF]/10 text-[#00D4FF] border-[#00D4FF]/20"
-      : "bg-[#A855F7]/10 text-[#A855F7] border-[#A855F7]/20";
-
-  const pillHover =
-    color === "teal"
-      ? "hover:bg-[#00D4FF]/20"
-      : "hover:bg-[#A855F7]/20";
+    color === "lavender"
+      ? "bg-[#F3EBF9] text-[#6E59A8] border-[#B0A5D1]/30"
+      : color === "sage"
+      ? "bg-[#EAF3DE] text-[#2D5A27] border-[#9DB67A]/30"
+      : "bg-[#FFF0E6] text-[#E07A3E] border-[#F4A573]/30";
 
   return (
     <div ref={wrapperRef} className="relative">
@@ -138,7 +133,7 @@ function TagInput({
           {value.map((tag) => (
             <span
               key={tag}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border ${pillColor}`}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border ${pillColor}`}
             >
               {tag}
               <button
@@ -171,9 +166,9 @@ function TagInput({
             }
           }}
           placeholder={placeholder}
-          className="bg-[#0F1117] border-[rgba(123,47,255,0.2)] focus-visible:ring-[var(--cyan-accent)] text-sm font-mono pr-8 text-[#E8EAF0] placeholder:text-[#454D66]"
+          className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm pr-8 text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl"
         />
-        <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#454D66]" />
+        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8C9BA8]" />
       </div>
 
       {/* Dropdown */}
@@ -184,7 +179,7 @@ function TagInput({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.15 }}
-            className="absolute z-50 mt-1 w-full max-h-40 overflow-y-auto rounded-xl border border-[rgba(123,47,255,0.3)] bg-[#0a0520] shadow-xl shadow-black/50"
+            className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-2xl border border-[#F0D5BA] bg-white shadow-lg p-1"
           >
             {filtered.slice(0, 15).map((opt) => (
               <button
@@ -193,7 +188,7 @@ function TagInput({
                   addTag(opt);
                   setShowDropdown(false);
                 }}
-                className={`w-full font-mono text-left px-3 py-2 text-xs text-[#E8EAF0] ${pillHover} focus:bg-[rgba(123,47,255,0.1)] focus:text-[var(--cyan-accent)] transition-colors`}
+                className="w-full text-left px-3.5 py-2 text-xs text-[#1B3A47] hover:bg-[#FFF5EA] rounded-xl transition-colors font-medium"
               >
                 {opt}
               </button>
@@ -234,42 +229,42 @@ function LftPostCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8, height: 0 }}
       transition={{ duration: 0.25 }}
-      className={`hack-card dash-card-glow rounded-xl p-5 border transition-all ${
+      className={`rounded-2xl p-5 border transition-all ${
         post.is_own 
-        ? "border-[rgba(123,47,255,0.35)] bg-[rgba(123,47,255,0.05)] shadow-[0_0_8px_rgba(123,47,255,0.18)]" 
-        : "border-[rgba(123,47,255,0.2)] bg-[rgba(6,3,18,0.5)] hover:border-[var(--cyan-accent)] hover:shadow-[0_0_10px_rgba(0,212,255,0.1)]"
+        ? "border-[#F4A573] bg-[#FFF8F2] shadow-sm" 
+        : "border-[#F0D5BA] bg-white hover:border-[#F4A573] hover:shadow-md"
       }`}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-[rgba(0,212,255,0.1)] flex items-center justify-center text-sm font-bold text-[var(--cyan-accent)] shrink-0 border border-[rgba(0,212,255,0.2)] shadow-[0_0_8px_rgba(0,212,255,0.1)] pixel">
+          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center text-sm font-bold text-[#F4A573] shrink-0 border border-[#F0D5BA]">
             {post.display_name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[var(--cyan-accent)] truncate">
+            <p className="text-sm font-bold text-[#1B3A47] truncate flex items-center gap-2">
               {post.display_name}
               {post.is_own && (
-                <span className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[rgba(123,47,255,0.15)] text-[var(--purple-primary)] border border-[rgba(123,47,255,0.3)]">
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#FFE8D6] text-[#F4A573] border border-[#F0D5BA]">
                   You
                 </span>
               )}
             </p>
-            <p className="text-[11px] text-[#454D66] font-mono">{timeAgo(post.created_at)}</p>
+            <p className="text-xs text-[#8C9BA8]">{timeAgo(post.created_at)}</p>
           </div>
         </div>
         {post.is_own && (
           <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={onEdit}
-              className="p-1.5 rounded-lg text-[#454D66] hover:text-[var(--purple-primary)] hover:bg-[rgba(123,47,255,0.1)] transition-all"
+              className="p-1.5 rounded-full text-[#5C6B7A] hover:text-[#1B3A47] hover:bg-[#FFF5EA] transition-all"
               title="Edit post"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => onDelete(post.id)}
-              className="p-1.5 rounded-lg text-[#454D66] hover:text-red-400 hover:bg-red-500/10 transition-all"
+              className="p-1.5 rounded-full text-[#5C6B7A] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-all"
               title="Remove post"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -279,16 +274,16 @@ function LftPostCard({
       </div>
 
       {/* Message */}
-      <p className="text-sm text-[#C0C5D4] leading-relaxed mb-4">{post.message}</p>
+      <p className="text-sm text-[#5C6B7A] leading-relaxed mb-4">{post.message}</p>
 
       {/* Skills */}
       <div className="mb-3">
-        <p className="text-[10px] uppercase tracking-wider text-[#454D66] font-semibold mb-1.5">My Skills</p>
+        <p className="text-[10px] uppercase tracking-wider text-[#8C9BA8] font-bold mb-1.5">My Skills</p>
         <div className="flex flex-wrap gap-1.5">
           {post.skills.map((s) => (
             <span
               key={s}
-              className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#00D4FF]/10 text-[#00D4FF] border border-[#00D4FF]/15"
+              className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FFF0E6] text-[#E07A3E] border border-[#F4A573]/25"
             >
               {s}
             </span>
@@ -298,12 +293,12 @@ function LftPostCard({
 
       {/* Looking for */}
       <div className="mb-4">
-        <p className="text-[10px] uppercase tracking-wider text-[#454D66] font-semibold mb-1.5">Looking For</p>
+        <p className="text-[10px] uppercase tracking-wider text-[#8C9BA8] font-bold mb-1.5">Looking For</p>
         <div className="flex flex-wrap gap-1.5">
           {post.looking_for.map((r) => (
             <span
               key={r}
-              className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#A855F7]/10 text-[#A855F7] border border-[#A855F7]/15"
+              className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F3EBF9] text-[#6E59A8] border border-[#B0A5D1]/30"
             >
               {r}
             </span>
@@ -313,9 +308,9 @@ function LftPostCard({
 
       {/* Contact */}
       {(post.discord_handle || post.twitter_handle) && (
-        <div className="flex items-center gap-2 pt-3 border-t border-[#1E2330]">
+        <div className="flex items-center gap-2 pt-3 border-t border-[#F0D5BA]">
           {post.discord_handle && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-[#5865F2]/10 text-[#5865F2] border border-[#5865F2]/15 hover:bg-[#5865F2]/20 transition-colors cursor-default">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#F0F2FA] text-[#5865F2] border border-[#5865F2]/20">
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
               </svg>
@@ -327,7 +322,7 @@ function LftPostCard({
               href={`https://twitter.com/${post.twitter_handle.replace("@", "")}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-[#1DA1F2]/10 text-[#1DA1F2] border border-[#1DA1F2]/15 hover:bg-[#1DA1F2]/20 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#F0F7FD] text-[#1DA1F2] border border-[#1DA1F2]/20 hover:bg-[#E5F2FB] transition-colors"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -497,7 +492,7 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-[var(--purple-primary)]" />
+        <Loader2 className="w-6 h-6 animate-spin text-[#F4A573]" />
       </div>
     );
   }
@@ -505,37 +500,37 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="hack-card dash-card-glow rounded-xl p-5 border border-[rgba(123,47,255,0.2)] bg-[rgba(6,3,18,0.5)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-1">
+      <div className="rounded-2xl p-5 border border-[#F0D5BA] bg-white shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[rgba(123,47,255,0.1)] border border-[rgba(123,47,255,0.2)] shadow-[0_0_10px_rgba(123,47,255,0.1)]">
-              <Users className="w-5 h-5 text-[var(--cyan-accent)]" />
+            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#FFE8D6] text-[#F4A573] border border-[#F0D5BA]">
+              <Users className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-xs font-mono font-bold text-[var(--cyan-accent)] uppercase tracking-wider mb-0.5 flex items-center gap-2">
-                <span className="text-[var(--text-secondary)]">//</span> Find Teammates
+              <h3 className="text-base font-bold text-[#1B3A47]">
+                Find Teammates
               </h3>
-              <p className="text-[10px] font-mono text-[var(--text-secondary)] uppercase">
-                {posts.length} {posts.length === 1 ? "PERSON" : "PEOPLE"} LOOKING FOR TEAMMATES
+              <p className="text-xs text-[#5C6B7A]">
+                {posts.length} {posts.length === 1 ? "person" : "people"} looking for teammates
               </p>
             </div>
           </div>
           <Button
             size="sm"
             onClick={ownPost ? startEdit : () => setShowForm(!showForm)}
-            className={`gap-1.5 text-xs h-8 font-mono shrink-0 ${
+            className={`gap-1.5 text-xs h-9 rounded-full font-medium shrink-0 ${
               ownPost
-                ? "bg-[rgba(123,47,255,0.12)] text-[var(--purple-primary)] hover:bg-[rgba(123,47,255,0.2)] border border-[rgba(123,47,255,0.3)] uppercase tracking-wider font-bold"
-                : "bg-[var(--cyan-accent)] hover:bg-[var(--cyan-accent)]/80 text-black border border-transparent uppercase tracking-wider font-bold"
+                ? "bg-[#FFE8D6] text-[#F4A573] hover:bg-[#FFDBC1] border border-[#F0D5BA]"
+                : "bg-[#F4A573] hover:bg-[#F2945B] text-white shadow-sm"
             }`}
           >
             {ownPost ? (
               <>
-                <Pencil className="w-3 h-3" /> Edit Your Post
+                <Pencil className="w-3.5 h-3.5" /> Edit Your Post
               </>
             ) : (
               <>
-                <Plus className="w-3 h-3" /> Post Your Profile
+                <Plus className="w-3.5 h-3.5" /> Post Your Profile
               </>
             )}
           </Button>
@@ -552,15 +547,15 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
             transition={{ duration: 0.3 }}
             className="overflow-hidden"
           >
-            <div className="hack-card dash-card-glow rounded-xl p-5 space-y-4 border border-[rgba(123,47,255,0.4)] bg-[rgba(6,3,18,0.8)] shadow-lg shadow-black/50">
+            <div className="rounded-2xl p-6 space-y-4 border border-[#F0D5BA] bg-white shadow-md">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-mono font-bold text-[#E8EAF0] uppercase flex items-center gap-2 tracking-wider">
-                  <span className="text-[var(--cyan-accent)]"><MessageCircle className="w-4 h-4" /></span>
+                <h4 className="text-sm font-bold text-[#1B3A47] flex items-center gap-2">
+                  <span className="text-[#F4A573]"><MessageCircle className="w-4 h-4" /></span>
                   {editingPostId ? "Edit Your Post" : "Post Your Profile"}
                 </h4>
                 <button
                   onClick={resetForm}
-                  className="p-1 rounded-lg text-[#454D66] hover:text-[#E8EAF0] hover:bg-[rgba(123,47,255,0.1)] transition-all"
+                  className="p-1 rounded-full text-[#8C9BA8] hover:text-[#1B3A47] hover:bg-[#FFF5EA] transition-all"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -568,39 +563,37 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
 
               {/* Skills */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-mono text-[var(--text-secondary)] uppercase">Your Skills *</Label>
+                <Label className="text-xs font-semibold text-[#1B3A47]">Your Skills *</Label>
                 <TagInput
                   value={formSkills}
                   onChange={setFormSkills}
                   presets={PRESET_SKILLS}
-                  placeholder="// Search or type a skill, press Enter..."
-                  color="teal"
+                  placeholder="Search or type a skill, press Enter..."
+                  color="coral"
                 />
               </div>
 
               {/* Looking for */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-mono text-[var(--text-secondary)] uppercase">Looking For *</Label>
+                <Label className="text-xs font-semibold text-[#1B3A47]">Looking For *</Label>
                 <TagInput
                   value={formLookingFor}
                   onChange={setFormLookingFor}
                   presets={PRESET_ROLES}
-                  placeholder="// Search or type a role, press Enter..."
-                  color="purple"
+                  placeholder="Search or type a role, press Enter..."
+                  color="lavender"
                 />
               </div>
 
               {/* Message */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-mono text-[var(--text-secondary)] uppercase">Message *</Label>
+                  <Label className="text-xs font-semibold text-[#1B3A47]">Message *</Label>
                   <span
-                    className={`text-[10px] font-mono ${
+                    className={`text-[11px] ${
                       formMessage.length > 280
-                        ? "text-red-400"
-                        : formMessage.length > 200
-                        ? "text-[#EF9F27]"
-                        : "text-[#454D66]"
+                        ? "text-[#F5867B] font-semibold"
+                        : "text-[#8C9BA8]"
                     }`}
                   >
                     {formMessage.length}/300
@@ -609,8 +602,8 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
                 <textarea
                   value={formMessage}
                   onChange={(e) => setFormMessage(e.target.value.slice(0, 300))}
-                  placeholder="// Tell others about yourself and what you're looking for..."
-                  className="w-full bg-[#0F1117] border border-[rgba(123,47,255,0.2)] rounded-xl px-3 py-2.5 text-sm font-mono text-[#E8EAF0] placeholder:text-[#454D66] focus:outline-none focus:ring-1 focus:ring-[var(--cyan-accent)] min-h-[80px] resize-none transition-all selection:bg-[var(--cyan-accent)] selection:text-black"
+                  placeholder="Tell others about yourself and what you're looking for..."
+                  className="w-full bg-[#FFF9F3] border border-[#F0D5BA] rounded-xl px-3 py-2.5 text-sm text-[#1B3A47] placeholder:text-[#8C9BA8] focus:outline-none focus:ring-2 focus:ring-[#F4A573] min-h-[80px] resize-none transition-all"
                   maxLength={300}
                 />
               </div>
@@ -618,21 +611,21 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
               {/* Contact */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-mono text-[var(--text-secondary)] uppercase">Discord Handle</Label>
+                  <Label className="text-xs font-semibold text-[#1B3A47]">Discord Handle</Label>
                   <Input
                     value={formDiscord}
                     onChange={(e) => setFormDiscord(e.target.value)}
                     placeholder="username#0000"
-                    className="bg-[#0F1117] border-[rgba(123,47,255,0.2)] focus-visible:ring-[var(--cyan-accent)] text-sm font-mono text-[#E8EAF0]"
+                    className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#8C9BA8]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-mono text-[var(--text-secondary)] uppercase">Twitter/X Handle</Label>
+                  <Label className="text-xs font-semibold text-[#1B3A47]">Twitter/X Handle</Label>
                   <Input
                     value={formTwitter}
                     onChange={(e) => setFormTwitter(e.target.value)}
                     placeholder="@username"
-                    className="bg-[#0F1117] border-[rgba(123,47,255,0.2)] focus-visible:ring-[var(--cyan-accent)] text-sm font-mono text-[#E8EAF0]"
+                    className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#8C9BA8]"
                   />
                 </div>
               </div>
@@ -641,7 +634,7 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
               <Button
                 onClick={handleSubmit}
                 disabled={submitting}
-                className="w-full gap-2 font-mono text-xs bg-[var(--cyan-accent)] text-black hover:bg-[var(--cyan-accent)]/80 font-bold uppercase tracking-wider disabled:opacity-50 border border-transparent"
+                className="w-full gap-2 text-xs bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium rounded-full h-10 shadow-sm"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -658,19 +651,19 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
       {/* Search / Filter */}
       {posts.length > 0 && (
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#454D66]" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8C9BA8]" />
           <Input
             value={filterSkill}
             onChange={(e) => setFilterSkill(e.target.value)}
-            placeholder="// Filter by skill or role..."
-            className="pl-9 bg-[#0F1117] border-[rgba(123,47,255,0.2)] focus-visible:ring-[var(--cyan-accent)] text-sm font-mono h-10 text-[#E8EAF0] placeholder:text-[#454D66]"
+            placeholder="Filter by skill or role..."
+            className="pl-10 bg-white border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm h-10 text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-full shadow-sm"
           />
           {filterSkill && (
             <button
               onClick={() => setFilterSkill("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#454D66] hover:text-[#E8EAF0] transition-colors"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8C9BA8] hover:text-[#1B3A47] transition-colors"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
@@ -691,25 +684,25 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
 
         {/* Filter no results */}
         {filterSkill && filteredPosts.length === 0 && posts.length > 0 && (
-          <div className="text-center py-10">
-            <Search className="w-10 h-10 text-[#1E2330] mx-auto mb-3" />
-            <p className="text-sm text-[#7A8099]">No results for &quot;{filterSkill}&quot;</p>
-            <p className="text-xs text-[#454D66] mt-1">Try a different skill or role name</p>
+          <div className="text-center py-10 bg-white rounded-2xl border border-[#F0D5BA]">
+            <Search className="w-10 h-10 text-[#D5C2AF] mx-auto mb-3" />
+            <p className="text-sm font-semibold text-[#1B3A47]">No results for &quot;{filterSkill}&quot;</p>
+            <p className="text-xs text-[#5C6B7A] mt-1">Try a different skill or role name</p>
           </div>
         )}
 
         {/* Empty state */}
         {posts.length === 0 && (
-          <div className="text-center py-14">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[rgba(123,47,255,0.1)] flex items-center justify-center border border-[rgba(123,47,255,0.2)] shadow-[0_0_15px_rgba(123,47,255,0.1)]">
-              <Users className="w-8 h-8 text-[var(--cyan-accent)] opacity-80" />
+          <div className="text-center py-14 bg-white rounded-2xl border border-[#F0D5BA]">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#FFE8D6] flex items-center justify-center border border-[#F0D5BA]">
+              <Users className="w-8 h-8 text-[#F4A573]" />
             </div>
-            <p className="text-sm text-[#E8EAF0] font-mono mb-1 uppercase tracking-wider font-bold">No one&apos;s looking for teammates yet</p>
-            <p className="text-xs text-[#454D66] font-mono mb-4 uppercase">// Be the first to post your profile!</p>
+            <p className="text-base font-bold text-[#1B3A47] mb-1">No one&apos;s looking for teammates yet</p>
+            <p className="text-xs text-[#5C6B7A] mb-4">Be the first to post your profile!</p>
             <Button
               size="sm"
               onClick={() => setShowForm(true)}
-              className="gap-1.5 font-mono text-xs bg-[var(--cyan-accent)] hover:bg-[var(--cyan-accent)]/80 text-black font-bold uppercase tracking-wider border border-transparent"
+              className="gap-1.5 text-xs bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium rounded-full shadow-sm"
             >
               <Plus className="w-3 h-3" /> Post Your Profile
             </Button>

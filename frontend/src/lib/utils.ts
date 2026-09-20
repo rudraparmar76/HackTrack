@@ -41,54 +41,54 @@ export function getStatusColor(status: string): string {
   switch (status?.toLowerCase()) {
     case "active":
     case "submitted":
-      return "bg-[#00e5ff]/15 text-[#00e5ff] border-[#00e5ff]/30";
+      return "bg-[#9DB67A]/20 text-[#1B3A47] border-[#9DB67A]/40";
     case "upcoming":
     case "building":
-      return "bg-[#EF9F27]/15 text-[#EF9F27] border-[#EF9F27]/30";
+      return "bg-[#F4A573]/20 text-[#1B3A47] border-[#F4A573]/40";
     case "registered":
-      return "bg-[#00D4FF]/15 text-[#00D4FF] border-[#00D4FF]/30";
+      return "bg-[#B0A5D1]/20 text-[#1B3A47] border-[#B0A5D1]/40";
     case "ideating":
-      return "bg-[#A78BFA]/15 text-[#A78BFA] border-[#A78BFA]/30";
+      return "bg-[#B0A5D1]/20 text-[#1B3A47] border-[#B0A5D1]/40";
     case "won":
-      return "bg-[#FFD700]/15 text-[#FFD700] border-[#FFD700]/30 shadow-[0_0_10px_rgba(255,215,0,0.15)]";
+      return "bg-[#F4A573]/20 text-[#1B3A47] border-[#F4A573]/40 shadow-warm-sm";
     case "lost":
-      return "bg-red-500/15 text-red-500 border-red-500/30";
+      return "bg-[#F5867B]/15 text-[#F5867B] border-[#F5867B]/30";
     case "completed":
     case "archived":
     case "withdrew":
     case "interested":
-      return "bg-[#454D66]/20 text-[#454D66] border-[#454D66]/30";
+      return "bg-[#5C6B7A]/15 text-[#5C6B7A] border-[#5C6B7A]/25";
     default:
-      return "bg-[#454D66]/20 text-[#454D66] border-[#454D66]/30";
+      return "bg-[#5C6B7A]/15 text-[#5C6B7A] border-[#5C6B7A]/25";
   }
 }
 
 export function getPlatformColor(platform: string | null | undefined): string {
   switch (platform?.toLowerCase()) {
     case "devfolio":
-      return "bg-[#00D4FF]/15 text-[#00D4FF]";
+      return "bg-[#9DB67A]/20 text-[#1B3A47]";
     case "unstop":
-      return "bg-[#EF9F27]/15 text-[#EF9F27]";
+      return "bg-[#F4A573]/20 text-[#1B3A47]";
     case "devpost":
-      return "bg-[#00D4FF]/15 text-[#00D4FF]";
+      return "bg-[#B0A5D1]/20 text-[#1B3A47]";
     case "dorahacks":
-      return "bg-[#7b2fff]/15 text-[#7b2fff]";
+      return "bg-[#F5867B]/20 text-[#1B3A47]";
     default:
-      return "bg-[#454D66]/20 text-[#7A8099]";
+      return "bg-[#5C6B7A]/15 text-[#5C6B7A]";
   }
 }
 
 export function getPriorityColor(priority: string): string {
   switch (priority) {
     case "urgent":
-      return "bg-red-500/15 text-red-400 border-red-500/30";
+      return "bg-[#F5867B]/15 text-[#F5867B] border-[#F5867B]/30";
     case "high":
-      return "bg-[#EF9F27]/15 text-[#EF9F27] border-[#EF9F27]/30";
+      return "bg-[#F4A573]/15 text-[#1B3A47] border-[#F4A573]/30";
     case "medium":
-      return "bg-[#00D4FF]/15 text-[#00D4FF] border-[#00D4FF]/30";
+      return "bg-[#B0A5D1]/15 text-[#1B3A47] border-[#B0A5D1]/30";
     case "low":
-      return "bg-[#00e5ff]/15 text-[#00e5ff] border-[#00e5ff]/30";
+      return "bg-[#9DB67A]/15 text-[#1B3A47] border-[#9DB67A]/30";
     default:
-      return "bg-[#454D66]/20 text-[#7A8099] border-[#454D66]/30";
+      return "bg-[#5C6B7A]/15 text-[#5C6B7A] border-[#5C6B7A]/25";
   }
 }

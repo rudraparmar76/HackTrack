@@ -94,7 +94,7 @@ function DeadlineBadge({ date }: { date: string | null }) {
 
   if (days < 0) {
     return (
-      <span style={{ color: "var(--text-secondary)", opacity: 0.5, fontSize: "10px", fontFamily: "'JetBrains Mono', monospace", padding: "2px 6px", background: "rgba(255,255,255,0.05)", borderRadius: "2px" }}>
+      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#5C6B7A]/10 text-[#8C9BA8]">
         Closed
       </span>
     );
@@ -102,7 +102,7 @@ function DeadlineBadge({ date }: { date: string | null }) {
 
   if (days === 0) {
     return (
-      <span style={{ background: "rgba(255,51,51,0.15)", border: "1px solid rgba(255,51,51,0.4)", color: "#ff3333", fontSize: "10px", fontFamily: "'JetBrains Mono', monospace", padding: "2px 6px", borderRadius: "2px" }}>
+      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F5867B]/15 text-[#F5867B] border border-[#F5867B]/30">
         DUE TODAY
       </span>
     );
@@ -110,14 +110,14 @@ function DeadlineBadge({ date }: { date: string | null }) {
 
   if (days <= 3) {
     return (
-      <span style={{ background: "rgba(255,165,0,0.1)", border: "1px solid rgba(255,165,0,0.3)", color: "#ffaa00", fontSize: "10px", fontFamily: "'JetBrains Mono', monospace", padding: "2px 6px", borderRadius: "2px" }}>
+      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F4A573]/15 text-[#1B3A47] border border-[#F4A573]/30">
         {days}d left
       </span>
     );
   }
 
   return (
-    <span style={{ background: "rgba(123,47,255,0.1)", border: "1px solid var(--border-glow)", color: "var(--text-secondary)", fontSize: "10px", fontFamily: "'JetBrains Mono', monospace", padding: "2px 6px", borderRadius: "2px" }}>
+    <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#9DB67A]/15 text-[#1B3A47] border border-[#9DB67A]/30">
       {days}d left
     </span>
   );
@@ -171,29 +171,14 @@ function HackathonCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
       transition={{ duration: 0.3 }}
-      className="flex flex-col relative"
-      style={{ 
-        background: "var(--bg-card)",
-        border: "1px solid var(--border-glow)",
-        overflow: "hidden",
-        borderRadius: "4px",
-        transition: "border-color 200ms, box-shadow 200ms"
-      }}
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLElement).style.borderColor = "var(--purple-primary)";
-        (e.currentTarget as HTMLElement).style.boxShadow = "var(--glow-md)";
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLElement).style.borderColor = "var(--border-glow)";
-        (e.currentTarget as HTMLElement).style.boxShadow = "none";
-      }}
+      className="flex flex-col relative rounded-[24px] bg-white border border-[#F4A573]/25 shadow-warm-sm hover:shadow-warm hover:-translate-y-1 transition-all overflow-hidden"
     >
       {/* Banner */}
-      <div className="relative h-[140px] w-full" style={{ background: "linear-gradient(135deg, #1a0a3a 0%, #0a0520 100%)" }}>
+      <div className="relative h-[140px] w-full bg-gradient-to-r from-[#FFEDD5] to-[#FFE2C5]">
         {hackathon.banner_url ? (
           <Image
             src={hackathon.banner_url}
@@ -205,7 +190,7 @@ function HackathonCard({
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span style={{ fontFamily: "'Press Start 2P', monospace", fontSize: "14px", color: "var(--text-secondary)", opacity: 0.5 }}>
+            <span className="font-display font-bold text-sm text-[#F4A573]">
               {hackathon.platform || "HACKATHON"}
             </span>
           </div>
@@ -214,23 +199,7 @@ function HackathonCard({
         {/* Top Badges overlay */}
         <div className="absolute top-3 inset-x-3 flex justify-between items-start pointer-events-none">
           {hackathon.platform && (
-            <span
-              style={{
-                background: hackathon.platform.toLowerCase() === 'devfolio' ? 'rgba(61,90,254,0.15)' : 
-                            hackathon.platform.toLowerCase() === 'unstop' ? 'rgba(255,107,53,0.15)' : 
-                            hackathon.platform.toLowerCase() === 'devpost' ? 'rgba(0,62,84,0.15)' : 'rgba(123,47,255,0.15)',
-                border: `1px solid ${hackathon.platform.toLowerCase() === 'devfolio' ? '#3D5AFE' : 
-                                    hackathon.platform.toLowerCase() === 'unstop' ? '#FF6B35' : 
-                                    hackathon.platform.toLowerCase() === 'devpost' ? '#003E54' : 'var(--border-glow)'}`,
-                color: hackathon.platform.toLowerCase() === 'devfolio' ? '#3D5AFE' : 
-                       hackathon.platform.toLowerCase() === 'unstop' ? '#FF6B35' : 
-                       hackathon.platform.toLowerCase() === 'devpost' ? '#00B4D8' : 'var(--cyan-accent)',
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: "10px",
-                padding: "2px 8px",
-                borderRadius: "2px"
-              }}
-            >
+            <span className="px-2.5 py-1 rounded-pill text-[11px] font-bold bg-white/90 text-[#1B3A47] border border-[#F4A573]/30 shadow-warm-sm">
               {hackathon.platform}
             </span>
           )}
@@ -242,18 +211,11 @@ function HackathonCard({
       </div>
 
       {/* Content */}
-      <div className="p-4 flex flex-col flex-1">
+      <div className="p-5 flex flex-col flex-1">
         {/* Badges Row */}
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div className="flex flex-wrap gap-1.5 mb-3">
           {modeLabel !== "Online" && (
-            <span style={{
-              border: `1px solid ${modeBorder}`,
-              color: modeText,
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: "10px",
-              padding: "2px 8px",
-              borderRadius: "2px"
-            }}>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill border border-[#9DB67A]/40 bg-[#9DB67A]/15 text-[#1B3A47]">
               {modeLabel}
             </span>
           )}
@@ -262,25 +224,25 @@ function HackathonCard({
                                t.toLowerCase().includes("india") || t.toLowerCase().includes("usa");
             if (isLocation) {
               return (
-                <span key={t} className="flex items-center gap-1" style={{ background: "rgba(123,47,255,0.1)", border: "1px solid var(--border-glow)", color: "var(--purple-primary)", fontFamily: "'JetBrains Mono', monospace", fontSize: "10px", padding: "2px 8px", borderRadius: "2px" }}>
-                  <MapPin className="w-3 h-3" /> {t}
+                <span key={t} className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F4A573]/15 text-[#1B3A47] border border-[#F4A573]/30">
+                  <MapPin className="w-3 h-3 text-[#F4A573]" /> {t}
                 </span>
               );
             }
             return (
-              <span key={t} style={{ border: "1px solid rgba(123,47,255,0.2)", color: "var(--text-secondary)", fontFamily: "'JetBrains Mono', monospace", fontSize: "10px", padding: "2px 8px", borderRadius: "2px" }}>
+              <span key={t} className="text-[10px] font-semibold px-2 py-0.5 rounded-pill border border-[#F4A573]/20 text-[#5C6B7A] bg-[#FFFDFB]">
                 {t}
               </span>
             );
           })}
         </div>
         
-        <h3 className="text-white mb-1.5 line-clamp-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "14px", fontWeight: 500 }}>
+        <h3 className="text-[#1B3A47] font-display font-bold text-base mb-1.5 line-clamp-2 leading-snug">
           {hackathon.name}
         </h3>
 
         {hackathon.description && (
-          <p className="line-clamp-2 mb-3" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "12px", color: "var(--text-secondary)", margin: "6px 0 12px" }}>
+          <p className="line-clamp-2 mb-3 text-xs text-[#5C6B7A] leading-relaxed">
             {hackathon.description}
           </p>
         )}
@@ -288,24 +250,8 @@ function HackathonCard({
         {/* Prize */}
         {hackathon.prize_pool && (
           <div className="flex items-center gap-1.5 mb-3">
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="var(--gold)" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              className="w-3.5 h-3.5"
-            >
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-              <path d="M4 22h16"></path>
-              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
-              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
-              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
-            </svg>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "13px", color: "var(--gold)" }}>
+            <Trophy className="w-4 h-4 text-[#F4A573]" />
+            <span className="text-xs font-extrabold text-[#1B3A47]">
               {hackathon.prize_pool}
             </span>
           </div>
@@ -316,49 +262,17 @@ function HackathonCard({
           <button
             onClick={() => onTrack(hackathon)}
             disabled={isTracking}
-            className="flex-1 flex items-center justify-center gap-2 h-9 transition-colors relative overflow-hidden focus:outline-none"
-            style={{
-              background: isTracking ? "rgba(123,47,255,0.1)" : "var(--purple-primary)",
-              border: "1px solid var(--purple-primary)",
-              color: isTracking ? "var(--text-secondary)" : "white",
-              opacity: isTracking ? 0.7 : 1,
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: "12px",
-              borderRadius: "4px",
-              cursor: isTracking ? "not-allowed" : "pointer",
-            }}
-            onMouseEnter={(e) => {
-              if (!isTracking) (e.currentTarget as HTMLElement).style.boxShadow = "var(--glow-sm)";
-            }}
-            onMouseLeave={(e) => {
-               if (!isTracking) (e.currentTarget as HTMLElement).style.boxShadow = "none";
-            }}
+            className="flex-1 flex items-center justify-center gap-2 h-10 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-xs shadow-warm transition-all disabled:opacity-50"
           >
-            <Bookmark className="w-3.5 h-3.5" style={{ fill: isTracking ? "rgba(123,47,255,0.5)" : "none" }} />
+            <Bookmark className="w-3.5 h-3.5" />
             {isTracking ? "Tracking..." : "Track This"}
           </button>
           <a
             href={hackathon.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center h-9 px-3 transition-colors focus:outline-none"
+            className="flex items-center justify-center h-10 w-10 rounded-pill border border-[#F4A573]/30 text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47] transition-colors"
             title="View hackathon"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--border-glow)",
-              color: "var(--text-secondary)",
-              borderRadius: "4px",
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.background = "rgba(123,47,255,0.1)";
-              (e.currentTarget as HTMLElement).style.borderColor = "var(--purple-primary)";
-              (e.currentTarget as HTMLElement).style.color = "white";
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.background = "transparent";
-              (e.currentTarget as HTMLElement).style.borderColor = "var(--border-glow)";
-              (e.currentTarget as HTMLElement).style.color = "var(--text-secondary)";
-            }}
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
@@ -594,27 +508,13 @@ function DiscoverContent() {
           {/* Row 1: Search + Near Me */}
           <div className="flex flex-col lg:flex-row gap-3 items-start lg:items-center">
             <div className="relative w-full lg:flex-1 group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors" style={{ color: "var(--text-secondary)" }} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8C9BA8]" />
               <input
                 type="text"
                 placeholder="Search hackathons..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 rounded text-sm transition-all focus:outline-none placeholder:text-[#8888bb]"
-                style={{
-                  height: "40px",
-                  background: "var(--bg-card)",
-                  border: "1px solid var(--border-glow)",
-                  color: "white",
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: "12px"
-                }}
-                onFocus={(e) => { e.currentTarget.style.borderColor = "var(--purple-primary)"; }}
-                onBlur={(e) => { e.currentTarget.style.borderColor = "var(--border-glow)"; }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--purple-primary)"; }}
-                onMouseLeave={(e) => { 
-                  if (document.activeElement !== e.currentTarget) e.currentTarget.style.borderColor = "var(--border-glow)"; 
-                }}
+                className="w-full pl-10 pr-4 h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] placeholder:text-[#8C9BA8] font-sans font-semibold text-sm shadow-warm-sm focus:outline-none focus:ring-2 focus:ring-[#F4A573]"
               />
             </div>
 
@@ -628,25 +528,11 @@ function DiscoverContent() {
                     setPage(1);
                     syncUrl({ city: e.target.value, page: 1 });
                   }}
-                  className="w-full sm:w-[180px] px-3 rounded transition-all appearance-none cursor-pointer focus:outline-none"
-                  style={{
-                    height: "40px",
-                    background: "var(--bg-card)",
-                    border: "1px solid var(--border-glow)",
-                    color: city ? "white" : "var(--text-secondary)",
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: "12px"
-                  }}
-                  onFocus={(e) => { e.currentTarget.style.borderColor = "var(--purple-primary)"; }}
-                  onBlur={(e) => { e.currentTarget.style.borderColor = "var(--border-glow)"; }}
-                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--purple-primary)"; }}
-                  onMouseLeave={(e) => { 
-                    if (document.activeElement !== e.currentTarget) e.currentTarget.style.borderColor = "var(--border-glow)"; 
-                  }}
+                  className="w-full sm:w-[180px] h-11 px-4 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F4A573]"
                 >
                   <option value="">All Cities</option>
                   {CITY_GROUPS.map((group) => (
-                    <optgroup key={group.label} label={group.label} style={{ background: "var(--bg-card)", color: "white" }}>
+                    <optgroup key={group.label} label={group.label} className="bg-white text-[#1B3A47]">
                       {group.cities.map((c) => (
                         <option key={c} value={c}>
                           {c}
@@ -661,38 +547,17 @@ function DiscoverContent() {
               <button
                 onClick={detectLocation}
                 disabled={detectingLocation}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded transition-all whitespace-nowrap focus:outline-none"
-                style={{
-                  height: "40px",
-                  padding: "0 16px",
-                  background: detectingLocation ? "rgba(123,47,255,0.15)" : "var(--bg-card)",
-                  border: "1px solid " + (detectingLocation ? "var(--purple-primary)" : "var(--border-glow)"),
-                  color: detectingLocation ? "var(--purple-primary)" : "white",
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: "12px",
-                }}
-                onMouseEnter={(e) => {
-                  if (!detectingLocation) {
-                    e.currentTarget.style.borderColor = "var(--purple-primary)";
-                    e.currentTarget.style.color = "var(--cyan-accent)";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!detectingLocation) {
-                    e.currentTarget.style.borderColor = "var(--border-glow)";
-                    e.currentTarget.style.color = "white";
-                  }
-                }}
+                className="w-full sm:w-auto h-11 px-5 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-sans font-bold text-sm shadow-warm-sm inline-flex items-center justify-center gap-2 transition-all focus:outline-none"
               >
                 {detectingLocation ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Detecting...
+                    <Loader2 className="w-4 h-4 animate-spin text-[#F4A573]" />
+                    <span>Detecting...</span>
                   </>
                 ) : (
                   <>
-                    <MapPin className="w-3.5 h-3.5" style={{ color: "var(--cyan-accent)" }} />
-                    Near me
+                    <MapPin className="w-4 h-4 text-[#F4A573]" />
+                    <span>Near me</span>
                   </>
                 )}
               </button>
@@ -708,24 +573,16 @@ function DiscoverContent() {
                   }}
                 >
                   <SelectTrigger
-                     className="w-full sm:w-[160px] rounded focus:ring-0 focus:ring-offset-0 transition-all border outline-none"
-                    style={{ 
-                      height: "40px", 
-                      background: "var(--bg-card)", 
-                      borderColor: "var(--border-glow)", 
-                      color: "white", 
-                      fontFamily: "'JetBrains Mono', monospace", 
-                      fontSize: "12px" 
-                    }}
+                    className="w-full sm:w-[160px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
                   >
                     <div className="flex items-center gap-2">
-                       <Filter className="w-3.5 h-3.5 hidden sm:block" style={{ color: "var(--text-secondary)" }} />
+                      <Filter className="w-3.5 h-3.5 text-[#F4A573] hidden sm:block" />
                       <SelectValue />
                     </div>
                   </SelectTrigger>
-                  <SelectContent style={{ background: "var(--bg-card)", borderColor: "var(--purple-primary)" }}>
+                  <SelectContent className="rounded-2xl bg-white border border-[#F4A573]/30 shadow-warm text-[#1B3A47]">
                     {PLATFORM_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value} className="focus:bg-[#0f0830]" style={{ color: "white", fontFamily: "'JetBrains Mono', monospace", fontSize: "12px" }}>
+                      <SelectItem key={opt.value} value={opt.value} className="text-sm font-semibold text-[#1B3A47] focus:bg-[#F4A573]/15">
                         {opt.label}
                       </SelectItem>
                     ))}
@@ -744,21 +601,13 @@ function DiscoverContent() {
                   }}
                 >
                   <SelectTrigger
-                    className="w-full sm:w-[180px] rounded focus:ring-0 focus:ring-offset-0 transition-all border outline-none"
-                    style={{ 
-                      height: "40px", 
-                      background: "var(--bg-card)", 
-                      borderColor: "var(--border-glow)", 
-                      color: "white", 
-                      fontFamily: "'JetBrains Mono', monospace", 
-                      fontSize: "12px" 
-                    }}
+                    className="w-full sm:w-[180px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent style={{ background: "var(--bg-card)", borderColor: "var(--purple-primary)" }}>
+                  <SelectContent className="rounded-2xl bg-white border border-[#F4A573]/30 shadow-warm text-[#1B3A47]">
                     {SORT_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value} className="focus:bg-[#0f0830]" style={{ color: "white", fontFamily: "'JetBrains Mono', monospace", fontSize: "12px" }}>
+                      <SelectItem key={opt.value} value={opt.value} className="text-sm font-semibold text-[#1B3A47] focus:bg-[#F4A573]/15">
                         {opt.label}
                       </SelectItem>
                     ))}
@@ -771,13 +620,10 @@ function DiscoverContent() {
           {/* Active filter pills */}
           {(city || (platform !== "all")) && (
             <div className="flex flex-wrap gap-2 items-center">
-              <span style={{ color: "var(--text-secondary)", fontFamily: "'JetBrains Mono', monospace", fontSize: "10px" }}>Active filters:</span>
+              <span className="text-[10px] font-semibold text-[#8C9BA8]">Active filters:</span>
               {city && (
-                <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm"
-                  style={{ background: "rgba(0,229,255,0.1)", border: "1px solid rgba(0,229,255,0.3)", color: "var(--cyan-accent)", fontFamily: "'JetBrains Mono', monospace", fontSize: "10px" }}
-                >
-                  <MapPin className="w-3 h-3" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#9DB67A]/15 border border-[#9DB67A]/30 text-[#1B3A47] text-[10px] font-bold">
+                  <MapPin className="w-3 h-3 text-[#9DB67A]" />
                   {city}
                   <button
                     onClick={() => {
@@ -785,17 +631,14 @@ function DiscoverContent() {
                       setPage(1);
                       syncUrl({ city: "", page: 1 });
                     }}
-                    className="ml-1 hover:text-white transition-colors cursor-pointer"
+                    className="ml-1 hover:text-[#F5867B] transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
                 </span>
               )}
               {platform !== "all" && (
-                <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm"
-                  style={{ background: "rgba(123,47,255,0.1)", border: "1px solid var(--border-glow)", color: "var(--purple-primary)", fontFamily: "'JetBrains Mono', monospace", fontSize: "10px" }}
-                >
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#F4A573]/15 border border-[#F4A573]/30 text-[#1B3A47] text-[10px] font-bold">
                   {platform}
                   <button
                     onClick={() => {
@@ -803,7 +646,7 @@ function DiscoverContent() {
                       setPage(1);
                       syncUrl({ platform: "all", page: 1 });
                     }}
-                    className="ml-1 hover:text-white transition-colors cursor-pointer"
+                    className="ml-1 hover:text-[#F5867B] transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
@@ -814,7 +657,7 @@ function DiscoverContent() {
 
           {/* Count */}
           {!loading && (
-            <span className="ml-0 sm:ml-auto text-right hidden sm:block" style={{ color: "var(--text-secondary)", fontFamily: "'JetBrains Mono', monospace", fontSize: "10px" }}>
+            <span className="ml-0 sm:ml-auto text-right hidden sm:block text-[10px] font-semibold text-[#8C9BA8]">
               {pagination.total} hackathon{pagination.total !== 1 ? "s" : ""} found
               {city && ` near "${city}"`}
             </span>
@@ -836,11 +679,11 @@ function DiscoverContent() {
             animate={{ opacity: 1 }}
             className="text-center py-20"
           >
-            <Terminal className="w-16 h-16 mx-auto mb-4" style={{ color: "var(--purple-dim)" }} />
-            <h3 className="text-lg font-semibold text-[#E8EAF0] mb-2">
+            <Terminal className="w-16 h-16 mx-auto mb-4 text-[#F4A573]/40" />
+            <h3 className="text-lg font-display font-bold text-[#1B3A47] mb-2">
               No hackathons found
             </h3>
-            <p className="text-sm max-w-md mx-auto" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-sm max-w-md mx-auto text-[#5C6B7A]">
               {searchQuery || platform !== "all" || city
                 ? "Try adjusting your filters or search query."
                 : "Hackathons are being scraped. Check back in a bit!"}
@@ -879,8 +722,7 @@ function DiscoverContent() {
                     syncUrl({ page: p });
                   }}
                   disabled={page <= 1}
-                  className="gap-1"
-                  style={{ borderColor: "var(--border-glow)", color: "#E8EAF0" }}
+                  className="gap-1 rounded-pill border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   Prev
@@ -904,12 +746,11 @@ function DiscoverContent() {
                           setPage(pageNum);
                           syncUrl({ page: pageNum });
                         }}
-                        className={`w-8 h-8 rounded-lg text-xs font-medium flex items-center justify-center transition-all ${
+                        className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center transition-all ${
                           page === pageNum
-                            ? "page-active-purple"
-                            : "hover:text-[#E8EAF0]"
+                            ? "bg-[#F4A573] text-white shadow-warm"
+                            : "bg-white border border-[#F4A573]/25 text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47]"
                         }`}
-                        style={page !== pageNum ? { color: "var(--text-secondary)" } : undefined}
                       >
                         {pageNum}
                       </button>
@@ -925,8 +766,7 @@ function DiscoverContent() {
                     syncUrl({ page: p });
                   }}
                   disabled={page >= pagination.totalPages}
-                  className="gap-1"
-                  style={{ borderColor: "var(--border-glow)", color: "#E8EAF0" }}
+                  className="gap-1 rounded-pill border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm"
                 >
                   Next
                   <ChevronRight className="w-4 h-4" />
@@ -942,13 +782,13 @@ function DiscoverContent() {
 
   if (authUser) {
     return (
-      <div className="flex h-screen overflow-hidden" style={{ background: "var(--bg-void)" }}>
+      <div className="flex h-screen overflow-hidden bg-[#FFEDD5] text-[#1B3A47]">
         {/* Mobile Topbar */}
-        <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b z-40 flex items-center justify-between px-4" style={{ background: "rgba(6, 3, 18, 0.98)", borderColor: "rgba(123,47,255,0.15)" }}>
+        <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b z-40 flex items-center justify-between px-4 bg-white/90 backdrop-blur-md border-[#F4A573]/25 shadow-warm-sm">
           <div className="flex items-center gap-2.5">
             <Logo size="sm" />
           </div>
-          <button onClick={() => setSidebarOpen(true)} className="p-2 -mr-2 text-[#E8EAF0] hover:text-purple-400 transition-colors">
+          <button onClick={() => setSidebarOpen(true)} className="p-2 -mr-2 text-[#1B3A47] hover:text-[#F4A573] transition-colors">
             <Menu className="w-6 h-6" />
           </button>
         </div>
@@ -956,27 +796,23 @@ function DiscoverContent() {
         {/* Mobile Backdrop */}
         {sidebarOpen && (
           <div 
-            className="fixed inset-0 bg-[#04040f]/80 backdrop-blur-sm z-40 md:hidden"
+            className="fixed inset-0 bg-[#1B3A47]/30 backdrop-blur-sm z-40 md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
 
         <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
         
-        <main className="flex-1 overflow-y-auto pt-16 md:pt-0 relative">
-          {/* Background gradients */}
-          <div className="fixed inset-0 pointer-events-none z-0" style={{ background: `radial-gradient(ellipse 80% 50% at 20% 30%, rgba(80,0,160,0.12) 0%, transparent 70%), radial-gradient(ellipse 60% 40% at 75% 60%, rgba(0,60,120,0.08) 0%, transparent 60%), transparent` }} />
-          <div className="fixed inset-0 pointer-events-none z-[1]" style={{ backgroundImage: "linear-gradient(rgba(123, 47, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(123, 47, 255, 0.03) 1px, transparent 1px)", backgroundSize: "30px 30px" }} />
-
+        <main className="flex-1 overflow-y-auto pt-16 md:pt-0 relative bg-[#FFEDD5]">
           <div className="relative z-10 flex flex-col min-h-full">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-8 pb-4">
-              <div className="dash-terminal mb-2">
-                <span>$ hacktrack search --live</span>
-                <span className="cursor"></span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[#9DB67A]/20 text-[#1B3A47] text-xs font-bold uppercase tracking-wider mb-2">
+                <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
+                Live Radar
               </div>
-              <h1 className="dash-heading" style={{ fontSize: "20px" }}>DISCOVER</h1>
-              <p className="text-sm text-[#8888bb] mt-2 mono mb-2">
-                Live hackathons from Devfolio · Unstop · Devpost — updated every 6 hours
+              <h1 className="text-3xl font-display font-extrabold text-[#1B3A47]">Discover Hackathons</h1>
+              <p className="font-script text-xl text-[#F4A573] mt-0.5">
+                curated competitions from Devfolio, Unstop & Devpost — refreshed gently every 6 hours
               </p>
             </div>
             {PageContent}
@@ -987,47 +823,29 @@ function DiscoverContent() {
   }
 
   return (
-    <div className="min-h-screen relative flex flex-col" style={{ backgroundColor: "var(--bg-void)" }}>
-      {/* Background gradients */}
-      <div 
-        className="fixed inset-0 pointer-events-none z-0"
-        style={{
-          background: `
-            radial-gradient(ellipse 80% 50% at 20% 30%, rgba(80,0,160,0.12) 0%, transparent 70%),
-            radial-gradient(ellipse 60% 40% at 75% 60%, rgba(0,60,120,0.08) 0%, transparent 60%),
-            var(--bg-void)
-          `
-        }}
-      />
-
-      {/* Grid overlay for scanning effect */}
-      <div className="fixed inset-0 pointer-events-none z-[1]" style={{
-        backgroundImage: "linear-gradient(rgba(123, 47, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(123, 47, 255, 0.03) 1px, transparent 1px)",
-        backgroundSize: "30px 30px"
-      }} />
-
+    <div className="min-h-screen relative flex flex-col bg-[#FFEDD5] text-[#1B3A47]">
       <div className="relative z-10 flex flex-col min-h-screen">
         {/* Nav */}
-        <nav className="sticky top-0 z-50 backdrop-blur-xl border-b" style={{ background: "rgba(4,4,15,0.85)", borderColor: "rgba(123,47,255,0.2)" }}>
+        <nav className="sticky top-0 z-50 backdrop-blur-xl bg-white/85 border-b border-[#F4A573]/25 shadow-warm-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5">
               <Logo size="md" showText />
             </Link>
             <div className="hidden sm:flex items-center gap-3">
               <Link href="/login">
-                <Button variant="outline" className="mono text-xs hover:text-white" style={{ borderColor: "var(--border-glow)", color: "var(--text-secondary)", background: "transparent" }}>
+                <Button variant="outline" className="rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm">
                   Sign In
                 </Button>
               </Link>
               <Link href="/login">
-                <Button style={{ background: "var(--purple-primary)", color: "white" }} className="mono text-xs font-semibold gap-1.5 hover:opacity-90">
+                <Button className="rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-xs shadow-warm gap-1.5">
                   Get Started <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
             </div>
 
             <div className="sm:hidden flex items-center">
-              <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 rounded-md transition-colors" style={{ color: "white" }}>
+              <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 rounded-md transition-colors text-[#1B3A47]">
                 {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
             </div>
@@ -1041,17 +859,16 @@ function DiscoverContent() {
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="sm:hidden overflow-hidden border-b backdrop-blur-xl absolute top-[73px] left-0 right-0 z-40"
-              style={{ background: "rgba(4,4,15,0.95)", borderColor: "var(--border-glow)" }}
+              className="sm:hidden overflow-hidden border-b backdrop-blur-xl absolute top-[73px] left-0 right-0 z-40 bg-white/95 border-[#F4A573]/25 shadow-warm-lg"
             >
-              <div className="px-4 py-4 flex flex-col gap-3 shadow-2xl">
+              <div className="px-4 py-4 flex flex-col gap-3">
                 <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button variant="outline" className="w-full justify-start mono" style={{ borderColor: "var(--border-glow)", color: "var(--text-secondary)", background: "transparent" }}>
+                  <Button variant="outline" className="w-full justify-start rounded-pill border-[#F4A573]/30 text-[#1B3A47] font-bold text-xs">
                     Sign In
                   </Button>
                 </Link>
                 <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button className="w-full justify-start mono text-xs font-semibold gap-1.5 hover:opacity-90" style={{ background: "var(--purple-primary)", color: "white" }}>
+                  <Button className="w-full justify-start rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-xs shadow-warm gap-1.5">
                     Get Started <ArrowRight className="w-4 h-4" />
                   </Button>
                 </Link>
@@ -1061,23 +878,21 @@ function DiscoverContent() {
         </AnimatePresence>
 
         {/* Hero Header */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full" style={{ padding: "40px 40px 0" }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-10 pb-4">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <div className="flex items-center gap-4 mb-3">
-              <h1 style={{ fontFamily: "'Press Start 2P', monospace", fontSize: "20px", color: "white" }}>
-                DISCOVER
-              </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold" style={{ background: "rgba(123,47,255,0.15)", border: "1px solid var(--border-glow)", borderRadius: "4px", color: "var(--cyan-accent)", fontFamily: "'JetBrains Mono', monospace" }}>
-                <span className="live-dot" />
-                LIVE
-              </span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[#9DB67A]/20 text-[#1B3A47] text-xs font-bold uppercase tracking-wider mb-2">
+              <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
+              Live Radar
             </div>
-            <p style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "13px", color: "var(--text-secondary)", marginBottom: "32px", lineHeight: 1.5 }}>
-              Live hackathons from Devfolio · Unstop · Devpost — updated every 6 hours
+            <h1 className="text-3xl sm:text-4xl font-display font-black text-[#1B3A47]">
+              Explore Open Hackathons
+            </h1>
+            <p className="font-script text-2xl text-[#F4A573] mt-1 mb-6">
+              find your team, choose your track, and build with calm focus
             </p>
           </motion.div>
         </div>
@@ -1086,13 +901,12 @@ function DiscoverContent() {
         {PageContent}
 
         {/* Footer */}
-        <footer className="border-t py-8 mt-auto" style={{ borderColor: "rgba(123,47,255,0.15)" }}>
-          <div className="max-w-7xl mx-auto px-4 flex items-center justify-between text-sm" style={{ color: "var(--text-secondary)" }}>
+        <footer className="border-t border-[#F4A573]/20 py-8 mt-auto bg-white/70">
+          <div className="max-w-7xl mx-auto px-4 flex items-center justify-between text-sm text-[#5C6B7A]">
             <div className="flex items-center gap-2">
-              <Logo size="sm" showText={false} />
-              <span className="pixel text-[8px]">HACKTRACK</span>
+              <Logo size="sm" showText={true} />
             </div>
-            <p className="mono text-xs">Built with ❤️ for hackers</p>
+            <p className="font-script text-xl text-[#F4A573]">Take a moment. We'll wait.</p>
           </div>
         </footer>
       </div>

@@ -1,9 +1,11 @@
 "use client";
 
+import React from "react";
+
 const sizes = {
-  sm: { icon: 24, fontSize: 8, gap: 6 },
-  md: { icon: 32, fontSize: 10, gap: 8 },
-  lg: { icon: 48, fontSize: 14, gap: 10 },
+  sm: { icon: 26, fontSize: 16, gap: 8 },
+  md: { icon: 34, fontSize: 20, gap: 10 },
+  lg: { icon: 46, fontSize: 26, gap: 12 },
 } as const;
 
 type LogoSize = keyof typeof sizes;
@@ -21,94 +23,56 @@ export default function Logo({
 
   return (
     <span
-      className={`inline-flex items-center ${className}`}
+      className={`inline-flex items-center select-none ${className}`}
       style={{ gap: s.gap }}
     >
-      {/* Icon: Terminal window + lightning bolt */}
+      {/* Warm Headspace Mascot Symbol */}
       <svg
         width={s.icon}
         height={s.icon}
-        viewBox="0 0 48 48"
+        viewBox="0 0 40 40"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         style={{
-          filter: "drop-shadow(0 0 6px rgba(123,47,255,0.6))",
+          filter: "drop-shadow(0 4px 10px rgba(244,165,115,0.35))",
           flexShrink: 0,
         }}
       >
-        {/* Terminal window outline */}
-        <rect
-          x="3"
-          y="6"
-          width="42"
-          height="36"
-          rx="4"
-          stroke="#7b2fff"
-          strokeWidth="2.5"
-          fill="none"
-        />
-        {/* Title bar line */}
-        <line
-          x1="3"
-          y1="14"
-          x2="45"
-          y2="14"
-          stroke="#7b2fff"
-          strokeWidth="1.5"
-          opacity="0.5"
-        />
-        {/* Title bar dots */}
-        <circle cx="9" cy="10" r="1.5" fill="#7b2fff" opacity="0.6" />
-        <circle cx="14" cy="10" r="1.5" fill="#7b2fff" opacity="0.4" />
-        <circle cx="19" cy="10" r="1.5" fill="#7b2fff" opacity="0.3" />
-
-        {/* Terminal prompt >_ */}
+        <circle cx="20" cy="20" r="18" fill="#F4A573" />
+        {/* Soft highlight */}
+        <circle cx="15" cy="12" r="5" fill="#FFFFFF" opacity="0.3" />
+        {/* Gentle smiling face */}
         <path
-          d="M10 22L16 27L10 32"
-          stroke="#7b2fff"
-          strokeWidth="2.5"
+          d="M13 18C13 18 15 16 17 18"
+          stroke="#1B3A47"
+          strokeWidth="2"
           strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <line
-          x1="19"
-          y1="32"
-          x2="27"
-          y2="32"
-          stroke="#7b2fff"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          opacity="0.6"
-        />
-
-        {/* Lightning bolt cutting through */}
-        {/* <path
-          d="M30 16L25 26H32L27 38"
-          stroke="#00e5ff"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
         />
         <path
-          d="M30 16L25 26H32L27 38"
-          fill="#00e5ff"
-          opacity="0.15"
-        /> */}
+          d="M23 18C23 18 25 16 27 18"
+          stroke="#1B3A47"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M16 23Q20 26 24 23"
+          stroke="#1B3A47"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
       </svg>
 
-      {/* Text part */}
+      {/* Text logo */}
       {showText && (
         <span
+          className="font-display font-black tracking-tight"
           style={{
-            fontFamily: "'Press Start 2P', monospace",
             fontSize: s.fontSize,
-            letterSpacing: "0.1em",
             lineHeight: 1,
           }}
         >
-          <span style={{ color: "#fff" }}>HACK</span>
-          <span style={{ color: "#7b2fff" }}>TRACK</span>
+          <span style={{ color: "#1B3A47" }}>Hack</span>
+          <span style={{ color: "#F4A573" }}>Track</span>
         </span>
       )}
     </span>
