@@ -423,10 +423,13 @@ export default function HackathonDetailPage() {
   const generateIdeas = async () => {
     setGeneratingIdeas(true);
     setIdeasError("");
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { setGeneratingIdeas(false); return; }
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setIdeasError("Sign in again to generate ideas.");
+        return;
+      }
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
       const res = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/generate-ideas`, {
         method: "POST",
         headers: {
@@ -442,8 +445,8 @@ export default function HackathonDetailPage() {
         setGenerationCount(data.generation || generationCount + 1);
         toast({ title: "Ideas generated!", description: "AI has suggested 4 project ideas for you." });
       }
-    } catch (err: any) {
-      setIdeasError(err.message || "Failed to generate ideas");
+    } catch {
+      setIdeasError("Could not reach the idea generator. Check your connection and try again.");
     } finally {
       setGeneratingIdeas(false);
     }
@@ -807,7 +810,7 @@ export default function HackathonDetailPage() {
                   <h3 className="text-sm font-bold text-[#1B3A47]">
                     AI Project Ideas
                   </h3>
-                  <p className="text-xs text-[#8C9BA8]">Powered by Llama 3.3</p>
+                  <p className="text-xs text-[#526672]">GPT-OSS via Groq</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -821,7 +824,7 @@ export default function HackathonDetailPage() {
                     size="sm"
                     onClick={generateIdeas}
                     disabled={generatingIdeas || generationCount >= 3}
-                    className="gap-1.5 text-xs h-9 rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium shadow-sm disabled:opacity-50 px-4"
+                    className="gap-1.5 text-sm h-11 rounded-xl bg-[#1B3A47] hover:bg-[#305868] text-white font-bold shadow-sm disabled:opacity-60 px-4"
                   >
                     {generatingIdeas ? (
                       <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Brainstorming...</>
@@ -830,7 +833,7 @@ export default function HackathonDetailPage() {
                     ) : aiIdeas.length > 0 ? (
                       <><RefreshCw className="w-3.5 h-3.5" /> Regenerate</>
                     ) : (
-                      <><Sparkles className="w-3.5 h-3.5" /> Generate Ideas</>
+                      <><Sparkles className="w-3.5 h-3.5" /> {ideasError ? "Try again" : "Generate Ideas"}</>
                     )}
                   </Button>
                 ) : null}
@@ -848,8 +851,8 @@ export default function HackathonDetailPage() {
 
             {/* Error */}
             {ideasError && (
-              <div className="bg-[#FDE8E7] border border-[#F5867B]/30 rounded-2xl px-4 py-3 mb-4">
-                <p className="text-sm text-[#C23B22]">{ideasError}</p>
+              <div role="alert" className="bg-[#FDE8E7] border border-[#F5867B]/30 rounded-2xl px-4 py-3 mb-4">
+                <p className="text-sm text-[#8c2f20]">{ideasError}</p>
               </div>
             )}
 
@@ -966,11 +969,11 @@ export default function HackathonDetailPage() {
             )}
 
             {/* Empty state after load */}
-            {!generatingIdeas && aiIdeas.length === 0 && problems.length > 0 && (
+            {!ideasError && !generatingIdeas && aiIdeas.length === 0 && problems.length > 0 && (
               <div className="text-center py-10 bg-[#FFF9F3] rounded-2xl border border-[#F0D5BA]">
                 <Sparkles className="w-10 h-10 text-[#D5C2AF] mx-auto mb-2" />
                 <p className="text-sm font-bold text-[#1B3A47] mb-1">No ideas generated yet</p>
-                <p className="text-xs text-[#5C6B7A]">Click &quot;Generate Ideas&quot; to get AI-powered project suggestions.</p>
+                <p className="text-xs text-[#5C6B7A]">Generate four ideas from the event name, prize and track titles. These details are shared with Groq.</p>
               </div>
             )}
           </div>

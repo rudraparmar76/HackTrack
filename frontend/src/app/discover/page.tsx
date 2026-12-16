@@ -24,7 +24,7 @@ import {
   Filter,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
+  CalendarDays,
   ArrowRight,
   Menu,
   X,
@@ -32,7 +32,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { createBrowserClient } from "@supabase/ssr";
-import { getPlatformColor, daysUntil, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import Logo from "@/components/Logo";
 import { useToast } from "@/hooks/use-toast";
 import DashboardShell from "@/components/DashboardShell";
@@ -90,198 +90,125 @@ const CITY_GROUPS: { label: string; cities: string[] }[] = [
   { label: "International", cities: ["San Francisco", "New York", "London", "Singapore", "Dubai", "Berlin", "Toronto", "Tokyo", "Sydney"] },
 ];
 
-function DeadlineBadge({ date }: { date: string | null }) {
-  const days = daysUntil(date);
-  if (days === null) return null;
+const cardGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-5";
 
-  if (days < 0) {
-    return (
-      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#5C6B7A]/10 text-[#586976]">
-        Closed
-      </span>
-    );
-  }
-
-  if (days === 0) {
-    return (
-      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F5867B]/15 text-[#F5867B] border border-[#F5867B]/30">
-        DUE TODAY
-      </span>
-    );
-  }
-
-  if (days <= 3) {
-    return (
-      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F4A573]/15 text-[#1B3A47] border border-[#F4A573]/30">
-        {days}d left
-      </span>
-    );
-  }
+function DeadlineBadge({ date, now }: { date: string; now: number }) {
+  const remaining = Date.parse(date) - now;
+  const days = Math.ceil(remaining / 86_400_000);
+  const label = remaining <= 0 ? "Closed" : days === 1 ? "Under 24h" : `${days}d left`;
+  const tone = remaining <= 0 ? "bg-slate-100 text-slate-700"
+    : days <= 3 ? "bg-[#ffede2] text-[#963f17]" : "bg-[#eaf5ed] text-[#286342]";
 
   return (
-    <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#9DB67A]/15 text-[#1B3A47] border border-[#9DB67A]/30">
-      {days}d left
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${tone}`}>
+      <Clock size={13} aria-hidden="true" />{label}
     </span>
   );
 }
 
 function SkeletonCard() {
   return (
-    <div className="rounded-lg overflow-hidden animate-pulse" style={{ background: "var(--bg-card)", border: "1px solid var(--border-glow)" }}>
-      <div className="h-40" style={{ background: "var(--bg-card-hover)" }} />
-      <div className="p-5 space-y-3">
-        <div className="h-5 w-3/4 rounded" style={{ background: "var(--bg-card-hover)" }} />
-        <div className="h-4 w-1/2 rounded" style={{ background: "var(--bg-card-hover)" }} />
-        <div className="flex gap-2">
-          <div className="h-6 w-16 rounded-full" style={{ background: "var(--bg-card-hover)" }} />
-          <div className="h-6 w-20 rounded-full" style={{ background: "var(--bg-card-hover)" }} />
-        </div>
-        <div className="h-10 w-full rounded-lg" style={{ background: "var(--bg-card-hover)" }} />
+    <div aria-hidden="true" className="rounded-[20px] border border-[#ecdccc] bg-white p-5 space-y-4 motion-safe:animate-pulse">
+      <div className="flex items-center gap-3">
+        <div className="size-14 rounded-2xl bg-orange-50" />
+        <div className="h-4 w-1/3 rounded bg-orange-50" />
       </div>
+      <div className="h-6 w-4/5 rounded bg-orange-50" />
+      <div className="h-10 rounded bg-stone-100" />
+      <div className="h-4 w-1/2 rounded bg-stone-100" />
+      <div className="h-11 rounded-xl bg-orange-50" />
     </div>
   );
 }
 
 function HackathonCard({
   hackathon,
+  now,
   onTrack,
   isTracking,
 }: {
   hackathon: PublicHackathon;
+  now: number;
   onTrack: (h: PublicHackathon) => void;
   isTracking: boolean;
 }) {
-  const uniqueTags = Array.from(new Set(hackathon.tags || [])).slice(0, 3);
+  const [failedImage, setFailedImage] = useState<string>();
+  const image = safeWebUrl(hackathon.banner_url);
+  const source = safeWebUrl(hackathon.source_url);
   const deadline = hackathon.registration_deadline || hackathon.submission_deadline;
-  const isValidDate = (d: string | null) => d && !isNaN(new Date(d).getTime());
-
-  // Determine mode badge styles
-  let modeBorder = "var(--border-glow)";
-  let modeText = "var(--text-secondary)";
-  const lDesc = (hackathon.description || "").toLowerCase();
-  const lName = (hackathon.name || "").toLowerCase();
-  
-  let modeLabel = "Online";
-  if (lDesc.includes("offline") || lName.includes("offline")) { 
-    modeLabel = "Offline"; 
-    modeBorder = "rgba(0,229,255,0.4)"; 
-    modeText = "var(--cyan-accent)"; 
-  } else if (lDesc.includes("hybrid") || lName.includes("hybrid")) { 
-    modeLabel = "Hybrid"; 
-    modeBorder = "rgba(255,215,0,0.4)"; 
-    modeText = "var(--gold)"; 
-  }
+  const hasDate = deadline && Number.isFinite(Date.parse(deadline));
+  const mode = /\b(hybrid|offline|online)\b/i.exec(`${hackathon.name} ${hackathon.description ?? ""}`)?.[0];
+  const tags = Array.from(new Set([mode, ...(hackathon.tags ?? [])]
+    .filter((tag): tag is string => Boolean(tag?.trim()))
+    .map(tag => tag.trim().toLowerCase()))).slice(0, 3);
+  const platform = PLATFORM_OPTIONS.find(p => p.value === hackathon.platform?.toLowerCase())?.label;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.3 }}
-      className="flex flex-col relative rounded-[24px] bg-white border border-[#F4A573]/25 shadow-warm-sm hover:shadow-warm hover:-translate-y-1 transition-all overflow-hidden"
-    >
-      {/* Banner */}
-      <div className="relative h-[140px] w-full bg-gradient-to-r from-[#FFEDD5] to-[#FFE2C5]">
-        {hackathon.banner_url ? (
-          <img
-            src={safeWebUrl(hackathon.banner_url)}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="font-display font-bold text-sm text-[#915325]">
-              {hackathon.platform || "HACKATHON"}
+    <article aria-labelledby={`event-${hackathon.id}`}
+      className="flex min-w-0 flex-col rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm focus-within:border-[#dda67e]">
+      <div className="flex items-center gap-3">
+        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#eee4db] bg-[#fffaf5]">
+          {image && image !== failedImage ? (
+            <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer"
+              className="size-full object-contain" onError={() => setFailedImage(image)} />
+          ) : (
+            <span aria-hidden="true" className="font-display text-xl text-[#924b24]">
+              {hackathon.name.trim().slice(0, 1).toUpperCase()}
             </span>
-          </div>
-        )}
-        
-        {/* Top Badges overlay */}
-        <div className="absolute top-3 inset-x-3 flex justify-between items-start pointer-events-none">
-          {hackathon.platform && (
-            <span className="px-2.5 py-1 rounded-pill text-[11px] font-bold bg-white/90 text-[#1B3A47] border border-[#F4A573]/30 shadow-warm-sm">
-              {hackathon.platform}
-            </span>
-          )}
-          
-          {isValidDate(deadline) && (
-             <DeadlineBadge date={deadline} />
           )}
         </div>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#475f6b]">
+          {platform || hackathon.platform || "Hackathon"}
+        </span>
+        {hasDate && <DeadlineBadge date={deadline} now={now} />}
       </div>
 
-      {/* Content */}
-      <div className="p-5 flex flex-col flex-1">
-        {/* Badges Row */}
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {modeLabel !== "Online" && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill border border-[#9DB67A]/40 bg-[#9DB67A]/15 text-[#1B3A47]">
-              {modeLabel}
+      <h3 id={`event-${hackathon.id}`} className="mt-4 font-display text-lg leading-snug text-[#183a48] [overflow-wrap:anywhere]">
+        {hackathon.name}
+      </h3>
+      {hackathon.description && (
+        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#526672] [overflow-wrap:anywhere]">
+          {hackathon.description}
+        </p>
+      )}
+      {tags.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {tags.map(tag => (
+            <span key={tag} className="max-w-full truncate rounded-md bg-[#f4f5f5] px-2 py-1 text-xs font-semibold capitalize text-[#465b64]">
+              {tag}
             </span>
-          )}
-          {uniqueTags.map(t => {
-            const isLocation = CITY_GROUPS.some(g => g.cities.some(c => c.toLowerCase() === t.toLowerCase())) || 
-                               t.toLowerCase().includes("india") || t.toLowerCase().includes("usa");
-            if (isLocation) {
-              return (
-                <span key={t} className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F4A573]/15 text-[#1B3A47] border border-[#F4A573]/30">
-                  <MapPin className="w-3 h-3 text-[#915325]" /> {t}
-                </span>
-              );
-            }
-            return (
-              <span key={t} className="text-[10px] font-semibold px-2 py-0.5 rounded-pill border border-[#F4A573]/20 text-[#5C6B7A] bg-[#FFFDFB]">
-                {t}
-              </span>
-            );
-          })}
+          ))}
         </div>
-        
-        <h3 className="text-[#1B3A47] font-display font-bold text-base mb-1.5 line-clamp-2 leading-snug">
-          {hackathon.name}
-        </h3>
-
-        {hackathon.description && (
-          <p className="line-clamp-2 mb-3 text-xs text-[#5C6B7A] leading-relaxed">
-            {hackathon.description}
-          </p>
-        )}
-
-        {/* Prize */}
+      )}
+      <div className="mt-auto pt-4">
         {hackathon.prize_pool && (
-          <div className="flex items-center gap-1.5 mb-3">
-            <Trophy className="w-4 h-4 text-[#915325]" />
-            <span className="text-xs font-extrabold text-[#1B3A47]">
-              {hackathon.prize_pool}
-            </span>
+          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[#74451e] [overflow-wrap:anywhere]">
+            <Trophy size={16} aria-hidden="true" className="shrink-0" />{hackathon.prize_pool}
           </div>
         )}
-
-        {/* Action buttons */}
-        <div className="mt-auto pt-3 flex items-center gap-2">
-          <button
-            aria-label={`Track ${hackathon.name}`}
-            onClick={() => onTrack(hackathon)}
-            disabled={isTracking}
-            className="flex-1 flex items-center justify-center gap-2 h-10 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm transition-all disabled:opacity-50"
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            {isTracking ? "Tracking..." : "Track This"}
+        {hasDate && (
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[#465b64]">
+            <CalendarDays size={16} aria-hidden="true" className="shrink-0" />
+            <span>{hackathon.registration_deadline ? "Register" : "Submit"} by <time dateTime={deadline} title={new Date(deadline).toLocaleString()}>{formatDate(deadline)}</time></span>
+          </div>
+        )}
+        <div className="mt-4 flex items-center gap-2 border-t border-[#eee6df] pt-4 text-sm font-bold">
+          <button aria-label={`Track ${hackathon.name}`} onClick={() => onTrack(hackathon)}
+            disabled={isTracking} aria-busy={isTracking}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1B3A47] px-2 text-white transition-colors hover:bg-[#305868] disabled:opacity-60">
+            {isTracking ? <Loader2 size={16} className="animate-spin" /> : <Bookmark size={16} />}
+            {isTracking ? "Tracking\u2026" : "Track"}
           </button>
-          <a
-            href={safeWebUrl(hackathon.source_url)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center h-10 w-10 rounded-pill border border-[#F4A573]/30 text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47] transition-colors"
-            aria-label={`View ${hackathon.name} on ${hackathon.platform || "the event website"}`}
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          {source && (
+            <a href={source} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[#edc8ab] bg-[#fff7ef] px-2 text-[#743c1c] transition-colors hover:bg-[#ffe6cf]"
+              aria-label={`View ${hackathon.name} on ${hackathon.platform || "the event website"} (opens in new tab)`}>
+              View <ExternalLink size={15} />
+            </a>
+          )}
         </div>
       </div>
-    </motion.div>
+    </article>
   );
 }
 
@@ -295,6 +222,11 @@ function DiscoverContent() {
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [hackathons, setHackathons] = useState<PublicHackathon[]>([]);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [pagination, setPagination] = useState<PaginationInfo>({
     page: 1,
     limit: 20,
@@ -305,7 +237,7 @@ function DiscoverContent() {
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [detectingLocation, setDetectingLocation] = useState(false);
 
-  const [authUser, setAuthUser] = useState<any>(null);
+  const [authUser, setAuthUser] = useState(false);
 
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -324,7 +256,7 @@ function DiscoverContent() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      setAuthUser(data.user);
+      setAuthUser(Boolean(data.user));
 
     });
   }, [supabase.auth]);
@@ -492,15 +424,16 @@ function DiscoverContent() {
     }
   };
 
+  const contentWidth = authUser ? "w-full" : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
   const PageContent = (
     <>
 
       {/* Filters */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 relative z-10 w-full">
+      <div className={`${contentWidth} pb-6 relative z-10`}>
         <div className="flex flex-col gap-3">
           {/* Row 1: Search + Near Me */}
-          <div className="flex flex-col lg:flex-row gap-3 items-start lg:items-center">
-            <div className="relative w-full lg:flex-1 group">
+          <div className="flex flex-wrap gap-3 items-center">
+            <div className="relative min-w-0 flex-[1_1_14rem] group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#586976]" />
               <input
                 type="text"
@@ -511,9 +444,9 @@ function DiscoverContent() {
               />
             </div>
 
-            <div className="flex w-full lg:w-auto gap-3 flex-col sm:flex-row sm:items-center lg:ml-auto">
+            <div className="flex w-full flex-wrap gap-3 sm:w-auto sm:items-center">
               {/* City filter */}
-              <div className="flex-1 sm:flex-none">
+              <div className="w-full sm:w-auto">
                 <select aria-label="City"
                   value={city}
                   onChange={(e) => {
@@ -556,7 +489,7 @@ function DiscoverContent() {
               </button>
 
               {/* Platform filter */}
-              <div className="flex-1 sm:flex-none">
+              <div className="w-full sm:w-auto">
                 <Select
                   value={platform}
                   onValueChange={(v) => {
@@ -584,7 +517,7 @@ function DiscoverContent() {
               </div>
 
               {/* Sort */}
-              <div className="flex-1 sm:flex-none">
+              <div className="w-full sm:w-auto">
                 <Select
                   value={sort}
                   onValueChange={(v) => {
@@ -610,60 +543,62 @@ function DiscoverContent() {
             </div>
           </div>
 
-          {/* Active filter pills */}
-          {(city || (platform !== "all")) && (
-            <div className="flex flex-wrap gap-2 items-center">
-              <span className="text-[10px] font-semibold text-[#586976]">Active filters:</span>
-              {city && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#9DB67A]/15 border border-[#9DB67A]/30 text-[#1B3A47] text-[10px] font-bold">
-                  <MapPin className="w-3 h-3 text-[#9DB67A]" />
-                  {city}
-                  <button
-                    onClick={() => {
-                      setCity("");
-                      setPage(1);
-                      syncUrl({ city: "", page: 1 });
-                    }}
-                    className="ml-1 hover:text-[#F5867B] transition-colors cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                </span>
-              )}
-              {platform !== "all" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#F4A573]/15 border border-[#F4A573]/30 text-[#1B3A47] text-[10px] font-bold">
-                  {platform}
-                  <button
-                    onClick={() => {
-                      setPlatform("all");
-                      setPage(1);
-                      syncUrl({ platform: "all", page: 1 });
-                    }}
-                    className="ml-1 hover:text-[#F5867B] transition-colors cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                </span>
-              )}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Active filter pills */}
+            {(city || (platform !== "all")) && (
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="text-xs font-semibold text-[#586976]">Filters</span>
+                {city && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#9DB67A]/15 border border-[#9DB67A]/30 text-[#1B3A47] text-xs font-bold">
+                    <MapPin className="w-3 h-3 text-[#9DB67A]" />
+                    {city}
+                    <button aria-label="Remove city filter"
+                      onClick={() => {
+                        setCity("");
+                        setPage(1);
+                        syncUrl({ city: "", page: 1 });
+                      }}
+                      className="ml-1 grid size-6 place-items-center hover:text-[#93441c]"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                )}
+                {platform !== "all" && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#F4A573]/15 border border-[#F4A573]/30 text-[#1B3A47] text-xs font-bold">
+                    {PLATFORM_OPTIONS.find(option => option.value === platform)?.label || platform}
+                    <button aria-label="Remove platform filter"
+                      onClick={() => {
+                        setPlatform("all");
+                        setPage(1);
+                        syncUrl({ platform: "all", page: 1 });
+                      }}
+                      className="ml-1 grid size-6 place-items-center hover:text-[#93441c]"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
 
-          {/* Count */}
-          {!loading && !loadError && (
-            <span role="status" className="ml-0 sm:ml-auto text-right text-xs font-semibold text-[#586976]">
-              {pagination.total} hackathon{pagination.total !== 1 ? "s" : ""} found
-              {city && ` near "${city}"`}
-            </span>
-          )}
+            {/* Count */}
+            {!loading && !loadError && (
+              <span role="status" className="ml-auto text-right text-sm font-semibold text-[#586976]">
+                {pagination.total} hackathon{pagination.total !== 1 ? "s" : ""} found
+                {city && ` near "${city}"`}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Grid */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 relative z-10 w-full flex-1">
+      <div className={`${contentWidth} pb-12 relative z-10 flex-1`}>
         {loadError ? (
           <div role="alert" className="py-12 text-center"><h2 className="font-bold">Couldn’t load hackathons</h2><p className="my-3">Your filters have been kept.</p><Button onClick={() => setRetry(n => n + 1)}>Try again</Button></div>
         ) : loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className={cardGrid}>
             {Array.from({ length: 8 }).map((_, i) => (
               <SkeletonCard key={i} />
             ))}
@@ -686,24 +621,17 @@ function DiscoverContent() {
           </motion.div>
         ) : (
           <>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${page}-${platform}-${sort}-${searchQuery}-${city}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
-              >
-                {hackathons.map((h) => (
-                  <HackathonCard
-                    key={h.id}
-                    hackathon={h}
-                    onTrack={handleTrack}
-                    isTracking={trackingId === h.id}
-                  />
-                ))}
-              </motion.div>
-            </AnimatePresence>
+            <div className={cardGrid}>
+              {hackathons.map((h) => (
+                <HackathonCard
+                  key={h.id}
+                  hackathon={h}
+                  now={now}
+                  onTrack={handleTrack}
+                  isTracking={trackingId === h.id}
+                />
+              ))}
+            </div>
 
             {/* Pagination */}
             {pagination.totalPages > 1 && (

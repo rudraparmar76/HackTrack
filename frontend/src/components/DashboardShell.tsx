@@ -1,10 +1,31 @@
 "use client";
 
 import { Sidebar } from "@/components/sidebar";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Menu } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import Logo from "@/components/Logo";
+
+const preference = "hacktrack.sidebar";
+let memoryPreference: boolean | undefined;
+
+function readPreference() {
+  if (memoryPreference !== undefined) return memoryPreference;
+  try {
+    return localStorage.getItem(preference) === "collapsed";
+  } catch {
+    return false;
+  }
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(preference, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(preference, onChange);
+  };
+}
 
 export default function DashboardShell({
   children,
@@ -12,6 +33,17 @@ export default function DashboardShell({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const collapsed = useSyncExternalStore(subscribe, readPreference, () => false);
+
+  function toggleSidebar() {
+    try {
+      localStorage.setItem(preference, collapsed ? "expanded" : "collapsed");
+      memoryPreference = undefined;
+    } catch {
+      memoryPreference = !collapsed;
+    }
+    window.dispatchEvent(new Event(preference));
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#FFEDD5] text-[#1B3A47]">
@@ -31,9 +63,11 @@ export default function DashboardShell({
           </DialogContent>
         </Dialog>
       </div>
-      <div className="hidden md:block"><Sidebar /></div>
+      <div className="hidden md:block shrink-0">
+        <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
+      </div>
 
-      <main tabIndex={-1} id="workspace-content" className="flex-1 overflow-y-auto pt-16 md:pt-0 bg-[#FFEDD5]">
+      <main tabIndex={-1} id="workspace-content" className="min-w-0 flex-1 overflow-y-auto pt-16 md:pt-0 bg-[#FFEDD5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
           {children}
         </div>

@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import crypto from "crypto";
 import Groq from "groq-sdk";
+import { generateIdeas } from "./ideas";
 
 dotenv.config();
 
@@ -1101,7 +1102,7 @@ app.post("/api/hackathons/:id/generate-ideas", async (req, res) => {
   const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
-  if (!groq) return res.status(500).json({ error: "AI service not configured" });
+  if (!groq) return res.status(503).json({ error: "Idea generation is not configured. Contact the workspace administrator." });
 
   const hackathonId = req.params.id;
 
@@ -1127,64 +1128,20 @@ app.post("/api/hackathons/:id/generate-ideas", async (req, res) => {
       return res.status(429).json({ error: "Generation limit reached (3/3). You've used all your idea generations for this hackathon." });
     }
 
-    // Fetch problem statements
-    const { data: problems } = await supabase
+    const { data: problems, error: problemError } = await supabase
       .from("problem_statements")
       .select("title, track")
-      .eq("hackathon_id", hackathonId);
+      .eq("hackathon_id", hackathonId)
+      .limit(16);
 
-    if (!problems || problems.length === 0) {
+    if (problemError) throw problemError;
+    if (!problems?.length) {
       return res.status(400).json({ error: "Add problem statements first to get targeted ideas" });
     }
 
-    // Build prompt
-    const systemPrompt = "You are a hackathon mentor who has judged 500+ hackathons. Generate practical, innovative, and winnable project ideas. Focus on ideas that are impressive but feasible within a typical 24-48 hour hackathon. Always return valid JSON only, no markdown formatting.";
-
-    const userPrompt = `Hackathon: ${hackathon.name}
-Problem statements/tracks: ${JSON.stringify(problems)}
-Prize: ${hackathon.prize_pool || "Not specified"}
-
-Generate 4 project ideas. For each idea return JSON with these exact fields:
-{
-  "title": string (catchy project name),
-  "tagline": string (one compelling sentence),
-  "track": string (which problem statement/track it targets),
-  "tech_stack": string[] (3-4 specific technologies),
-  "wow_factor": string (what makes judges pick this over others),
-  "difficulty": "beginner" | "intermediate" | "advanced",
-  "feasibility_hours": number (realistic hours to build MVP)
-}
-
-Return a JSON array of 4 ideas only. No markdown, no code fences, just the JSON array.`;
-
-    // Call Groq
-    const chatCompletion = await groq.chat.completions.create({
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      model: "qwen/qwen3.6-27b",
-      temperature: 0.8,
-      max_tokens: 2048,
-      response_format: { type: "json_object" },
-    });
-
-    const rawContent = chatCompletion.choices?.[0]?.message?.content || "[]";
-
-    // Parse the response
-    let ideas: any[];
-    try {
-      const parsed = JSON.parse(rawContent);
-      // Handle both direct array and { ideas: [...] } wrapper
-      ideas = Array.isArray(parsed) ? parsed : (parsed.ideas || parsed.projects || parsed.data || []);
-    } catch {
-      console.error("Invalid idea generation response");
-      return res.status(500).json({ error: "AI returned invalid response. Please try again." });
-    }
-
-    if (!Array.isArray(ideas) || ideas.length === 0) {
-      return res.status(500).json({ error: "AI returned empty ideas. Please try again." });
-    }
+    const result = await generateIdeas(groq, hackathon, problems);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    const { ideas } = result;
 
     // Save to database
     const { data: saved, error: saveError } = await supabase
@@ -1202,7 +1159,7 @@ Return a JSON array of 4 ideas only. No markdown, no code fences, just the JSON 
       return res.status(500).json({ error: "Could not save ideas" });
     }
 
-    res.json({ ideas, id: saved.id, generation: (count || 0) + 1 });
+    res.json({ ideas, model: result.model, id: saved.id, generation: (count || 0) + 1 });
   } catch (error: any) {
     console.error("Generate ideas error:");
     res.status(500).json({ error: "Failed to generate ideas" });

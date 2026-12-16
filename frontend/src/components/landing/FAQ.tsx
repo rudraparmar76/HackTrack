@@ -26,7 +26,7 @@ const faqs = [
   },
   {
     q: "How does the AI idea generator work?",
-    a: "Simply attach a problem statement or track theme, and our gentle Groq LLaMA integration generates thoughtfully tailored project proposals.",
+    a: "Simply attach a problem statement or track theme, and GPT-OSS via Groq will suggest four projects you can build.",
   },
 ];
 

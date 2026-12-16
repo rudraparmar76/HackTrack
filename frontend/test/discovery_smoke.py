@@ -1,10 +1,16 @@
 """Run with the scraper Python environment after a frontend production build."""
 import asyncio
+import base64
+import json
+import os
 import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
+from urllib.parse import urlparse
 
+from dotenv import dotenv_values
 from playwright.async_api import async_playwright
 
 
@@ -33,14 +39,21 @@ async def main():
             browser = await pw.chromium.launch()
             page = await browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
             attempts = 0
+            events = []
+            user = {"id": "fixture-user", "email": "builder@example.test", "user_metadata": {}}
+            cors = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "*"}
 
             async def route(request):
                 nonlocal attempts
                 if "/api/public/hackathons?" in request.request.url:
                     attempts += 1
                     await request.fulfill(status=503 if attempts == 1 else 200,
-                        json={"hackathons": [], "pagination": {"page": 1, "total": 0, "totalPages": 0, "limit": 20}},
+                        json={"hackathons": events, "pagination": {"page": 1, "total": len(events), "totalPages": 1, "limit": 20}},
                         headers={"Access-Control-Allow-Origin": "*"})
+                elif "/auth/v1/user" in request.request.url:
+                    await request.fulfill(json=user, headers=cors)
+                elif "/rest/v1/profiles" in request.request.url:
+                    await request.fulfill(json={"is_public": False}, headers=cors)
                 elif request.request.url.startswith(origin + "/"):
                     await request.continue_()
                 else:
@@ -57,6 +70,56 @@ async def main():
             await menu.click()
             assert await menu.get_attribute("aria-expanded") == "true"
             assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            for i, name in enumerate(["Craft N Code (Haryana)", "SPICE 01", "Craft N Code (Andhra Pradesh)", "Design for Access"]):
+                events.append({
+                    "name": name, "id": str(i), "platform": "Unstop",
+                    "registration_deadline": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + (2 + i * 5) * 86400)),
+                    "banner_url": origin + "/favicon_io/android-chrome-192x192.png" if i == 0 else "https://images.invalid/broken.png",
+                    "description": "Build an accessible way to explore local events and meet other students.",
+                    "source_url": "https://example.test/event", "tags": ["Design", "Accessibility"] if i == 3 else [],
+                })
+            await page.goto(origin + "/discover?platform=unstop")
+            cards = page.get_by_role("article")
+            await cards.nth(3).wait_for()
+            await cards.nth(1).locator("img").wait_for(state="detached")
+            assert await cards.first.locator("img").evaluate("el => getComputedStyle(el).objectFit === 'contain'")
+            assert await cards.first.get_by_role("button", name="Track Craft N Code (Haryana)").count() == 1
+            for width in (320, 390, 768, 1440):
+                await page.set_viewport_size({"width": width, "height": 900})
+                assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert await cards.evaluate_all("items => items.every(el => el.scrollWidth <= el.clientWidth)")
+
+            # Keep the simulated session and profile responses inside the intercepted browser context.
+            config = dotenv_values(Path(__file__).resolve().parents[1] / ".env.local")
+            db_url = os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or config["NEXT_PUBLIC_SUPABASE_URL"]
+            project = urlparse(db_url).hostname.split(".")[0]
+            fixture = {"access_token": "fixture", "refresh_token": "fixture",
+                       "expires_at": int(time.time()) + 3600, "user": user}
+            value = base64.urlsafe_b64encode(json.dumps(fixture).encode()).decode().rstrip("=")
+            await page.context.add_cookies([{"url": origin, "name": f"sb-{project}-auth-token", "value": "base64-" + value}])
+            await page.reload()
+            collapse = page.get_by_role("button", name="Collapse sidebar")
+            await collapse.wait_for(timeout=8000)
+            await collapse.focus()
+            await page.keyboard.press("Enter")
+            expand = page.get_by_role("button", name="Expand sidebar")
+            assert await expand.get_attribute("aria-expanded") == "false"
+            await page.reload()
+            await expand.wait_for(timeout=8000)
+            await cards.first.wait_for()
+            workspace = page.get_by_role("navigation", name="Workspace")
+            assert await workspace.get_by_role("link", name="Discover").get_attribute("aria-current") == "page"
+            if os.environ.get("HACKTRACK_SCREENSHOT"):
+                await page.screenshot(path=os.environ["HACKTRACK_SCREENSHOT"])
+            await expand.click()
+            for width in (768, 1024, 1280, 1440):
+                await page.set_viewport_size({"width": width, "height": 900})
+                assert await page.locator("#workspace-content").evaluate("el => el.scrollWidth <= el.clientWidth")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.get_by_role("button", name="Open workspace navigation").click()
+            await page.get_by_role("dialog").get_by_role("link", name="Dashboard").wait_for()
+            await page.keyboard.press("Escape")
+            await page.context.clear_cookies()
             response = await page.goto(origin)
             policy = response.headers["content-security-policy"]
             assert "'nonce-" in policy and "'strict-dynamic'" in policy

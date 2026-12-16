@@ -19,7 +19,7 @@ HackTrack is your all-in-one hackathon command center. From finding the perfect 
 | **Live Countdown Timers** | Never miss a registration or submission deadline. Smart alerts notify you of approaching cutoffs. |
 | **Team Collaboration** | Invite teammates via email. Shared workspace visibility ensures everyone stays aligned. |
 | **Rich Notes System** | Capture brainstormed ideas, tech stack decisions, and mentor feedback in one centralized place. |
-| **AI Idea Generator** | Stuck on a problem statement? Generate targeted, winnable project ideas powered by LLaMA via Groq. |
+| **AI Idea Generator** | Stuck on a problem statement? Generate targeted, winnable project ideas powered by GPT-OSS via Groq. |
 | **Public Profiles** | Showcase your hackathon wins and participation stats. Share your public profile at `hack-track.tech/u/[username]`. |
 
 ## Architecture Overview
@@ -119,7 +119,7 @@ d:\Hacktrack/
 | **Express** | REST API server |
 | **TypeScript** | Type safety |
 | **Supabase JS** | Database client with Row Level Security |
-| **Groq SDK** | LLaMA API integration for AI features |
+| **Groq SDK** | GPT-OSS API integration for AI features |
 | **Resend** | Transactional email service |
 | **CORS** | Cross-origin request handling |
 
@@ -136,7 +136,7 @@ d:\Hacktrack/
 | Technology | Purpose |
 |------------|---------|
 | **Supabase (PostgreSQL)** | Auth, database, real-time subscriptions |
-| **Groq API** | LLaMA inference for idea generation |
+| **Groq API** | GPT-OSS inference for idea generation |
 | **Vercel** | Frontend deployment |
 | **Docker** | Container deployment |
 
@@ -172,7 +172,7 @@ PORT=4000
 RESEND_API_KEY=re_your_key_here
 SCHEDULED_EMAILS_ENABLED=false
 RESEND_FROM_EMAIL=HackTrack <events@your-verified-domain.example>
-GROQ_API_KEY=gsk_your_key_here
+GROQ_API_KEY=your_key_here
 CRON_SECRET=use-a-separate-random-secret-at-least-24-characters-long
 FRONTEND_URL=http://localhost:3000
 ```

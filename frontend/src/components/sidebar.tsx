@@ -14,11 +14,15 @@ import {
   Settings,
   HelpCircle,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 
 interface SidebarProps {
   setIsOpen?: (val: boolean) => void;
+  collapsed?: boolean;
+  onToggle?: () => void;
 }
 
 const navSections = [
@@ -49,7 +53,8 @@ const navSections = [
   },
 ];
 
-export function Sidebar({ setIsOpen }: SidebarProps) {
+export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps) {
+  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const router = useRouter();
   const pathname = usePathname();
   const supabase = createClient();
@@ -93,17 +98,25 @@ export function Sidebar({ setIsOpen }: SidebarProps) {
 
   return (
     <>
-      <nav aria-label="Workspace" className="flex h-full w-60 flex-col overflow-y-auto bg-[#FFFDFB] border-r border-[#F4A573]/25 py-5">
+      <nav aria-label="Workspace" className={`flex h-full ${collapsed ? "w-[76px]" : "w-60"} flex-col overflow-y-auto overflow-x-hidden bg-[#FFFDFB] border-r border-[#F4A573]/25 py-4 motion-safe:transition-[width] duration-200`}>
         {/* Top Logo Section */}
-        <div className="px-5 pb-5 mb-5 border-b border-[#F4A573]/20 flex items-center justify-between">
-          <Logo size="sm" showText={true} />
+        <div className={`pb-4 mb-5 border-b border-[#F4A573]/20 flex items-center ${collapsed ? "justify-center" : "pl-5 pr-3 justify-between"}`}>
+          {!collapsed && <Logo size="sm" />}
+          {onToggle && (
+            <button type="button" aria-label={toggleLabel} title={toggleLabel}
+              aria-expanded={!collapsed} aria-controls="desktop-navigation"
+              onClick={onToggle}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#405763] hover:bg-[#FFEDD5]">
+              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            </button>
+          )}
         </div>
 
         {/* Nav Sections */}
-        <div className="flex-1 flex flex-col gap-6 px-3">
+        <div id={onToggle ? "desktop-navigation" : undefined} className="flex-1 flex flex-col gap-5 px-3 pb-4">
           {navSections.map((section) => (
             <div key={section.label}>
-              <div className="px-3 pb-2 text-[11px] font-extrabold tracking-wider text-[#785030] uppercase">
+              <div className={collapsed ? "sr-only" : "px-3 pb-2 text-[11px] font-extrabold tracking-wider text-[#785030] uppercase"}>
                 {section.label}
               </div>
               <div className="flex flex-col gap-1">
@@ -118,16 +131,17 @@ export function Sidebar({ setIsOpen }: SidebarProps) {
                     <Link
                       href={resolvedHref}
                       aria-current={active ? "page" : undefined}
+                      title={collapsed ? item.label : undefined}
                       key={item.label}
                       onClick={() => setIsOpen?.(false)}
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-pill font-sans text-sm font-semibold transition-all duration-200 ${
+                      className={`flex min-h-11 items-center ${collapsed ? "justify-center" : "gap-3 px-3.5"} py-2.5 rounded-pill font-sans text-sm font-semibold transition-colors duration-200 ${
                         active
                           ? "bg-[#F4A573] text-[#1B3A47] shadow-warm"
                           : "text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47]"
                       }`}
                     >
-                      <item.icon className="w-4 h-4 shrink-0" />
-                      <span className="flex-1 truncate">{item.label}</span>
+                      <item.icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                      <span className={collapsed ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
                     </Link>
                   );
                 })}
@@ -138,8 +152,8 @@ export function Sidebar({ setIsOpen }: SidebarProps) {
 
         {/* Bottom User Section */}
         {user && (
-          <div className="mt-auto pt-4 px-4 border-t border-[#F4A573]/20">
-            <div className="flex items-center gap-3 px-2 mb-3">
+          <div className="mt-auto pt-4 px-3 border-t border-[#F4A573]/20">
+            <div className={collapsed ? "hidden" : "flex items-center gap-3 px-2 mb-3"}>
               <div className="w-9 h-9 rounded-full bg-[#F4A573]/20 border border-[#F4A573]/40 flex items-center justify-center font-bold text-sm text-[#1B3A47] shrink-0">
                 {(user.user_metadata?.name || user.email || "U").charAt(0).toUpperCase()}
               </div>
@@ -154,10 +168,11 @@ export function Sidebar({ setIsOpen }: SidebarProps) {
             </div>
             <button
               onClick={handleSignOut}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-pill border border-[#F5867B]/40 text-[#F5867B] hover:bg-[#F5867B]/10 font-bold text-xs transition-colors"
+              title={collapsed ? "Sign Out" : undefined}
+              className="w-full min-h-11 flex items-center justify-center gap-2 py-2 px-3 rounded-pill border border-[#F5867B]/40 text-[#993927] hover:bg-[#F5867B]/10 font-bold text-xs transition-colors"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
+              <LogOut size={18} aria-hidden="true" />
+              <span className={collapsed ? "sr-only" : undefined}>Sign Out</span>
             </button>
           </div>
         )}
