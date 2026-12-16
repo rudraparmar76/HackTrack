@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.hack-track.tech"),
   title: {
     default: "HackTrack — Your Hackathon Command Center",
     template: "%s | HackTrack",
@@ -30,13 +32,13 @@ export const metadata: Metadata = {
     siteName: "HackTrack",
     title: "HackTrack — Your Hackathon Command Center",
     description: "Discover, track and win hackathons. Auto-import from Devfolio, Unstop, Devpost.",
-    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    images: [{ url: "/favicon_io/android-chrome-512x512.png", width: 512, height: 512 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "HackTrack — Your Hackathon Command Center",
     description: "Discover, track and win hackathons.",
-    images: ["/og-image.png"],
+    images: ["/favicon_io/android-chrome-512x512.png"],
   },
   robots: {
     index: true,
@@ -51,11 +53,13 @@ export const metadata: Metadata = {
   manifest: "/site.webmanifest",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // The script nonce belongs to this response, so HTML must be rendered per request.
+  await connection();
   return (
     <html lang="en">
       <head>

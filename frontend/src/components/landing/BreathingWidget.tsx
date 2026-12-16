@@ -49,7 +49,7 @@ export default function BreathingWidget() {
         Find your calm in the hackathon storm
       </h3>
       <p className="text-[#5C6B7A] text-sm sm:text-base mb-8 max-w-md mx-auto">
-        Great projects aren't built on sleepless panic. Steady breath, clean architecture, restful momentum.
+        Great projects aren’t built on sleepless panic. Steady breath, clean architecture, restful momentum.
       </p>
 
       {/* Breathing circles */}

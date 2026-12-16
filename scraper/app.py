@@ -1,10 +1,14 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from dotenv import load_dotenv
+from html import unescape
+import hmac
+import os
 from pydantic import BaseModel, Field
 import asyncio
 import re
 import sys
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 from typing import List
 from datetime import datetime
 
@@ -18,16 +22,28 @@ app = FastAPI(title="HackTrack Scraper", version="3.0.0")
 playwright = None
 browser = None
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+load_dotenv()
+slots = asyncio.Semaphore(3)
+PLATFORMS = {"devfolio.co": "Devfolio", "devpost.com": "DevPost",
+             "unstop.com": "Unstop", "dorahacks.io": "DoraHacks"}
+
+
+@app.middleware("http")
+async def authorize(request: Request, call_next):
+    if request.url.path == "/":
+        return await call_next(request)
+    secret = os.getenv("SCRAPER_SECRET")
+    credential = request.headers.get("x-scraper-secret") or request.headers.get("authorization", "").removeprefix("Bearer ")
+    if not secret or not hmac.compare_digest(credential.encode(), secret.encode()):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    if slots.locked():
+        return JSONResponse({"detail": "Scraper busy"}, status_code=429)
+    async with slots:
+        return await call_next(request)
 
 
 class ScrapeRequest(BaseModel):
-    url: str
+    url: str = Field(max_length=2048)
 
 
 class ScrapeResponse(BaseModel):
@@ -41,7 +57,7 @@ class ScrapeResponse(BaseModel):
     start_date: str = ""
     end_date: str = ""
     prize_pool: str = ""
-    team_size: dict = Field(default_factory=lambda: {"min": 1, "max": 4})
+    team_size: dict = Field(default_factory=dict)
     problem_statements: List[dict] = Field(default_factory=list)
     resource_links: List[dict] = Field(default_factory=list)
     scrape_success: bool = False
@@ -49,16 +65,41 @@ class ScrapeResponse(BaseModel):
 
 
 def detect_platform(url: str) -> str:
-    domain = urlparse(url).netloc.lower()
-    if "devfolio" in domain:
-        return "Devfolio"
-    elif "unstop" in domain:
-        return "Unstop"
-    elif "devpost" in domain:
-        return "Devpost"
-    elif "dorahacks" in domain:
-        return "DoraHacks"
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+        if parsed.scheme == "https" and parsed.port in (None, 443) and not parsed.username and not parsed.password:
+            for domain, platform in PLATFORMS.items():
+                if host == domain or host.endswith("." + domain):
+                    return platform
+    except ValueError:
+        pass
     return "Other"
+
+
+async def restrict_network(context):
+    async def forward(route):
+        target = route.request.url
+        if route.request.method not in ("GET", "HEAD", "POST") or route.request.resource_type in ("media", "image", "font"):
+            return await route.abort()
+        try:
+            for _ in range(4):
+                if detect_platform(target) == "Other":
+                    break
+                response = await route.fetch(url=target, max_redirects=0, timeout=15000)
+                try:
+                    if not 300 <= response.status < 400:
+                        return await route.fulfill(response=response)
+                    if route.request.method != "GET" or not response.headers.get("location"):
+                        break
+                    target = urljoin(target, response.headers["location"])
+                finally:
+                    await response.dispose()
+        except Exception:
+            pass
+        await route.abort()
+    await context.route("**/*", forward)
+    await context.route_web_socket("**/*", lambda socket: socket.close())
 
 
 # ============================================================
@@ -96,7 +137,7 @@ def parse_any_date(text: str, fallback_year: int = None) -> str:
             dt = datetime.strptime(text, fmt)
             if dt.year == 1900:  # no year in format
                 dt = dt.replace(year=fallback_year)
-                if dt < datetime.now():
+                if dt.date() < datetime.now().date():
                     dt = dt.replace(year=fallback_year + 1)
             return dt.strftime("%Y-%m-%d")
         except ValueError:
@@ -104,7 +145,7 @@ def parse_any_date(text: str, fallback_year: int = None) -> str:
     return ""
 
 
-def find_dates_near(text: str, keywords: List[str], window: int = 400) -> str:
+def find_dates_near(text: str, keywords: List[str], window: int = 90) -> str:
     """Find dates within `window` chars after any keyword."""
     lower = text.lower()
     all_date_patterns = [
@@ -117,7 +158,10 @@ def find_dates_near(text: str, keywords: List[str], window: int = 400) -> str:
         idx = lower.find(kw.lower())
         if idx == -1:
             continue
-        chunk = text[idx:idx + window]
+        start = idx + len(kw)
+        chunk = text[start:start + window]
+        # A different labeled milestone starts a new field.
+        chunk = re.split(r"\b(?:submission|registration|application|event starts|event ends|results?)\b", chunk, maxsplit=1, flags=re.I)[0]
         for pat in all_date_patterns:
             match = re.search(pat, chunk, re.IGNORECASE)
             if match:
@@ -140,7 +184,7 @@ def extract_all_from_text(body_text: str, platform: str) -> dict:
         "start_date": "",
         "end_date": "",
         "prize_pool": "",
-        "team_size": {"min": 1, "max": 4},
+        "team_size": {},
         "problem_statements": [],
     }
 
@@ -157,7 +201,6 @@ def extract_all_from_text(body_text: str, platform: str) -> dict:
         "submission deadline", "submission closes", "submissions close",
         "submit by", "last date to submit", "submission end",
         "final submission", "project submission",
-        "deadline",  # generic fallback last
     ])
 
     # Start date — Devfolio uses "Runs from Mar 25 - 26, 2026"
@@ -195,12 +238,12 @@ def extract_all_from_text(body_text: str, platform: str) -> dict:
 
     # ---- PRIZE POOL ----
     prize_patterns = [
-        r"(₹\s*[\d,]+(?:\.\d+)?(?:\s*(?:Lakhs?|Lacs?|Crores?|Cr|K|k|L))?)",
-        r"(\$\s*[\d,]+(?:\.\d+)?(?:\s*(?:K|k|M|million|thousand))?)",
-        r"(€\s*[\d,]+(?:\.\d+)?)",
-        r"(£\s*[\d,]+(?:\.\d+)?)",
-        r"(INR\s*[\d,]+(?:\.\d+)?(?:\s*(?:Lakhs?|Lacs?|Crores?|Cr|K|k|L))?)",
-        r"(Rs\.?\s*[\d,]+(?:\.\d+)?(?:\s*(?:Lakhs?|Lacs?|Crores?|Cr|K|k|L))?)",
+        r"(₹\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:Lakhs?|Lacs?|Crores?|Cr|K|k|L))?)",
+        r"(\$\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:K|k|M|million|thousand))?)",
+        r"(€\s*\d[\d,]*(?:\.\d+)?)",
+        r"(£\s*\d[\d,]*(?:\.\d+)?)",
+        r"(INR\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:Lakhs?|Lacs?|Crores?|Cr|K|k|L))?)",
+        r"(\bRs\.?\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:Lakhs?|Lacs?|Crores?|Cr|K|k|L))?)",
     ]
 
     # Find prize amounts near keywords like "prize", "reward", "worth", "win"
@@ -220,21 +263,12 @@ def extract_all_from_text(body_text: str, platform: str) -> dict:
         if result["prize_pool"]:
             break
 
-    # Fallback: any large currency amount
-    if not result["prize_pool"]:
-        for pat in prize_patterns:
-            match = re.search(pat, body_text)
-            if match:
-                result["prize_pool"] = match.group(1).strip()
-                break
-
     # ---- TEAM SIZE ----
     team_patterns = [
         r"team\s*size[:\s]*(\d+)\s*[-–to]+\s*(\d+)",
         r"(\d+)\s*[-–to]+\s*(\d+)\s*(?:members?|people|participants?|per team)",
         r"teams?\s+of\s+(?:up\s+to\s+)?(\d+)",
-        r"max(?:imum)?\s*(?:team)?\s*(?:size)?\s*[:\s]*(\d+)",
-        r"(\d+)\s*[-–]\s*(\d+)\s*$",  # in FAQ: "2 - 4"
+        r"max(?:imum)?\s+team\s+size\s*[:\s]*(\d+)",
     ]
     for pat in team_patterns:
         match = re.search(pat, body_text, re.IGNORECASE)
@@ -326,6 +360,31 @@ EXTRACT_SCRIPT = """() => {
 
     // Full page text for parsing
     const bodyText = document.body.innerText;
+    const nodes = [];
+    function collect(value) {
+        if (Array.isArray(value)) value.forEach(collect);
+        else if (value && typeof value === 'object') {
+            if ([].concat(value['@type'] || []).some(t => /Event$/.test(t))) nodes.push(value);
+            if (value['@graph']) collect(value['@graph']);
+        }
+    }
+    for (const el of document.querySelectorAll('script[type="application/ld+json"]')) {
+        try { collect(JSON.parse(el.textContent)); } catch {}
+    }
+    const event = nodes[0] || {};
+    let details = {};
+    if (location.hostname.endsWith('.devfolio.co')) {
+        try {
+            const props = JSON.parse(document.getElementById('__NEXT_DATA__').textContent).props.pageProps;
+            const hack = props.hackathon;
+            details = {
+                name: hack.name, description: hack.tagline, startDate: hack.starts_at, endDate: hack.ends_at,
+                registrationDate: hack.settings?.reg_ends_at, resultDate: hack.settings?.winner_announce_at,
+                minTeam: hack.team_min, maxTeam: hack.team_max, banner: hack.cover_img,
+                prize: props.aggregatePrizeValue > 0 ? [props.aggregatePrizeCurrency, props.aggregatePrizeValue].join(' ') : '',
+            };
+        } catch {}
+    }
 
     // For Devpost: extract themes from tag links
     const themes = [];
@@ -350,7 +409,7 @@ EXTRACT_SCRIPT = """() => {
         const text = a.textContent.trim();
         const hrefLower = href.toLowerCase();
         const textLower = text.toLowerCase();
-        if (seenHrefs.has(href) || !href || href === '#') return;
+        if (seenHrefs.has(href) || !['http:', 'https:'].includes(a.protocol)) return;
 
         const isPdf = hrefLower.endsWith('.pdf') || hrefLower.includes('/pdf');
         const isDrive = hrefLower.includes('drive.google.com') || hrefLower.includes('docs.google.com');
@@ -368,9 +427,11 @@ EXTRACT_SCRIPT = """() => {
     });
 
     return {
-        name: name.substring(0, 200),
-        description: description.substring(0, 2000),
-        banner_url: banner,
+        ...details,
+        name: String(details.name || event.name || name).slice(0, 200),
+        startDate: details.startDate || event.startDate, endDate: details.endDate || event.endDate,
+        description: String(details.description || event.description || description).slice(0, 2000),
+        banner_url: typeof details.banner === 'string' ? details.banner : banner,
         bodyText: bodyText.substring(0, 30000),
         themes: themes,
         sidebarPrize: sidebarPrize.trim(),
@@ -387,7 +448,7 @@ async def startup() -> None:
     playwright = await async_playwright().start()
     browser = await playwright.chromium.launch(
         headless=True,
-        args=["--no-sandbox", "--disable-setuid-sandbox"],
+        args=["--disable-background-networking", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
     )
     print("[Scraper] Playwright browser initialized")
 
@@ -421,15 +482,19 @@ async def scrape_with_playwright(url: str, platform: str) -> dict:
             }
 
         context = await browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+            service_workers="block",
+        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
             viewport={"width": 1920, "height": 1080},
         )
 
         try:
+            await restrict_network(context)
             page = await context.new_page()
 
             print(f"[Scraper] Navigating to {url} (platform: {platform})")
-            await page.goto(url, wait_until="domcontentloaded", timeout=20000)
+            navigation = await page.goto(url, wait_until="domcontentloaded", timeout=25000)
+            if not navigation or not navigation.ok:
+                return {"scrape_success": False}
 
             # Wait for JS rendering — longer for SPAs
             wait_time = 8 if platform in ("Unstop",) else 5
@@ -457,6 +522,20 @@ async def scrape_with_playwright(url: str, platform: str) -> dict:
 
             # Parse all fields from full innerText
             extracted = extract_all_from_text(body_text, platform)
+
+            for source, field in (("startDate", "start_date"), ("endDate", "end_date"),
+                                  ("registrationDate", "registration_deadline"), ("resultDate", "result_date")):
+                date = parse_any_date(str(data.get(source, ""))[:10])
+                if date:
+                    extracted[field] = date
+            if data.get("minTeam") and data.get("maxTeam"):
+                extracted["team_size"] = {"min": data["minTeam"], "max": data["maxTeam"]}
+            if data.get("prize"):
+                extracted["prize_pool"] = data["prize"]
+            if len(body_text.strip()) < 25:
+                return {"scrape_success": False}
+            if name.strip().lower() in {"just a moment...", "access denied", "page not found", "403 forbidden", "404 not found"}:
+                return {"scrape_success": False}
 
             # Devpost themes from sidebar tags
             themes = data.get("themes", [])
@@ -509,10 +588,15 @@ async def root():
 async def scrape(request: ScrapeRequest):
     url = request.url.strip()
     platform = detect_platform(url)
-    print(f"\n[Scraper] === New scrape request: {url} (platform={platform}) ===")
+    if platform == "Other":
+        raise HTTPException(422, "Unsupported event URL")
+    print(f"[Scraper] Import requested for {platform}")
 
     try:
-        data = await scrape_with_playwright(url, platform)
+        data = await asyncio.wait_for(import_event(url, platform), timeout=48)
+
+        if not data.get("scrape_success"):
+            return JSONResponse({"detail": "Could not read this event"}, status_code=502)
 
         response = ScrapeResponse(
             name=data.get("name", ""),
@@ -525,7 +609,7 @@ async def scrape(request: ScrapeRequest):
             start_date=data.get("start_date", ""),
             end_date=data.get("end_date", ""),
             prize_pool=data.get("prize_pool", ""),
-            team_size=data.get("team_size", {"min": 1, "max": 4}),
+            team_size=data.get("team_size") or {},
             problem_statements=data.get("problem_statements", []),
             resource_links=data.get("resource_links", []),
             scrape_success=data.get("scrape_success", False),
@@ -537,7 +621,7 @@ async def scrape(request: ScrapeRequest):
 
     except Exception as e:
         print(f"[Scraper] Endpoint error: {e}")
-        return ScrapeResponse(platform=platform, url=url, scrape_success=False)
+        return JSONResponse({"detail": "Event import unavailable"}, status_code=502)
 
 # ============================================================
 # LISTING PAGE CRAWLERS — for discovery / public_hackathons
@@ -551,6 +635,7 @@ class CrawledHackathon(BaseModel):
     start_date: str = ""
     end_date: str = ""
     registration_deadline: str = ""
+    submission_deadline: str = ""
     prize_pool: str = ""
     tags: List[str] = Field(default_factory=list)
     source_url: str = ""
@@ -564,7 +649,7 @@ class CrawlResponse(BaseModel):
     error: str = ""
 
 
-DEVFOLIO_EXTRACT = """() => {
+DEVFOLIO_EXTRACT = r"""() => {
     // Devfolio uses subdomain links like https://code-recet-3.devfolio.co/
     const allLinks = document.querySelectorAll('a[href*=".devfolio.co"]');
     const results = [];
@@ -586,11 +671,11 @@ DEVFOLIO_EXTRACT = """() => {
             // Skip common non-hackathon subdomains
             if (['api', 'docs', 'blog', 'app'].some(s => hostname.startsWith(s + '.'))) return;
 
-            seen.add(href);
 
             const nameEl = card.querySelector('h3, h2, [class*="name"], [class*="title"]');
             const name = nameEl ? nameEl.textContent.trim() : '';
             if (!name || name.length < 3) return;
+            seen.add(href);
 
             // Walk up to the card container to find banner and other data
             const container = card.closest('div') || card.parentElement?.closest('div') || card;
@@ -654,7 +739,7 @@ DEVPOST_EXTRACT = """() => {
     const seen = new Set();
 
     // Fallback: also try generic link approach
-    const allLinks = document.querySelectorAll('a[href*="devpost.com/hackathons/"]');
+    const allLinks = document.querySelectorAll('a[href*=".devpost.com"]');
     const combined = [...cards, ...allLinks];
 
     combined.forEach(card => {
@@ -666,11 +751,11 @@ DEVPOST_EXTRACT = """() => {
             }
             if (!href || seen.has(href)) return;
             if (href.endsWith('/hackathons') || href.endsWith('/hackathons/')) return;
-            seen.add(href);
 
             const nameEl = card.querySelector('h2, h3, .title, [class*="title"], [class*="name"]');
             const name = nameEl ? nameEl.textContent.trim() : (card.textContent || '').split('\\n')[0].trim().substring(0, 100);
             if (!name || name.length < 3) return;
+            seen.add(href);
 
             const imgEl = card.querySelector('img');
             const banner = imgEl ? (imgEl.src || '') : '';
@@ -700,7 +785,7 @@ DEVPOST_EXTRACT = """() => {
                 banner_url: banner,
                 description,
                 prize_pool: prize,
-                registration_deadline: deadline,
+                submission_deadline: deadline,
                 tags: tags.slice(0, 10),
             });
         } catch(e) {}
@@ -724,11 +809,11 @@ UNSTOP_EXTRACT = """() => {
             }
             if (!href || seen.has(href)) return;
             if (!href.includes('hackathon') && !href.includes('competition')) return;
-            seen.add(href);
 
             const nameEl = card.querySelector('h3, h2, .title, [class*="title"], [class*="name"], p.semi-bold');
             const name = nameEl ? nameEl.textContent.trim() : '';
             if (!name || name.length < 3) return;
+            seen.add(href);
 
             const imgEl = card.querySelector('img');
             const banner = imgEl ? (imgEl.src || '') : '';
@@ -763,21 +848,179 @@ UNSTOP_EXTRACT = """() => {
 }"""
 
 
-async def crawl_listing_page(url: str, platform: str, extract_script: str, scroll_count: int = 5, wait_secs: int = 5) -> List[dict]:
+def plain_text(value):
+    return unescape(re.sub(r"<[^>]*>", "", str(value or ""))).strip()
+
+
+def feed_event(platform, row):
+    item = {}
+    if platform == "Devfolio":
+        row = row["_source"]
+        settings = row.get("hackathon_setting") or {}
+        item.update(name=row.get("name"), source_url=f"https://{row.get('slug', '')}.devfolio.co/",
+                    start_date=row.get("starts_at"), end_date=row.get("ends_at"),
+                    registration_deadline=settings.get("reg_ends_at"), banner_url=row.get("cover_img"),
+                    description=plain_text(row.get("tagline") or row.get("desc_overview")) + " " + (row.get("city") or ""))
+    elif platform == "DevPost":
+        dates = (row.get("submission_period_dates") or "").split(" - ")
+        item.update(name=row.get("title"), source_url=row.get("url"), banner_url=row.get("thumbnail_url"),
+                    end_date=parse_any_date(dates[-1]), submission_deadline=parse_any_date(dates[-1]), prize_pool=plain_text(row.get("prize_amount")),
+                    description=(row.get("displayed_location") or {}).get("location"),
+                    tags=[theme["name"] for theme in row.get("themes", []) if theme.get("name")])
+    else:
+        settings = row.get("regnRequirements") or {}
+        item.update(name=row.get("title"), source_url=urljoin("https://unstop.com/", row.get("public_url") or ""),
+                    banner_url=row.get("logoUrl2"), description=plain_text(row.get("details")),
+                    start_date=row.get("start_date"), end_date=row.get("end_date"), registration_deadline=settings.get("end_regn_dt"))
+    if not item.get("name") or detect_platform(item.get("source_url") or "") != platform:
+        return None
+    for field in ("start_date", "end_date", "registration_deadline", "submission_deadline"):
+        item[field] = parse_any_date((item.get(field) or "")[:10])
+    item["banner_url"] = urljoin(item["source_url"], item["banner_url"]) if item.get("banner_url") else ""
+    item["description"] = (item.get("description") or "").strip()[:1500]
+    return CrawledHackathon(platform=platform, **item).model_dump()
+
+
+async def source_details(context, url, platform):
+    parsed = urlparse(url)
+    if platform == "Unstop":
+        match = re.search(r"-(\d+)/?$", parsed.path)
+        if not match:
+            return {}
+        response = await context.request.get("https://unstop.com/api/public/competition/" + match[1],
+                                             headers={"Accept": "application/json"}, timeout=10000, max_redirects=0)
+        try:
+            if not response.ok:
+                return {}
+            row = (await response.json())["data"]["competition"]
+        finally:
+            await response.dispose()
+        if not isinstance(row, dict) or str(row.get("id")) != match[1]:
+            return {}
+        text = plain_text(re.sub(r"</(?:p|li|div)>", "\\n", row.get("details") or "", flags=re.I))
+        event = feed_event(platform, row)
+        if not event:
+            return {}
+        result = extract_all_from_text(text, platform)
+        result.update({k: v for k, v in event.items() if v})
+        settings = row.get("regnRequirements") or {}
+        if settings.get("min_team_size") and settings.get("max_team_size"):
+            result["team_size"] = {"min": settings["min_team_size"], "max": settings["max_team_size"]}
+        result["scrape_success"] = True
+        return result
+    if platform == "DevPost":
+        def match(events):
+            for event in events:
+                if not event:
+                    continue
+                source = urlparse(event["source_url"])
+                if parsed.hostname == source.hostname and parsed.path.rstrip("/") == source.path.rstrip("/"):
+                    return {**event, "scrape_success": True, "submission_deadline": event["end_date"],
+                            "problem_statements": [{"track": "Theme", "title": tag} for tag in event["tags"]]}
+            return {}
+
+        # Closed events can still be imported from Devpost's public search.
+        slug = (parsed.hostname or "").split(".")[0]
+        response = None
+        try:
+            response = await context.request.get("https://devpost.com/api/hackathons",
+                params={"search": slug.replace("-", " "), "per_page": 25}, timeout=5000, max_redirects=0)
+            if response.ok:
+                rows = (await response.json()).get("hackathons", [])
+                event = match(feed_event(platform, row) for row in rows)
+                if event:
+                    return event
+        except Exception as error:
+            print(f"[Scraper] DevPost search unavailable ({type(error).__name__})")
+        finally:
+            if response is not None:
+                await response.dispose()
+        return match(await fetch_listings(context, platform))
+    return {}
+
+
+async def import_event(url, platform):
+    if platform in ("Unstop", "DevPost"):
+        context = await browser.new_context()
+        try:
+            details = await asyncio.wait_for(source_details(context, url, platform), timeout=14)
+            if details:
+                return details
+        except Exception as error:
+            print(f"[Scraper] {platform} structured details unavailable ({type(error).__name__})")
+        finally:
+            await context.close()
+    return await scrape_with_playwright(url, platform)
+
+
+async def fetch_listings(context, platform, complete_platforms=None):
+    results = {}
+    size = 25
+    for page in range(1, 9):
+        options = {"max_redirects": 0, "timeout": 10000}
+        if platform == "Devfolio":
+            response = await context.request.post("https://api.devfolio.co/api/search/hackathons",
+                data={"type": "application_open", "from": (page - 1) * size, "size": size}, **options)
+        elif platform == "DevPost":
+            response = await context.request.get("https://devpost.com/api/hackathons",
+                params={"status[]": "open", "open_to[]": "public", "per_page": size, "page": page}, **options)
+        else:
+            response = await context.request.get("https://unstop.com/api/public/opportunity/search-result",
+                params={"opportunity": "hackathons", "oppstatus": "open", "per_page": size, "page": page}, **options)
+        try:
+            if not response.ok:
+                raise ValueError(f"Provider returned {response.status}")
+            data = await response.json()
+        finally:
+            await response.dispose()
+        if platform == "Devfolio":
+            rows = data["hits"]["hits"]
+            total = data["hits"].get("total")
+            if isinstance(total, dict):
+                total = total.get("value") if total.get("relation", "eq") == "eq" else None
+        elif platform == "DevPost":
+            rows = data["hackathons"]
+        else:
+            rows = data["data"]["data"]
+        before = len(results)
+        for row in rows:
+            event = feed_event(platform, row)
+            if event:
+                results[event["source_url"]] = event
+        if len(rows) < size or (platform == "Devfolio" and isinstance(total, int) and len(results) >= total):
+            if complete_platforms is not None and results:
+                complete_platforms.add(platform)
+            break
+        if len(results) == before:
+            break
+    return list(results.values())
+
+
+async def crawl_listing_page(url: str, platform: str, extract_script: str, scroll_count: int = 5, wait_secs: int = 5, complete_platforms=None) -> List[dict]:
     """Generic listing page crawler: navigate, scroll to load lazy cards, extract."""
     global browser
     if browser is None:
         return []
 
     context = await browser.new_context(
+        service_workers="block",
         user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
         viewport={"width": 1920, "height": 1080},
     )
 
     try:
+        try:
+            events = await fetch_listings(context, platform, complete_platforms)
+            if events:
+                return events
+        except Exception as error:
+            print(f"[Crawler] {platform} feed unavailable ({type(error).__name__}), reading listing page")
+        await restrict_network(context)
         page = await context.new_page()
         print(f"[Crawler] Navigating to {url} ({platform})")
-        await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        navigation = await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        if not navigation or not navigation.ok:
+            return []
         await page.wait_for_timeout(wait_secs * 1000)
 
         # Scroll multiple times to trigger lazy loading
@@ -804,7 +1047,7 @@ async def crawl_listing_page(url: str, platform: str, extract_script: str, scrol
         for item in raw:
             name = item.get("name", "").strip()
             source_url = item.get("source_url", "").strip()
-            if not name or not source_url:
+            if not name or detect_platform(source_url) != platform:
                 continue
 
             # Parse dates if present
@@ -820,6 +1063,7 @@ async def crawl_listing_page(url: str, platform: str, extract_script: str, scrol
                 "start_date": parse_any_date(item.get("start_date", "")),
                 "end_date": parse_any_date(item.get("end_date", "")),
                 "registration_deadline": reg_deadline,
+                "submission_deadline": parse_any_date(item.get("submission_deadline", "")),
                 "prize_pool": item.get("prize_pool", ""),
                 "tags": item.get("tags", []),
                 "source_url": source_url,
@@ -876,15 +1120,19 @@ async def crawl_unstop():
 async def crawl_all():
     """Crawl all platforms and return combined results."""
     print("\n[Crawler] === Starting full crawl ===")
+    complete_platforms = set()
     devfolio, devpost, unstop = await asyncio.gather(
-        crawl_listing_page("https://devfolio.co/hackathons/open", "Devfolio", DEVFOLIO_EXTRACT, 5, 6),
-        crawl_listing_page("https://devpost.com/hackathons?open_to[]=public&status[]=open", "DevPost", DEVPOST_EXTRACT, 4, 5),
-        crawl_listing_page("https://unstop.com/hackathons", "Unstop", UNSTOP_EXTRACT, 5, 8),
+        crawl_listing_page("https://devfolio.co/hackathons/open", "Devfolio", DEVFOLIO_EXTRACT, 5, 6, complete_platforms),
+        crawl_listing_page("https://devpost.com/hackathons?open_to[]=public&status[]=open", "DevPost", DEVPOST_EXTRACT, 4, 5, complete_platforms),
+        crawl_listing_page("https://unstop.com/hackathons", "Unstop", UNSTOP_EXTRACT, 5, 8, complete_platforms),
     )
     all_results = devfolio + devpost + unstop
+    if not all_results:
+        raise HTTPException(502, "No provider returned listings")
     print(f"[Crawler] === Full crawl complete: {len(all_results)} hackathons ===")
     return {
         "total": len(all_results),
+        "complete_platforms": sorted(complete_platforms),
         "by_platform": {
             "devfolio": len(devfolio),
             "devpost": len(devpost),
@@ -892,3 +1140,6 @@ async def crawl_all():
         },
         "hackathons": all_results,
     }
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("PORT", "8000")))

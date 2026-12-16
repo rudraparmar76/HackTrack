@@ -3,17 +3,10 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 
-const accolades = [
-  { num: "240+", text: "curated hackathons" },
-  { num: "3", text: "platforms integrated" },
-  { num: "0", text: "stressful paywalls" },
-  { num: "100%", text: "builder focused" },
-];
-
 const resources = [
   { label: "Discover Events", href: "/discover", external: false },
   { label: "GitHub Repository", href: "https://github.com/rudraparmar76/HackTrack", external: true },
-  { label: "Community", href: "https://github.com/rudraparmar76/HackTrack", external: true },
+  { label: "Report an issue", href: "https://github.com/rudraparmar76/HackTrack/issues", external: true },
   { label: "Sign In", href: "/login", external: false },
 ];
 
@@ -26,25 +19,23 @@ export default function Footer() {
           <p className="text-sm text-[#5C6B7A] leading-relaxed">
             The mindful hackathon command center. Find open challenges, organize your sprints peacefully, and celebrate your wins.
           </p>
-          <span className="font-script text-xl text-[#F4A573]">
-            Take a moment. We'll wait.
+          <span className="font-script text-xl text-[#93441C]">
+            Take a moment. We’ll wait.
           </span>
         </div>
 
         <div className="footer-col">
-          <h4 className="footer-col-header">Highlights</h4>
-          <div className="footer-stats space-y-1">
-            {accolades.map((a) => (
-              <p key={a.text} className="footer-stat-line text-sm text-[#5C6B7A]">
-                <span className="font-bold text-[#1B3A47]">{a.num}</span> {a.text}
-              </p>
+          <h2 className="footer-col-header">Event sources</h2>
+          <ul className="footer-stats">
+            {["Devfolio", "Devpost", "Unstop"].map(source => (
+              <li key={source} className="footer-stat-line">{source}</li>
             ))}
-          </div>
+          </ul>
         </div>
 
-        <div className="footer-col">
-          <h4 className="footer-col-header">Navigation</h4>
-          <div className="footer-links space-y-1">
+        <nav className="footer-col" aria-label="Footer">
+          <h2 className="footer-col-header">Navigation</h2>
+          <div className="footer-links">
             {resources.map((r) =>
               r.external ? (
                 <a
@@ -54,7 +45,7 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   className="footer-link text-sm"
                 >
-                  {r.label} ↗
+                  {r.label} <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
                 </a>
               ) : (
                 <Link key={r.label} href={r.href} className="footer-link text-sm">
@@ -63,7 +54,7 @@ export default function Footer() {
               )
             )}
           </div>
-        </div>
+        </nav>
       </div>
 
       <div className="footer-bottom">

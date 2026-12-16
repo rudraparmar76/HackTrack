@@ -12,7 +12,7 @@ const stagger = {
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 1, 0.5, 1] } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 1, 0.5, 1] as const } },
 };
 
 export default function Hero() {
@@ -82,7 +82,7 @@ export default function Hero() {
         <motion.div variants={fadeUp} className="hero-stats">
           <span className="inline-flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#9DB67A] animate-pulse" />
-            <span className="stat-number">240+</span> active hackathons
+            Updated every <span className="stat-number">6 hours</span>
           </span>
           <span className="stat-separator">•</span>
           <span>🌱 <span className="stat-number">3</span> platforms unified</span>

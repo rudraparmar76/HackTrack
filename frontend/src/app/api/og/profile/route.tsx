@@ -1,11 +1,11 @@
-import { ImageResponse } from "@vercel/og";
+import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const username = searchParams.get("username") || "user";
+  const username = (searchParams.get("username") || "user").slice(0, 30).replace(/[^a-zA-Z0-9-]/g, "") || "user";
 
   // Fetch profile data
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";

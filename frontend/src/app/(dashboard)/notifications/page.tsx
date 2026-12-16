@@ -20,16 +20,18 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { fetchNotifications(); }, []);
 
   const fetchNotifications = async () => {
-    setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     const { data } = await supabase.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
     setNotifications(data || []);
     setLoading(false);
   };
+
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
+  useEffect(() => { fetchNotifications(); }, []);
 
   const markAllRead = async () => {
     const { data: { user } } = await supabase.auth.getUser();

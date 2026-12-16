@@ -48,7 +48,7 @@ export default function SettingsPage() {
   const [isPublic, setIsPublic] = useState(true);
 
   // Username validation
-  const [usernameStatus, setUsernameStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
+  const [availability, setUsernameStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
   const [originalUsername, setOriginalUsername] = useState("");
 
   useEffect(() => {
@@ -84,34 +84,23 @@ export default function SettingsPage() {
     getProfile();
   }, []);
 
-  // Username availability check with debounce
+  const usernameStatus = !username || username === originalUsername ? "idle"
+    : !/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(username) ? "invalid" : availability;
   useEffect(() => {
-    if (!username || username === originalUsername) {
-      setUsernameStatus("idle");
-      return;
-    }
-
-    if (username.length < 3 || username.length > 30) {
-      setUsernameStatus("invalid");
-      return;
-    }
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(username) && username.length > 2) {
-      setUsernameStatus("invalid");
-      return;
-    }
-
-    setUsernameStatus("checking");
+    if (!username || username === originalUsername || !/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(username)) return;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-        const res = await fetch(`${apiUrl}/api/public/profile/${username}`);
+        setUsernameStatus("checking");
+        const res = await fetch(`${apiUrl}/api/public/profile/${username}`, { signal: controller.signal });
         setUsernameStatus(res.status === 404 ? "available" : "taken");
       } catch {
-        setUsernameStatus("idle");
+        if (!controller.signal.aborted) setUsernameStatus("idle");
       }
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [username, originalUsername]);
 
   const handleSaveAccount = async () => {

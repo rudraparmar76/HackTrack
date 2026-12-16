@@ -18,7 +18,6 @@ import {
 import type { User } from "@supabase/supabase-js";
 
 interface SidebarProps {
-  isOpen?: boolean;
   setIsOpen?: (val: boolean) => void;
 }
 
@@ -50,7 +49,7 @@ const navSections = [
   },
 ];
 
-export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
+export function Sidebar({ setIsOpen }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const supabase = createClient();
@@ -66,11 +65,11 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("username")
+          .select("username,is_public")
           .eq("id", user.id)
           .single();
         if (profile) {
-          setUsername(profile.username);
+          setUsername(profile.is_public ? profile.username : null);
         }
       }
     };
@@ -94,12 +93,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
 
   return (
     <>
-      <div className="hidden md:block w-[240px] shrink-0 h-screen" />
-      <aside
-        className={`fixed left-0 top-0 h-screen w-[240px] flex flex-col z-50 transition-transform duration-300 ease-in-out md:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        } bg-[#FFFDFB] border-r border-[#F4A573]/25 py-5 overflow-y-auto shadow-warm-sm select-none`}
-      >
+      <nav aria-label="Workspace" className="flex h-full w-60 flex-col overflow-y-auto bg-[#FFFDFB] border-r border-[#F4A573]/25 py-5">
         {/* Top Logo Section */}
         <div className="px-5 pb-5 mb-5 border-b border-[#F4A573]/20 flex items-center justify-between">
           <Logo size="sm" showText={true} />
@@ -109,7 +103,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
         <div className="flex-1 flex flex-col gap-6 px-3">
           {navSections.map((section) => (
             <div key={section.label}>
-              <div className="px-3 pb-2 text-[11px] font-extrabold tracking-wider text-[#F4A573] uppercase">
+              <div className="px-3 pb-2 text-[11px] font-extrabold tracking-wider text-[#785030] uppercase">
                 {section.label}
               </div>
               <div className="flex flex-col gap-1">
@@ -123,11 +117,12 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
                   return (
                     <Link
                       href={resolvedHref}
+                      aria-current={active ? "page" : undefined}
                       key={item.label}
                       onClick={() => setIsOpen?.(false)}
                       className={`flex items-center gap-3 px-3.5 py-2.5 rounded-pill font-sans text-sm font-semibold transition-all duration-200 ${
                         active
-                          ? "bg-[#F4A573] text-white shadow-warm"
+                          ? "bg-[#F4A573] text-[#1B3A47] shadow-warm"
                           : "text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47]"
                       }`}
                     >
@@ -166,7 +161,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
             </button>
           </div>
         )}
-      </aside>
+      </nav>
     </>
   );
 }

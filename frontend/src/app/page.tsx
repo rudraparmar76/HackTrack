@@ -10,7 +10,6 @@ import Tracks from "@/components/landing/Tracks";
 import FAQ from "@/components/landing/FAQ";
 import DiscordCTA from "@/components/landing/DiscordCTA";
 import Footer from "@/components/landing/Footer";
-import CustomCursor from "@/components/landing/CustomCursor";
 
 export default function LandingPage() {
   return (
@@ -30,8 +29,9 @@ export default function LandingPage() {
           }),
         }}
       />
-      <CustomCursor />
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Navbar />
+      <main id="main-content" tabIndex={-1}>
       <Hero />
       <Schedule />
       <Features />
@@ -40,6 +40,7 @@ export default function LandingPage() {
       <Tracks />
       <FAQ />
       <DiscordCTA />
+      </main>
       <Footer />
     </div>
   );

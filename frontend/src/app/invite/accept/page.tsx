@@ -1,23 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
 type InvitePayload = {
-  id: string;
-  email: string;
   role: string;
-  status: string;
-  is_expired: boolean;
-  expires_at: string | null;
-  hackathon_id: string;
   hackathon_name: string;
 };
 
-export default function AcceptInvitePage() {
+function InviteContent() {
   const router = useRouter();
   const supabase = createClient();
   const { toast } = useToast();
@@ -25,23 +19,30 @@ export default function AcceptInvitePage() {
   const [invite, setInvite] = useState<InvitePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(false);
-  const [token, setToken] = useState("");
-
-  useEffect(() => {
-    const nextToken = new URLSearchParams(window.location.search).get("token") || "";
-    setToken(nextToken);
-  }, []);
+  const token = useSearchParams().get("token") || "";
 
   useEffect(() => {
     const loadInvite = async () => {
       if (!token) {
-        setLoading(false);
         return;
       }
 
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-        const res = await fetch(`${apiUrl}/api/team-invites/${token}`);
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          const next = "/invite/accept?token=" + encodeURIComponent(token);
+          router.replace("/login?next=" + encodeURIComponent(next));
+          return;
+        }
+        const res = await fetch(`${apiUrl}/api/team-invites/preview`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ token }),
+        });
         const data = await res.json();
         if (!res.ok) {
           toast({
@@ -64,7 +65,7 @@ export default function AcceptInvitePage() {
     };
 
     loadInvite();
-  }, [token, toast]);
+  }, [token, toast, router, supabase]);
 
   const acceptInvite = async () => {
     if (!token || !invite) return;
@@ -107,7 +108,7 @@ export default function AcceptInvitePage() {
       }
 
       toast({ title: "Invite accepted", description: "You now have access to this hackathon." });
-      router.push(`/hackathon/${data.hackathon_id || invite.hackathon_id}`);
+      router.replace(`/hackathon/${data.hackathon_id}`);
     } catch {
       toast({ title: "Could not accept invite", description: "Please try again.", variant: "destructive" });
     } finally {
@@ -115,15 +116,15 @@ export default function AcceptInvitePage() {
     }
   };
 
-  if (loading) {
+  if (loading && token) {
     return <div className="max-w-xl mx-auto py-20 text-center text-[#7A8099]">Loading invite...</div>;
   }
 
   if (!token || !invite) {
     return (
       <div className="max-w-xl mx-auto py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-[#E8EAF0]">Invite not available</h1>
-        <p className="text-[#7A8099]">This invite link is invalid or has expired.</p>
+        <h1 className="text-2xl font-bold text-[#1B3A47]">Invite not available</h1>
+        <p className="text-[#5C6B7A]">Check that you signed in with the invited email address. The invitation may also have expired.</p>
         <Button onClick={() => router.push("/dashboard")}>Go to Dashboard</Button>
       </div>
     );
@@ -132,19 +133,18 @@ export default function AcceptInvitePage() {
   return (
     <div className="max-w-xl mx-auto py-20">
       <div className="hack-card rounded-xl p-6 space-y-4">
-        <h1 className="text-2xl font-bold text-[#E8EAF0]">Team Invite</h1>
-        <p className="text-[#7A8099]">
-          You are invited to join <span className="text-[#E8EAF0] font-medium">{invite.hackathon_name}</span> as <span className="text-[#E8EAF0] font-medium">{invite.role || "Member"}</span>.
+        <h1 className="text-2xl font-bold text-[#1B3A47]">Team Invite</h1>
+        <p className="text-[#5C6B7A]">
+          You are invited to join <strong>{invite.hackathon_name}</strong> as <strong>{invite.role || "Member"}</strong>.
         </p>
-        <p className="text-sm text-[#7A8099]">Invited email: {invite.email}</p>
-        {invite.is_expired || invite.status !== "pending" ? (
-          <p className="text-sm text-red-400">This invite is no longer active.</p>
-        ) : (
-          <Button onClick={acceptInvite} disabled={accepting} className="w-full">
-            {accepting ? "Accepting..." : "Accept Invite"}
-          </Button>
-        )}
+        <Button onClick={acceptInvite} disabled={accepting} className="w-full">
+          {accepting ? "Accepting..." : "Accept Invite"}
+        </Button>
       </div>
     </div>
   );
+}
+
+export default function AcceptInvitePage() {
+  return <Suspense fallback={<p role="status">Loading invitation…</p>}><InviteContent /></Suspense>;
 }

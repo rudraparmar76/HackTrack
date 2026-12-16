@@ -21,7 +21,7 @@ export default function DiscordCTA() {
         </h2>
 
         <p className="font-script text-2xl sm:text-3xl text-[#F4A573] mb-6">
-          take a breath, gather your ideas, let's build
+          take a breath, gather your ideas, let’s build
         </p>
 
         <p className="text-[#5C6B7A] max-w-md text-base sm:text-lg mb-8 leading-relaxed">

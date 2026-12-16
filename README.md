@@ -13,12 +13,12 @@ HackTrack is your all-in-one hackathon command center. From finding the perfect 
 
 | Feature | Description |
 |---------|-------------|
-| **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our AI-powered scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
+| **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
 | **Live Hackathon Discovery** | Browse open hackathons scraped directly from the web—no hunting required. Real-time updates ensure you never miss an opportunity. |
 | **Visual Dashboard & Kanban Board** | Track your hackathon lifecycle across stages: `Interested` -> `Building` -> `Submitted` -> `Won`. Drag-and-drop workflow keeps progress organized. |
 | **Live Countdown Timers** | Never miss a registration or submission deadline. Smart alerts notify you of approaching cutoffs. |
 | **Team Collaboration** | Invite teammates via email. Shared workspace visibility ensures everyone stays aligned. |
-| **Rich Notes System** | Capture brainstormed ideas, API keys, tech stack decisions, and mentor feedback in one centralized place. |
+| **Rich Notes System** | Capture brainstormed ideas, tech stack decisions, and mentor feedback in one centralized place. |
 | **AI Idea Generator** | Stuck on a problem statement? Generate targeted, winnable project ideas powered by LLaMA via Groq. |
 | **Public Profiles** | Showcase your hackathon wins and participation stats. Share your public profile at `hack-track.tech/u/[username]`. |
 
@@ -27,7 +27,7 @@ HackTrack is your all-in-one hackathon command center. From finding the perfect 
 ```mermaid
 flowchart LR
     subgraph Frontend
-        FE[Next.js 14<br/>React/TypeScript]
+        FE[Next.js 16<br/>React/TypeScript]
     end
     
     subgraph Backend
@@ -62,13 +62,13 @@ d:\Hacktrack/
 ├─ backend/                    # Node.js/Express API server
 │  ├─ src/                    # Main API implementation (index.ts)
 │  ├─ api/                    # Vercel serverless entry point
-│  ├─ supabase/               # SQL migrations (cron_setup.sql, team_invites_setup.sql)
+│  ├─ supabase/               # SQL migrations (schema, access policies and schedules)
 │  ├─ .env                    # Environment variables
 │  ├─ package.json            # Dependencies: express, groq-sdk, @supabase/supabase-js, resend
 │  ├─ tsconfig.json
 │  └─ vercel.json             # API rewrites configuration
 │
-├─ frontend/                   # Next.js 14 application
+├─ frontend/                   # Next.js 16 application
 │  ├─ src/
 │  │  ├─ app/                 # App Router pages (pages, dashboard, discover, etc.)
 │  │  │  ├─ landing/         # Landing page components
@@ -90,9 +90,8 @@ d:\Hacktrack/
 │  ├─ app.py                  # Main scraper with Playwright automation
 │  ├─ Dockerfile              # Production container
 │  ├─ requirements.txt        # Dependencies: fastapi, playwright, pydantic, groq
-│  └─ .env                    # Groq API key
+│  └─ .env                    # Shared scraper service secret
 │
-├─ supabase/                  # (Database migrations & SQL)
 │
 ├─ .gitignore
 ├─ CLAUDE.md
@@ -104,7 +103,7 @@ d:\Hacktrack/
 ### Frontend
 | Technology | Purpose |
 |------------|---------|
-| **Next.js 14** | App Router, Server Components, SSR |
+| **Next.js 16** | App Router, Server Components, SSR |
 | **React 18** | UI library with hooks and context |
 | **TypeScript** | Type safety throughout |
 | **Tailwind CSS** | Utility-first styling |
@@ -145,7 +144,7 @@ d:\Hacktrack/
 
 ### Prerequisites
 
-- **Node.js** 18+ and **npm**
+- **Node.js** 22.13+ and **npm**
 - **Python** 3.11+ 
 - **Git**
 - **Supabase** account (database and auth)
@@ -167,11 +166,14 @@ Create `.env` files for each service:
 ```bash
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-SCRAPER_URL=http://localhost:8000
+SCRAPER_URL=http://127.0.0.1:8000
+SCRAPER_SECRET=replace-with-a-random-secret
 PORT=4000
 RESEND_API_KEY=re_your_key_here
+SCHEDULED_EMAILS_ENABLED=false
+RESEND_FROM_EMAIL=HackTrack <events@your-verified-domain.example>
 GROQ_API_KEY=gsk_your_key_here
-CRON_SECRET=your-cron-secret-here
+CRON_SECRET=use-a-separate-random-secret-at-least-24-characters-long
 FRONTEND_URL=http://localhost:3000
 ```
 
@@ -179,12 +181,12 @@ FRONTEND_URL=http://localhost:3000
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-FRONTEND_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:4000
 ```
 
 **Scraper (`scraper/.env`):**
 ```bash
-GROQ_API_KEY=gsk_your_key_here
+SCRAPER_SECRET=use-the-same-value-as-the-backend
 ```
 
 ### 3. Install dependencies
@@ -192,17 +194,19 @@ GROQ_API_KEY=gsk_your_key_here
 ```bash
 # Backend
 cd backend
-npm install
+npm ci
 
 # Frontend
 cd ../frontend
-npm install
+npm ci
 
 # Scraper
 cd ../scraper
 pip install -r requirements.txt
 playwright install chromium
 ```
+
+Apply [001_hacktrack.sql](backend/supabase/migrations/001_hacktrack.sql) to your Supabase project before starting the app. It creates the tables, enforces workspace access and provisions a profile for each account.
 
 ### 4. Run locally
 
@@ -260,7 +264,7 @@ Authorization: Bearer your-supabase-jwt
 | `/api/hackathons/:id/team` | GET | List team members |
 | `/api/hackathons/:id/team` | POST | Add team member |
 | `/api/hackathons/:id/invites` | POST | Create team invite |
-| `/api/team-invites/:token` | GET | Get invite details |
+| `/api/team-invites/preview` | POST | Preview an invitation as its verified recipient with `{token}` |
 | `/api/team-invites/accept` | POST | Accept team invite |
 
 ### Checklist & Tasks
@@ -302,20 +306,19 @@ Authorization: Bearer your-supabase-jwt
 
 ## Deployment
 
-### Production Setup
+### Production setup
 
-1. **Database**: Run SQL migrations from `backend/supabase/` in Supabase SQL editor
-2. **Backend**: Deploy to Vercel with the project root set to `/backend`
-3. **Frontend**: Deploy to Vercel (connected to project)
-4. **Scraper**: Deploy as Docker container or to a cloud service supporting Python
+1. Apply [the database migration](backend/supabase/migrations/001_hacktrack.sql) using the Supabase SQL editor. For an existing project, test it on a database copy first. It updates grants on the HackTrack tables.
+2. Apply [workspace security](backend/supabase/migrations/003_workspace_security.sql) before deploying the API and frontend. It links existing teammates to verified accounts through accepted invitations. Review any legacy roster entries without an accepted invitation before rollout. Deploy the scraper using its Dockerfile. Configure `SCRAPER_SECRET` on both the scraper and backend. The container listens on `PORT` (default 8000). For a private Hugging Face Space, set `SCRAPER_HOST_TOKEN` on the backend to a token with read access to that Space.
+3. Deploy the API with `backend` as the Vercel root. Set `SCRAPER_URL` to the scraper HTTPS origin, `FRONTEND_URL` to the frontend origin, and the remaining backend variables listed above. Use a verified Resend sender.
+4. Deploy the frontend with `frontend` as the root. Set `NEXT_PUBLIC_API_URL` to the backend origin **before building**, and configure the Supabase auth site URL and allowed callback URL for the frontend domain.
+5. In Supabase Vault, create secrets named `hacktrack_api_origin` (the backend HTTPS origin) and `hacktrack_cron_secret` (the backend's `CRON_SECRET`). Apply [the schedule migration](backend/supabase/migrations/002_schedule.sql). It uses Supabase Cron and pg_net. After the staging check passes and the production sender is verified, set `SCHEDULED_EMAILS_ENABLED=true` on the production backend and redeploy to start scheduled deliveries.
 
-### Cron Configuration (Supabase pg_cron)
+All schedules use UTC. Discovery runs every six hours at minute 15, reminders run every 15 minutes, and daily digests start at 07:00 with hourly retry opportunities through 10:00. Accepted deliveries are recorded per recipient and UTC date. Discovery can run immediately after setup with a POST to `/api/cron/scrape-hackathons` using the cron bearer token. Aggregate per-platform counts and write failures are included in the response. For scheduled runs check the **HTTP response** in pg_net as well as the Cron execution history. Email acceptance and inbox delivery are separate events in the Resend dashboard.
 
-The project includes automated cron jobs for:
-- **06:00 UTC**: Reminder dispatch (due reminders + deadline alerts)
-- **07:00 UTC**: Daily deadline digest emails
+### Verification
 
-Update URLs and secrets in `backend/supabase/cron_setup.sql` before applying.
+Run `npm test` in `backend` for the migration, access control and digest replay tests. Run `npm run build` in `frontend` and `python -m unittest` in `scraper`. After building the frontend, run `frontend/test/discovery_smoke.py` with that Python environment to check the mobile discovery flow in Chromium.
 
 ## Contributing
 

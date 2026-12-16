@@ -15,33 +15,21 @@ const resendFrom = process.env.RESEND_FROM_EMAIL || "HackTrack <info@hack-track.
 const groq = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_KEY }) : null;
 
 const allowedOrigins = new Set([
-  "http://localhost:3000",
-  "https://www.hack-track.tech"
+  ...(process.env.VERCEL_ENV === "production" ? [] : ["http://localhost:3000"]),
+  "https://hack-track.tech", "https://www.hack-track.tech",
+  ...(process.env.FRONTEND_URL || "").split(",").map(url => url.trim()),
 ]);
-
-function isAllowedPreviewOrigin(origin: string): boolean {
-  try {
-    const { hostname, protocol } = new URL(origin);
-    if (protocol !== "https:") return false;
-    if (!hostname.endsWith(".vercel.app")) return false;
-
-    // Allow preview deployments for this project naming pattern.
-    return hostname.startsWith("hack-trackk-") || hostname.startsWith("frontend-");
-  } catch {
-    return false;
-  }
-}
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
     // Allow non-browser requests (no Origin header).
     if (!origin) return callback(null, true);
 
-    if (allowedOrigins.has(origin) || isAllowedPreviewOrigin(origin)) {
+    if (allowedOrigins.has(origin)) {
       return callback(null, true);
     }
 
-    return callback(new Error("Not allowed by CORS"));
+    return callback(null, false);
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -57,7 +45,7 @@ const supabase = createClient(
 function isCronAuthorized(req: express.Request): boolean {
   const configuredSecret = process.env.CRON_SECRET;
   if (!configuredSecret) {
-    return process.env.VERCEL === "1" && Boolean(req.headers["x-vercel-cron"]);
+    return false;
   }
 
   const authHeader = req.headers.authorization;
@@ -96,14 +84,9 @@ function daysUntil(value: string | null | undefined): number | null {
   return Math.floor((deadlineDay - todayDay) / 86400000);
 }
 
-function isPastDeadline(value: string | null | undefined): boolean {
-  const diff = daysUntil(value);
-  return diff !== null && diff < 0;
-}
-
 function isHackathonParticipated(status: string | null | undefined, won: boolean | null | undefined): boolean {
   const normalizedStatus = (status || "").trim().toLowerCase();
-  return Boolean(won) || ["submitted", "won", "completed", "finished", "closed", "archived"].includes(normalizedStatus);
+  return Boolean(won) || ["submitted", "won", "completed", "finished", "closed", "archived", "lost", "withdrew"].includes(normalizedStatus);
 }
 
 function toIsoDate(value: string | null | undefined): string | null {
@@ -164,7 +147,8 @@ async function insertDefaultChecklist(hackathonId: string) {
 
 async function getUserEmail(userId: string): Promise<string | null> {
   const { data, error } = await supabase.auth.admin.getUserById(userId);
-  if (error || !data?.user?.email) return null;
+  if (error) throw error;
+  if (!data?.user?.email) return null;
   return data.user.email;
 }
 
@@ -175,7 +159,7 @@ type ReminderRow = {
   message: string;
   remind_at: string;
   type: string;
-  hackathons?: { name: string | null }[] | null;
+  hackathons?: { name: string | null }[] | { name: string | null } | null;
 };
 
 type HackathonDeadlineRow = {
@@ -186,24 +170,6 @@ type HackathonDeadlineRow = {
   submission_deadline: string | null;
   status?: string | null;
   won?: boolean | null;
-};
-
-type TeamMemberEmailRow = {
-  hackathon_id: string;
-  email: string | null;
-};
-
-type TeamInviteRow = {
-  id: string;
-  hackathon_id: string;
-  email: string;
-  name: string | null;
-  role: string | null;
-  token: string;
-  status: string;
-  invited_by: string;
-  expires_at: string | null;
-  accepted_at: string | null;
 };
 
 function isValidEmail(value: string): boolean {
@@ -219,401 +185,133 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
-async function sendDueReminderEmails() {
-  if (!resend) {
-    return { sent: 0, failed: 0, skipped: 0, reason: "RESEND_API_KEY missing" };
+async function sendEmail(to: string, subject: string, html: string, key: string) {
+  if (!resend) throw new Error("Configure RESEND_API_KEY to send email");
+  const deliveryKey = crypto.createHash("sha256").update(key + "/" + to.toLowerCase()).digest("hex");
+  const { data: previous, error: readError } = await supabase.from("email_deliveries")
+    .select("delivery_key").eq("delivery_key", deliveryKey).maybeSingle();
+  if (readError) throw readError;
+  if (previous) return false;
+  const { data, error } = await resend.emails.send({ from: resendFrom, to, subject, html }, { idempotencyKey: deliveryKey });
+  if (error || !data?.id) throw new Error(error?.message || "Email provider did not accept the message");
+  const { error: writeError } = await supabase.from("email_deliveries")
+    .upsert({ delivery_key: deliveryKey }, { onConflict: "delivery_key", ignoreDuplicates: true });
+  if (writeError) throw writeError;
+  return true;
+}
+
+async function teammateEmails(ids: string[]) {
+  const grouped = new Map<string, string[]>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.from("team_members").select("id, hackathon_id, email")
+        .in("hackathon_id", batch).not("member_user_id", "is", null).not("email", "is", null).order("id").range(offset, offset + 499);
+      if (error) throw error;
+      for (const row of data || []) {
+        if (!row.email) continue;
+        const list = grouped.get(row.hackathon_id) || [];
+        list.push(row.email.toLowerCase());
+        grouped.set(row.hackathon_id, list);
+      }
+      if (!data || data.length < 500) break;
+    }
   }
+  return grouped;
+}
 
-  const nowIso = new Date().toISOString();
-  const { data, error } = await supabase
-    .from("reminders")
-    .select("id, user_id, hackathon_id, message, remind_at, type, hackathons(name)")
-    .in("type", ["email", "both"])
-    .eq("sent", false)
-    .lte("remind_at", nowIso)
-    .order("remind_at", { ascending: true })
-    .limit(200);
-
+async function sendDueReminderEmails() {
+  const { data, error } = await supabase.from("reminders")
+    .select("id,user_id,hackathon_id,message,remind_at,type,hackathons(name)")
+    .eq("sent", false).lte("remind_at", new Date().toISOString()).order("remind_at").limit(200);
   if (error) throw error;
   const reminders = (data || []) as ReminderRow[];
-
-  // Pre-fetch team member emails for all hackathons in due reminders
-  const reminderHackathonIds = [...new Set(reminders.map((r) => r.hackathon_id).filter(Boolean))] as string[];
-  const teamByHackathon = new Map<string, Set<string>>();
-  if (reminderHackathonIds.length > 0) {
-    const { data: teamRows, error: teamError } = await supabase
-      .from("team_members")
-      .select("hackathon_id, email")
-      .in("hackathon_id", reminderHackathonIds)
-      .not("email", "is", null);
-    if (!teamError) {
-      for (const row of (teamRows || []) as TeamMemberEmailRow[]) {
-        if (!row.email) continue;
-        const emails = teamByHackathon.get(row.hackathon_id) || new Set<string>();
-        emails.add(row.email.toLowerCase());
-        teamByHackathon.set(row.hackathon_id, emails);
-      }
-    }
-  }
-
-  let sent = 0;
-  let failed = 0;
-  let skipped = 0;
-
+  let completed = 0, failed = 0;
   for (const reminder of reminders) {
-    const ownerEmail = await getUserEmail(reminder.user_id);
-
-    // Collect all recipients: owner + team members
-    const recipients = new Set<string>();
-    if (ownerEmail) recipients.add(ownerEmail.toLowerCase());
-    if (reminder.hackathon_id) {
-      const teammateEmails = teamByHackathon.get(reminder.hackathon_id);
-      if (teammateEmails) {
-        for (const memberEmail of teammateEmails) {
-          recipients.add(memberEmail);
-        }
-      }
-    }
-
-    if (recipients.size === 0) {
-      skipped += 1;
-      continue;
-    }
-
     try {
-      const hackathonName = reminder.hackathons?.[0]?.name || "Your Hackathon";
-      const emailHtml = `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111;">
-            <h2 style="margin-bottom: 8px;">HackTrack Reminder</h2>
-            <p style="margin: 0 0 8px 0;"><strong>${hackathonName}</strong></p>
-            <p style="margin: 0 0 8px 0;">${reminder.message}</p>
-            <p style="margin: 0; color: #555;">Scheduled at: ${formatDeadline(reminder.remind_at)}</p>
-          </div>
-        `;
-
-      for (const recipientEmail of recipients) {
-        try {
-          await resend.emails.send({
-            from: resendFrom,
-            to: recipientEmail,
-            subject: `Deadline Reminder: ${hackathonName}`,
-            html: emailHtml,
-          });
-          sent += 1;
-        } catch (emailError) {
-          console.error("Reminder email send failed", reminder.id, recipientEmail, emailError);
-          failed += 1;
-        }
+      if (reminder.type !== "in-app") {
+        const owner = await getUserEmail(reminder.user_id);
+        if (!owner) throw new Error("Missing reminder recipient");
+        const joined = reminder.hackathons;
+        const name = (Array.isArray(joined) ? joined[0] : joined)?.name || "Your hackathon";
+        await sendEmail(owner, `Reminder: ${name}`, `<h2>${escapeHtml(name)}</h2><p>${escapeHtml(reminder.message)}</p>`, `reminder/${reminder.id}`);
       }
-
-      await supabase.from("reminders").update({ sent: true }).eq("id", reminder.id);
-
-      await supabase.from("notifications").insert({
-        user_id: reminder.user_id,
-        hackathon_id: reminder.hackathon_id,
-        message: `Email reminder sent: ${reminder.message}`,
-        read: false,
-      });
-    } catch (outerError) {
-      console.error("Reminder processing failed", reminder.id, outerError);
-      failed += 1;
+      const { error } = await supabase.rpc("complete_due_reminder", { reminder_id: reminder.id });
+      if (error) throw error;
+      completed++;
+    } catch (error) {
+      console.error("Reminder dispatch failed", reminder.id);
+      failed++;
     }
   }
-
-  return { sent, failed, skipped, totalDue: reminders.length };
+  return { completed, failed };
 }
 
-async function sendDailyDeadlineDigestEmails() {
-  if (!resend) {
-    return { usersEmailed: 0, usersSkipped: 0, reason: "RESEND_API_KEY missing" };
+async function sendDeadlines(mode: "digest" | "today") {
+  if (!resend) throw new Error("RESEND_API_KEY missing");
+  const today = new Date().toISOString().slice(0, 10);
+  const recipients = new Map<string, HackathonDeadlineRow[]>();
+  const owners = new Map<string, string | null>();
+  for (let offset = 0; ; offset += 500) {
+    const operator = mode === "today" ? "eq" : "gte";
+    // Use a day range for alerts so both DATE and TIMESTAMPTZ columns work.
+    const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+    const dateFilter = (field: string) => operator === "eq"
+      ? `and(${field}.gte.${today},${field}.lt.${tomorrow})` : `${field}.gte.${today}`;
+    const { data, error } = await supabase.from("hackathons")
+      .select("id,user_id,name,registration_deadline,submission_deadline,status,won")
+      .or([dateFilter("registration_deadline"), dateFilter("submission_deadline")].join(","))
+      .order("id").range(offset, offset + 499);
+    if (error) throw error;
+    const rows = (data || []).filter(row => !isHackathonParticipated(row.status, row.won));
+    const teams = await teammateEmails(rows.map(row => row.id));
+    for (const row of rows) {
+      if (!owners.has(row.user_id)) owners.set(row.user_id, await getUserEmail(row.user_id));
+      const owner = owners.get(row.user_id);
+      const emails = new Set(teams.get(row.id) || []);
+      if (owner) emails.add(owner.toLowerCase());
+      for (const email of emails) {
+        const list = recipients.get(email) || [];
+        list.push(row);
+        recipients.set(email, list);
+      }
+    }
+    if (!data || data.length < 500) break;
   }
 
-  const { data, error } = await supabase
-    .from("hackathons")
-    .select("id, user_id, name, registration_deadline, submission_deadline, status, won")
-    .or("registration_deadline.not.is.null,submission_deadline.not.is.null")
-    .order("created_at", { ascending: false });
+  let sent = 0, failed = 0;
+  const subject = mode === "digest" ? "HackTrack Daily Deadlines Digest" : "HackTrack deadlines today";
+  for (const [email, rows] of recipients) {
+    const deadlines = rows.flatMap(row => [
+      { label: "Registration", date: row.registration_deadline, name: row.name },
+      { label: "Submission", date: row.submission_deadline, name: row.name },
+    ]).filter(item => item.date && (mode === "today" ? item.date.slice(0, 10) === today : item.date.slice(0, 10) >= today))
+      .sort((a, b) => a.date!.localeCompare(b.date!) || a.name.localeCompare(b.name));
+    if (!deadlines.length) continue;
+    const items = deadlines.map(d => `<li><strong>${escapeHtml(d.name)}</strong> — ${d.label}, ${formatDeadline(d.date)}</li>`).join("");
+    try {
+      if (await sendEmail(email, subject, `<h2>${subject}</h2><ul>${items}</ul>`, `${mode}/${today}`)) sent++;
+    } catch (error) {
+      console.error("Deadline delivery failed", mode);
+      failed++;
+    }
+  }
+  return { sent, failed, recipients: recipients.size };
+}
 
-  if (error) throw error;
-  const rows = (data || []) as HackathonDeadlineRow[];
-  const eligibleRows = rows.filter((row) => {
-    if (isHackathonParticipated(row.status, row.won)) return false;
-
-    const regDays = daysUntil(row.registration_deadline);
-    const subDays = daysUntil(row.submission_deadline);
-    return (regDays !== null && regDays >= 0) || (subDays !== null && subDays >= 0);
+app.use((_req, res, next) => {
+  res.set({
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    "Referrer-Policy": "no-referrer",
   });
-
-  const hackathonIds = eligibleRows.map((row) => row.id);
-  const teamByHackathon = new Map<string, Set<string>>();
-
-  if (hackathonIds.length > 0) {
-    const { data: teamRows, error: teamError } = await supabase
-      .from("team_members")
-      .select("hackathon_id, email")
-      .in("hackathon_id", hackathonIds)
-      .not("email", "is", null);
-
-    if (teamError) throw teamError;
-
-    for (const row of (teamRows || []) as TeamMemberEmailRow[]) {
-      if (!row.email) continue;
-      const emails = teamByHackathon.get(row.hackathon_id) || new Set<string>();
-      emails.add(row.email.toLowerCase());
-      teamByHackathon.set(row.hackathon_id, emails);
-    }
-  }
-
-  const grouped = new Map<string, HackathonDeadlineRow[]>();
-  const ownerByEmail = new Map<string, string>();
-
-  for (const row of eligibleRows) {
-    const recipients = new Set<string>();
-    const ownerEmail = await getUserEmail(row.user_id);
-    if (ownerEmail) {
-      const ownerEmailKey = ownerEmail.toLowerCase();
-      recipients.add(ownerEmailKey);
-      ownerByEmail.set(ownerEmailKey, row.user_id);
-    }
-
-    const teammateEmails = teamByHackathon.get(row.id);
-    if (teammateEmails) {
-      for (const memberEmail of teammateEmails) {
-        recipients.add(memberEmail);
-      }
-    }
-
-    for (const recipient of recipients) {
-      const current = grouped.get(recipient) || [];
-      current.push(row);
-      grouped.set(recipient, current);
-    }
-  }
-
-  let usersEmailed = 0;
-  let usersSkipped = 0;
-
-  for (const [email, hackathons] of grouped.entries()) {
-
-    const listItems = hackathons
-      .sort((a, b) => {
-        const aDays = Math.min(
-          daysUntil(a.registration_deadline) ?? Number.MAX_SAFE_INTEGER,
-          daysUntil(a.submission_deadline) ?? Number.MAX_SAFE_INTEGER
-        );
-        const bDays = Math.min(
-          daysUntil(b.registration_deadline) ?? Number.MAX_SAFE_INTEGER,
-          daysUntil(b.submission_deadline) ?? Number.MAX_SAFE_INTEGER
-        );
-        return aDays - bDays;
-      })
-      .map((h) => {
-        const regLabel = formatDeadline(h.registration_deadline);
-        const subLabel = formatDeadline(h.submission_deadline);
-        const futureOrToday = [daysUntil(h.registration_deadline), daysUntil(h.submission_deadline)]
-          .filter((value): value is number => value !== null && value >= 0);
-        const nearest = futureOrToday.length > 0 ? Math.min(...futureOrToday) : Number.MAX_SAFE_INTEGER;
-        if (nearest === Number.MAX_SAFE_INTEGER) return "";
-        const nearestText = nearest === 0 ? "Due today" : `${nearest} day(s) left`;
-
-        return `<li style=\"margin-bottom: 10px;\">
-          <div style=\"font-weight: 600;\">${h.name}</div>
-          <div style=\"color: #444;\">Registration: ${regLabel}</div>
-          <div style=\"color: #444;\">Submission: ${subLabel}</div>
-          <div style=\"color: #0a7a3f; font-size: 12px;\">${nearestText}</div>
-        </li>`;
-      })
-      .filter(Boolean)
-      .join("");
-
-    if (!listItems) {
-      usersSkipped += 1;
-      continue;
-    }
-
-    try {
-      await resend.emails.send({
-        from: resendFrom,
-        to: email,
-        subject: "HackTrack Daily Deadlines Digest",
-        html: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111;">
-            <h2 style="margin-bottom: 8px;">Your Daily Hackathon Deadlines</h2>
-            <p style="margin: 0 0 12px 0; color: #555;">Here are your upcoming hackathon deadlines.</p>
-            <ul style="padding-left: 18px; margin: 0;">
-              ${listItems}
-            </ul>
-          </div>
-        `,
-      });
-
-      const ownerId = ownerByEmail.get(email);
-      if (ownerId) {
-        await supabase.from("notifications").insert({
-          user_id: ownerId,
-          message: "Daily deadline digest email sent",
-          read: false,
-        });
-      }
-
-      usersEmailed += 1;
-    } catch (emailError) {
-      console.error("Daily digest email failed", email, emailError);
-      usersSkipped += 1;
-    }
-  }
-
-  return { usersEmailed, usersSkipped, usersFound: grouped.size, eligibleHackathons: eligibleRows.length };
-}
-
-async function sendTodayDeadlineAlertEmails() {
-  if (!resend) {
-    return { usersEmailed: 0, usersSkipped: 0, reason: "RESEND_API_KEY missing" };
-  }
-
-  const today = new Date();
-  const todayKey = today.toISOString().slice(0, 10);
-  const dedupeTag = `deadline-alert:${todayKey}`;
-
-  const { data, error } = await supabase
-    .from("hackathons")
-    .select("id, user_id, name, registration_deadline, submission_deadline")
-    .or("registration_deadline.not.is.null,submission_deadline.not.is.null");
-
-  if (error) throw error;
-  const rows = (data || []) as HackathonDeadlineRow[];
-  const dueRows = rows.filter((row) => {
-    const regDueToday = daysUntil(row.registration_deadline) === 0;
-    const subDueToday = daysUntil(row.submission_deadline) === 0;
-    return regDueToday || subDueToday;
-  });
-
-  const dueHackathonIds = dueRows.map((row) => row.id);
-  const teamByHackathon = new Map<string, Set<string>>();
-
-  if (dueHackathonIds.length > 0) {
-    const { data: teamRows, error: teamError } = await supabase
-      .from("team_members")
-      .select("hackathon_id, email")
-      .in("hackathon_id", dueHackathonIds)
-      .not("email", "is", null);
-
-    if (teamError) throw teamError;
-
-    for (const row of (teamRows || []) as TeamMemberEmailRow[]) {
-      if (!row.email) continue;
-      const emails = teamByHackathon.get(row.hackathon_id) || new Set<string>();
-      emails.add(row.email.toLowerCase());
-      teamByHackathon.set(row.hackathon_id, emails);
-    }
-  }
-
-  const grouped = new Map<string, HackathonDeadlineRow[]>();
-  const ownerByEmail = new Map<string, string>();
-
-  for (const row of dueRows) {
-    const recipients = new Set<string>();
-    const ownerEmail = await getUserEmail(row.user_id);
-    if (ownerEmail) {
-      const ownerEmailKey = ownerEmail.toLowerCase();
-      recipients.add(ownerEmailKey);
-      ownerByEmail.set(ownerEmailKey, row.user_id);
-    }
-
-    const teammateEmails = teamByHackathon.get(row.id);
-    if (teammateEmails) {
-      for (const memberEmail of teammateEmails) {
-        recipients.add(memberEmail);
-      }
-    }
-
-    for (const recipient of recipients) {
-      const current = grouped.get(recipient) || [];
-      current.push(row);
-      grouped.set(recipient, current);
-    }
-  }
-
-  let usersEmailed = 0;
-  let usersSkipped = 0;
-
-  for (const [email, dueHackathons] of grouped.entries()) {
-    const ownerId = ownerByEmail.get(email);
-    if (ownerId) {
-      const { data: existingNotification } = await supabase
-        .from("notifications")
-        .select("id")
-        .eq("user_id", ownerId)
-        .eq("message", dedupeTag)
-        .maybeSingle();
-
-      if (existingNotification) {
-        usersSkipped += 1;
-        continue;
-      }
-    }
-
-    const listItems = dueHackathons
-      .map((h) => {
-        const regDueToday = daysUntil(h.registration_deadline) === 0;
-        const subDueToday = daysUntil(h.submission_deadline) === 0;
-
-        const dueLines = [
-          regDueToday ? "Registration deadline is today" : "",
-          subDueToday ? "Submission deadline is today" : "",
-        ].filter(Boolean);
-
-        return `<li style=\"margin-bottom: 10px;\">
-          <div style=\"font-weight: 600;\">${h.name}</div>
-          <div style=\"color: #444;\">${dueLines.join(" and ")}</div>
-        </li>`;
-      })
-      .join("");
-
-    try {
-      await resend.emails.send({
-        from: resendFrom,
-        to: email,
-        subject: "HackTrack: Deadline Alert for Today",
-        html: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111;">
-            <h2 style="margin-bottom: 8px;">Deadline Alert</h2>
-            <p style="margin: 0 0 12px 0; color: #555;">These hackathon deadlines are due today:</p>
-            <ul style="padding-left: 18px; margin: 0;">
-              ${listItems}
-            </ul>
-          </div>
-        `,
-      });
-
-      if (ownerId) {
-        await supabase.from("notifications").insert([
-          {
-            user_id: ownerId,
-            message: dedupeTag,
-            read: true,
-          },
-          {
-            user_id: ownerId,
-            message: `Deadline alert email sent for ${todayKey}`,
-            read: false,
-          },
-        ]);
-      }
-
-      usersEmailed += 1;
-    } catch (emailError) {
-      console.error("Today deadline alert email failed", email, emailError);
-      usersSkipped += 1;
-    }
-  }
-
-  return { usersEmailed, usersSkipped, usersDueToday: grouped.size };
-}
-
+  next();
+});
 app.use(cors(corsOptions));
-app.options("*", cors(corsOptions));
-app.use(express.json());
+
+app.disable("x-powered-by");
+app.use(express.json({ limit: "64kb" }));
 
 // Health check
 app.get("/api/health", (_req, res) => {
@@ -621,24 +319,43 @@ app.get("/api/health", (_req, res) => {
 });
 
 // ============ SCRAPER PROXY ============
+function scraperHeaders() {
+  const secret = process.env.SCRAPER_SECRET;
+  if (!secret) throw new Error("SCRAPER_SECRET is required");
+  return {
+    "Content-Type": "application/json", "X-Scraper-Secret": secret,
+    ...(process.env.SCRAPER_HOST_TOKEN ? { Authorization: `Bearer ${process.env.SCRAPER_HOST_TOKEN}` } : {}),
+  };
+}
+
+async function withinBudget(account: string, operation: "import" | "invite") {
+  const { data, error } = await supabase.rpc("consume_request_budget", { account, operation });
+  if (error) throw error;
+  return data === true;
+}
+
 app.post("/api/scrape", async (req, res) => {
   try {
+    const user = await getUserFromToken(req.headers.authorization);
+    if (!user) return res.status(401).json({ error: "Sign in to import a hackathon." });
     const { url } = req.body;
-    if (!url) return res.status(400).json({ error: "URL is required" });
+    if (typeof url !== "string" || !url || url.length > 2048) return res.status(400).json({ error: "Enter an event URL" });
+    if (!await withinBudget(user.id, "import")) return res.status(429).json({ error: "Import limit reached. Try again in ten minutes." });
 
-    const scraperUrl = process.env.SCRAPER_URL ;
+    const scraperUrl = process.env.SCRAPER_URL || "http://127.0.0.1:8000";
     const response = await fetch(`${scraperUrl}/scrape`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      redirect: "error",
+      headers: scraperHeaders(),
       body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(30000), // 30s timeout
+      signal: AbortSignal.timeout(55000),
     });
 
     const data = await response.json();
-    res.json(data);
+    res.status(response.ok ? 200 : response.status === 422 ? 422 : 502).json(response.ok ? data : { error: response.status === 422 ? "Use an HTTPS event link from Devfolio, Devpost, Unstop or DoraHacks." : "Import unavailable. You can enter the details manually." });
   } catch (error: any) {
     console.error("Scraper error:", error.message);
-    res.json({
+    res.status(503).json({
       scrape_success: false,
       name: "",
       platform: "",
@@ -657,17 +374,17 @@ app.get("/api/stats", async (req, res) => {
     .select("id, status, won, registration_deadline, submission_deadline")
     .eq("user_id", user.id);
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
 
   const owned = ownedData || [];
   const ownedIds = new Set(owned.map((h: any) => h.id));
 
   let shared: any[] = [];
-  if (user.email) {
+  {
     const { data: memberships } = await supabase
       .from("team_members")
       .select("hackathon_id")
-      .eq("email", user.email.toLowerCase());
+      .eq("member_user_id", user.id);
 
     const sharedIds = (memberships || [])
       .map((r: any) => r.hackathon_id)
@@ -685,12 +402,8 @@ app.get("/api/stats", async (req, res) => {
   }
 
   const hackathons = [...owned, ...shared];
-  const isParticipatedItem = (h: any) => (
-    isHackathonParticipated(h.status, h.won) ||
-    isPastDeadline(h.registration_deadline) ||
-    isPastDeadline(h.submission_deadline)
-  );
-  
+  const isParticipatedItem = (h: { status: string; won: boolean }) => isHackathonParticipated(h.status, h.won);
+
   const wins = hackathons.filter(h => h.won === true || h.status === "won").length;
   const active = hackathons.filter((h) => !isParticipatedItem(h)).length;
   const participated = hackathons.filter(isParticipatedItem).length;
@@ -708,8 +421,58 @@ async function getUserFromToken(authHeader: string | undefined) {
   return user;
 }
 
+// The service-role client bypasses RLS. Authorize the parent workspace before any child query.
+async function workspaceRole(id: string, user: { id: string }) {
+  const { data: hack, error } = await supabase.from("hackathons").select("user_id").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!hack) return null;
+  if (hack.user_id === user.id) return "owner";
+  const { data, error: memberError } = await supabase.from("team_members").select("id")
+    .eq("hackathon_id", id).eq("member_user_id", user.id).limit(1);
+  if (memberError) throw memberError;
+  return data?.length ? "member" : null;
+}
+
+const guardWorkspace: express.RequestHandler = async (req, res, next) => {
+  try {
+    const user = await getUserFromToken(req.headers.authorization);
+    if (!user) return res.status(401).json({ error: "Unauthorized" });
+    let id = req.params.id || req.body?.hackathon_id;
+    const base = req.baseUrl.toLowerCase();
+    const action = req.path.toLowerCase().replace(/\/+$/, "");
+    const childTable = base.startsWith("/api/tasks/") ? "tasks"
+      : base.startsWith("/api/checklist/") ? "checklist_items" : null;
+    if (childTable) {
+      const { data, error } = await supabase.from(childTable).select("hackathon_id").eq("id", req.params.id).maybeSingle();
+      if (error) throw error;
+      id = data?.hackathon_id;
+    }
+    const role = id && await workspaceRole(id, user);
+    if (!role) return res.status(404).json({ error: "Workspace not found" });
+    if (role !== "owner" && ((req.method === "POST" && ["/team", "/invites"].includes(action))
+      || (action === "" && (req.method === "DELETE" || req.body?.is_public !== undefined)))) {
+      return res.status(403).json({ error: "Only the owner can change workspace access" });
+    }
+    res.locals.workspaceUser = user;
+    next();
+  } catch (error) { next(error); }
+};
+
+app.use("/api/hackathons/:id", guardWorkspace);
+app.use("/api/tasks/:id", guardWorkspace);
+app.use("/api/checklist/:id", guardWorkspace);
+app.post("/api/reminders", (req, res, next) => req.body?.hackathon_id ? guardWorkspace(req, res, next) : next());
+
+const hackathonFields = ["name", "url", "platform", "banner_url", "description", "start_date", "end_date",
+  "registration_deadline", "submission_deadline", "result_date", "prize_pool", "team_size_min", "team_size_max",
+  "status", "won", "placement", "is_public", "tags"];
+const taskFields = ["title", "description", "status", "priority", "due_date", "assignee_id", "position"];
+function fields(body: Record<string, unknown>, allowed: string[]) {
+  return Object.fromEntries(allowed.filter(key => Object.hasOwn(body, key)).map(key => [key, body[key]]));
+}
+
 app.get("/api/hackathons", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   // Fetch hackathons owned by the user
@@ -719,18 +482,18 @@ app.get("/api/hackathons", async (req, res) => {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  if (ownedError) return res.status(500).json({ error: ownedError.message });
+  if (ownedError) throw ownedError;
 
   const owned = ownedData || [];
   const ownedIds = new Set(owned.map((h: any) => h.id));
 
   // Also fetch hackathons where the user is a team member
   let shared: any[] = [];
-  if (user.email) {
+  {
     const { data: memberships } = await supabase
       .from("team_members")
       .select("hackathon_id")
-      .eq("email", user.email.toLowerCase());
+      .eq("member_user_id", user.id);
 
     const sharedIds = (memberships || [])
       .map((r: any) => r.hackathon_id)
@@ -752,16 +515,16 @@ app.get("/api/hackathons", async (req, res) => {
 });
 
 app.post("/api/hackathons", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
     .from("hackathons")
-    .insert({ ...req.body, user_id: user.id })
+    .insert({ ...fields(req.body, hackathonFields), user_id: user.id })
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
 
   // Auto-insert default checklist items for new hackathon
   if (data?.id) {
@@ -772,7 +535,7 @@ app.post("/api/hackathons", async (req, res) => {
 });
 
 app.get("/api/hackathons/:id", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -783,70 +546,26 @@ app.get("/api/hackathons/:id", async (req, res) => {
 
   if (error || !data) return res.status(404).json({ error: "Not found" });
 
-  // Allow access if user is the owner
-  const isOwner = data.user_id === user.id;
-
-  // Or if user is a team member
-  let isMember = false;
-  if (!isOwner && user.email) {
-    const { data: membership } = await supabase
-      .from("team_members")
-      .select("id")
-      .eq("hackathon_id", req.params.id)
-      .eq("email", user.email.toLowerCase())
-      .maybeSingle();
-    isMember = Boolean(membership);
-  }
-
-  if (!isOwner && !isMember) {
-    return res.status(403).json({ error: "Access denied" });
-  }
-
   res.json(data);
 });
 
 app.put("/api/hackathons/:id", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
-
-  // Fetch hackathon to check ownership
-  const { data: hackathon, error: fetchError } = await supabase
-    .from("hackathons")
-    .select("user_id")
-    .eq("id", req.params.id)
-    .single();
-
-  if (fetchError || !hackathon) {
-    return res.status(404).json({ error: "Hackathon not found" });
-  }
-
-  // Check if owner or team member
-  const isOwner = hackathon.user_id === user.id;
-  const { data: memberData } = await supabase
-    .from("team_members")
-    .select("id")
-    .eq("hackathon_id", req.params.id)
-    .eq("email", user.email)
-    .maybeSingle();
-  const isMember = !!memberData;
-
-  if (!isOwner && !isMember) {
-    return res.status(403).json({ error: "Access denied" });
-  }
 
   const { data, error } = await supabase
     .from("hackathons")
-    .update(req.body)
+    .update(fields(req.body, hackathonFields))
     .eq("id", req.params.id)
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.delete("/api/hackathons/:id", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { error } = await supabase
@@ -855,13 +574,13 @@ app.delete("/api/hackathons/:id", async (req, res) => {
     .eq("id", req.params.id)
     .eq("user_id", user.id);
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json({ success: true });
 });
 
 // ============ TASKS ============
 app.get("/api/hackathons/:id/tasks", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -870,42 +589,42 @@ app.get("/api/hackathons/:id/tasks", async (req, res) => {
     .eq("hackathon_id", req.params.id)
     .order("position");
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.post("/api/hackathons/:id/tasks", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
     .from("tasks")
-    .insert({ ...req.body, hackathon_id: req.params.id })
+    .insert({ ...fields(req.body, taskFields), hackathon_id: req.params.id })
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.put("/api/tasks/:id", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
     .from("tasks")
-    .update(req.body)
+    .update(fields(req.body, taskFields))
     .eq("id", req.params.id)
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 // ============ TEAM ============
 app.get("/api/hackathons/:id/team", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -913,51 +632,45 @@ app.get("/api/hackathons/:id/team", async (req, res) => {
     .select("*")
     .eq("hackathon_id", req.params.id);
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.post("/api/hackathons/:id/team", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
+  if (req.body?.email) return res.status(400).json({ error: "Use an invitation to add a teammate by email." });
   const { data, error } = await supabase
     .from("team_members")
-    .insert({ ...req.body, hackathon_id: req.params.id })
+    .insert({ ...fields(req.body, ["name", "role"]), hackathon_id: req.params.id })
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
-app.get("/api/team-invites/:token", async (req, res) => {
-  const token = req.params.token;
-  if (!token) return res.status(400).json({ error: "Token is required" });
+const previewInvite: express.RequestHandler = async (req, res) => {
+  const user = await getUserFromToken(req.headers.authorization);
+  if (!user?.email_confirmed_at || !user.email) return res.status(401).json({ error: "Sign in with your verified email." });
+  const token = req.params.token || req.body?.token;
+  if (typeof token !== "string" || !token || token.length > 128) return res.status(400).json({ error: "Invalid invitation." });
+  const { data, error } = await supabase.from("team_invites")
+    .select("role, expires_at, hackathons(name)")
+    .eq("token", token).eq("email", user.email.toLowerCase()).eq("status", "pending")
+    .gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error) throw error;
+  if (!data) return res.status(404).json({ error: "This invitation is unavailable for your account." });
+  const event = Array.isArray(data.hackathons) ? data.hackathons[0] : data.hackathons;
+  res.json({ role: data.role, expires_at: data.expires_at, status: "pending", hackathon_name: event?.name || "Hackathon" });
+};
 
-  const { data, error } = await supabase
-    .from("team_invites")
-    .select("id, email, role, status, expires_at, hackathon_id, hackathons(name)")
-    .eq("token", token)
-    .maybeSingle();
-
-  if (error || !data) return res.status(404).json({ error: "Invite not found" });
-
-  const isExpired = data.expires_at ? new Date(data.expires_at).getTime() < Date.now() : false;
-  res.json({
-    id: data.id,
-    email: data.email,
-    role: data.role,
-    status: data.status,
-    expires_at: data.expires_at,
-    is_expired: isExpired,
-    hackathon_id: data.hackathon_id,
-    hackathon_name: data.hackathons?.[0]?.name || "Hackathon",
-  });
-});
+app.get("/api/team-invites/:token", previewInvite);
+app.post("/api/team-invites/preview", previewInvite);
 
 app.post("/api/hackathons/:id/invites", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const hackathonId = req.params.id;
@@ -965,7 +678,9 @@ app.post("/api/hackathons/:id/invites", async (req, res) => {
   const role = String(req.body?.role || "Member").trim();
   const name = req.body?.name ? String(req.body.name).trim() : null;
 
-  if (!isValidEmail(emailRaw)) {
+  if (!user.email_confirmed_at) return res.status(403).json({ error: "Verify your email to invite teammates." });
+  if (role.length > 80 || (name && name.length > 120)) return res.status(400).json({ error: "Shorten the name or role." });
+  if (emailRaw.length > 254 || !isValidEmail(emailRaw)) {
     return res.status(400).json({ error: "Valid email is required" });
   }
 
@@ -997,138 +712,66 @@ app.post("/api/hackathons/:id/invites", async (req, res) => {
     return res.status(409).json({ error: "This email is already a team member" });
   }
 
-  const { data: existingInvite } = await supabase
-    .from("team_invites")
-    .select("id")
-    .eq("hackathon_id", hackathonId)
-    .eq("email", emailRaw)
-    .eq("status", "pending")
-    .maybeSingle();
-
-  if (existingInvite) {
-    return res.status(409).json({ error: "A pending invite already exists for this email" });
+  if (!resend) return res.status(503).json({ error: "Invitation email is unavailable" });
+  if (!await withinBudget(user.id, "invite")) return res.status(429).json({ error: "Invitation limit reached. Try again in an hour." });
+  const { data: previous, error: lookupError } = await supabase.from("team_invites")
+    .select("*").eq("hackathon_id", hackathonId).eq("email", emailRaw).eq("status", "pending").maybeSingle();
+  if (lookupError) throw lookupError;
+  let data = previous;
+  if (data && data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+    const { error } = await supabase.from("team_invites").update({ status: "expired" }).eq("id", data.id).eq("status", "pending");
+    if (error) throw error;
+    data = null;
   }
-
-  const token = crypto.randomBytes(24).toString("hex");
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data, error } = await supabase
-    .from("team_invites")
-    .insert({
-      hackathon_id: hackathonId,
-      email: emailRaw,
-      name,
-      role,
-      token,
-      status: "pending",
-      invited_by: user.id,
-      expires_at: expiresAt,
-    })
-    .select()
-    .single();
-
-  if (error) return res.status(500).json({ error: error.message });
-
-  if (resend) {
+  if (!data) {
+    const result = await supabase.from("team_invites").insert({
+      hackathon_id: hackathonId, email: emailRaw, name, role, invited_by: user.id,
+      token: crypto.randomBytes(24).toString("hex"), status: "pending",
+      expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+    }).select().single();
+    if (result.error) throw result.error;
+    data = result.data;
+  }
+  {
+    const token = encodeURIComponent(data.token);
     const frontendUrl = process.env.FRONTEND_URL || "https://www.hack-track.tech";
-    // console.log("FRONTEND_URL:", process.env.FRONTEND_URL);
     const inviteUrl = `${frontendUrl}/invite/accept?token=${token}`;
     const safeHackathonName = escapeHtml(hackathon.name || "Hackathon");
     const safeInviterName = escapeHtml((user.user_metadata?.full_name as string) || (user.user_metadata?.name as string) || user.email || "Your teammate");
 
     try {
-      await resend.emails.send({
-        from: resendFrom,
-        to: emailRaw,
-        subject: `You're invited to join ${hackathon.name}`,
-        html: `
+      await sendEmail(emailRaw, `You're invited to join ${hackathon.name}`, `
           <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111;">
             <h2 style="margin-bottom: 8px;">HackTrack Team Invite</h2>
             <p style="margin: 0 0 8px 0;"><strong>${safeInviterName}</strong> invited you to join <strong>${safeHackathonName}</strong>.</p>
-            <p style="margin: 0 0 14px 0;">Role: <strong>${escapeHtml(role)}</strong></p>
+            <p style="margin: 0 0 14px 0;">Role: <strong>${escapeHtml(data.role || "Member")}</strong></p>
             <a href="${inviteUrl}" style="display: inline-block; padding: 10px 14px; background: #7b2fff; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600;">Accept Invite</a>
             <p style="margin-top: 12px; color: #555; font-size: 12px;">This invite expires in 7 days.</p>
           </div>
-        `,
-      });
+        `, `invite/${data.id}`);
     } catch (emailError) {
-      console.error("Team invite email failed", emailError);
+      console.error("Team invite email failed");
+      return res.status(502).json({ error: "Invitation created, but email delivery failed" });
     }
   }
 
-  res.json(data);
+  res.json({ id: data.id, status: data.status, expires_at: data.expires_at });
 });
 
 app.post("/api/team-invites/accept", async (req, res) => {
   const user = await getUserFromToken(req.headers.authorization);
-  if (!user) return res.status(401).json({ error: "Unauthorized" });
-
-  const token = String(req.body?.token || "").trim();
-  if (!token) return res.status(400).json({ error: "Token is required" });
-
-  const { data: invite, error: inviteError } = await supabase
-    .from("team_invites")
-    .select("*")
-    .eq("token", token)
-    .single();
-
-  if (inviteError || !invite) return res.status(404).json({ error: "Invite not found" });
-
-  const inviteRow = invite as TeamInviteRow;
-  if (inviteRow.status !== "pending") return res.status(409).json({ error: "Invite already processed" });
-  if (inviteRow.expires_at && new Date(inviteRow.expires_at).getTime() < Date.now()) {
-    return res.status(410).json({ error: "Invite expired" });
-  }
-
-  const authEmail = (user.email || "").toLowerCase();
-  if (!authEmail || authEmail !== inviteRow.email.toLowerCase()) {
-    return res.status(403).json({ error: "Sign in with the invited email to accept this invite" });
-  }
-
-  const { data: existingMember } = await supabase
-    .from("team_members")
-    .select("id")
-    .eq("hackathon_id", inviteRow.hackathon_id)
-    .eq("email", authEmail)
-    .maybeSingle();
-
-  if (!existingMember) {
-    const fallbackName =
-      inviteRow.name ||
-      (user.user_metadata?.full_name as string) ||
-      (user.user_metadata?.name as string) ||
-      authEmail.split("@")[0];
-
-    const { error: memberError } = await supabase.from("team_members").insert({
-      hackathon_id: inviteRow.hackathon_id,
-      name: fallbackName,
-      email: authEmail,
-      role: inviteRow.role || "Member",
-    });
-
-    if (memberError) return res.status(500).json({ error: memberError.message });
-  }
-
-  const { error: updateError } = await supabase
-    .from("team_invites")
-    .update({ status: "accepted", accepted_at: new Date().toISOString(), accepted_user_id: user.id })
-    .eq("id", inviteRow.id);
-
-  if (updateError) return res.status(500).json({ error: updateError.message });
-
-  await supabase.from("notifications").insert({
-    user_id: inviteRow.invited_by,
-    hackathon_id: inviteRow.hackathon_id,
-    message: `${authEmail} accepted your team invite`,
-    read: false,
-  });
-
-  res.json({ success: true, hackathon_id: inviteRow.hackathon_id });
+  if (!user?.email_confirmed_at) return res.status(401).json({ error: "Sign in with your verified email." });
+  const token = req.body?.token;
+  if (typeof token !== "string" || !token || token.length > 128) return res.status(400).json({ error: "Invalid invitation." });
+  const { data, error } = await supabase.rpc("accept_team_invite", { invitation: token, account: user.id });
+  if (error) throw error;
+  if (!data) return res.status(404).json({ error: "This invitation is unavailable for your account." });
+  res.json({ success: true, hackathon_id: data });
 });
 
 // ============ REMINDERS ============
 app.get("/api/reminders", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1137,26 +780,26 @@ app.get("/api/reminders", async (req, res) => {
     .eq("user_id", user.id)
     .order("remind_at");
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.post("/api/reminders", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
     .from("reminders")
-    .insert({ ...req.body, user_id: user.id })
+    .insert({ ...fields(req.body, ["message", "type", "remind_at", "hackathon_id"]), user_id: user.id })
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.delete("/api/reminders/:id", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { error } = await supabase
@@ -1165,13 +808,13 @@ app.delete("/api/reminders/:id", async (req, res) => {
     .eq("id", req.params.id)
     .eq("user_id", user.id);
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json({ success: true });
 });
 
 // ============ NOTIFICATIONS ============
 app.get("/api/notifications", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1180,12 +823,12 @@ app.get("/api/notifications", async (req, res) => {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.patch("/api/notifications/read-all", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { error } = await supabase
@@ -1194,13 +837,13 @@ app.patch("/api/notifications/read-all", async (req, res) => {
     .eq("user_id", user.id)
     .eq("read", false);
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json({ success: true });
 });
 
 // ============ SUBMISSION CHECKLIST ============
 app.get("/api/hackathons/:id/checklist", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1209,7 +852,7 @@ app.get("/api/hackathons/:id/checklist", async (req, res) => {
     .eq("hackathon_id", req.params.id)
     .order("order_index", { ascending: true });
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   
   // If no items exist, this might be an older tracked hackathon. Auto-populate!
   if (!data || data.length === 0) {
@@ -1221,7 +864,7 @@ app.get("/api/hackathons/:id/checklist", async (req, res) => {
 });
 
 app.post("/api/hackathons/:id/checklist", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const label = String(req.body?.label || "").trim();
@@ -1248,12 +891,12 @@ app.post("/api/hackathons/:id/checklist", async (req, res) => {
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.patch("/api/checklist/:itemId", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const updates: Record<string, any> = {};
@@ -1271,12 +914,12 @@ app.patch("/api/checklist/:itemId", async (req, res) => {
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.delete("/api/checklist/:itemId", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { error } = await supabase
@@ -1284,18 +927,19 @@ app.delete("/api/checklist/:itemId", async (req, res) => {
     .delete()
     .eq("id", req.params.itemId);
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json({ success: true });
 });
 
 // Reorder checklist items (batch update order_index)
 app.patch("/api/hackathons/:id/checklist/reorder", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const items: { id: string; order_index: number }[] = req.body?.items;
-  if (!Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ error: "Items array is required" });
+  if (!Array.isArray(items) || !items.length || items.length > 100 || items.some(item =>
+    typeof item?.id !== "string" || !Number.isSafeInteger(item.order_index) || item.order_index < 0)) {
+    return res.status(400).json({ error: "Provide up to 100 checklist items with valid positions" });
   }
 
   const updates = items.map((item) =>
@@ -1306,13 +950,14 @@ app.patch("/api/hackathons/:id/checklist/reorder", async (req, res) => {
       .eq("hackathon_id", req.params.id)
   );
 
-  await Promise.all(updates);
+  const results = await Promise.all(updates);
+  if (results.some(result => result.error)) return res.status(500).json({ error: "Could not reorder checklist" });
   res.json({ success: true });
 });
 
 // ============ LOOKING FOR TEAM (LFT) ============
 app.get("/api/hackathons/:id/lft", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   // 1. Get current hackathon to find its global identifier (url or name)
@@ -1354,7 +999,7 @@ app.get("/api/hackathons/:id/lft", async (req, res) => {
     .eq("is_active", true)
     .order("created_at", { ascending: false });
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
 
   // Attach display name for each post's user
   const posts = data || [];
@@ -1365,14 +1010,15 @@ app.get("/api/hackathons/:id/lft", async (req, res) => {
     if (userData?.user) {
       const meta = userData.user.user_metadata || {};
       nameMap.set(uid, {
-        name: (meta.full_name as string) || (meta.name as string) || userData.user.email?.split("@")[0] || "User",
+        name: (meta.full_name as string) || (meta.name as string) || "User",
         avatar_url: (meta.avatar_url as string) || null,
       });
     }
   }
 
   const enriched = posts.map((p: any) => ({
-    ...p,
+    id: p.id, skills: p.skills, looking_for: p.looking_for, message: p.message,
+    discord_handle: p.discord_handle, twitter_handle: p.twitter_handle, created_at: p.created_at, is_active: p.is_active,
     display_name: nameMap.get(p.user_id)?.name || "User",
     avatar_url: nameMap.get(p.user_id)?.avatar_url || null,
     is_own: p.user_id === user.id,
@@ -1382,7 +1028,7 @@ app.get("/api/hackathons/:id/lft", async (req, res) => {
 });
 
 app.post("/api/hackathons/:id/lft", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const skills = Array.isArray(req.body.skills) ? req.body.skills.map((s: any) => String(s).trim()).filter(Boolean) : [];
@@ -1414,12 +1060,12 @@ app.post("/api/hackathons/:id/lft", async (req, res) => {
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.delete("/api/lft/:postId", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1430,13 +1076,13 @@ app.delete("/api/lft/:postId", async (req, res) => {
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   if (!data) return res.status(404).json({ error: "Post not found" });
   res.json({ success: true });
 });
 
 app.get("/api/lft/mine", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1446,13 +1092,13 @@ app.get("/api/lft/mine", async (req, res) => {
     .eq("is_active", true)
     .order("updated_at", { ascending: false });
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data || []);
 });
 
 // ============ AI IDEA GENERATOR ============
 app.post("/api/hackathons/:id/generate-ideas", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   if (!groq) return res.status(500).json({ error: "AI service not configured" });
@@ -1469,19 +1115,6 @@ app.post("/api/hackathons/:id/generate-ideas", async (req, res) => {
 
     if (hackError || !hackathon) return res.status(404).json({ error: "Hackathon not found" });
 
-    // Check access: owner or team member
-    let hasAccess = hackathon.user_id === user.id;
-    if (!hasAccess && user.email) {
-      const { data: membership } = await supabase
-        .from("team_members")
-        .select("id")
-        .eq("hackathon_id", hackathonId)
-        .eq("email", user.email.toLowerCase())
-        .maybeSingle();
-      hasAccess = Boolean(membership);
-    }
-    if (!hasAccess) return res.status(403).json({ error: "Access denied" });
-
     // Rate limit: max 3 generations per user per hackathon
     const { count, error: countError } = await supabase
       .from("hackathon_ideas")
@@ -1489,7 +1122,7 @@ app.post("/api/hackathons/:id/generate-ideas", async (req, res) => {
       .eq("hackathon_id", hackathonId)
       .eq("user_id", user.id);
 
-    if (countError) return res.status(500).json({ error: countError.message });
+    if (countError) throw countError;
     if ((count || 0) >= 3) {
       return res.status(429).json({ error: "Generation limit reached (3/3). You've used all your idea generations for this hackathon." });
     }
@@ -1545,7 +1178,7 @@ Return a JSON array of 4 ideas only. No markdown, no code fences, just the JSON 
       // Handle both direct array and { ideas: [...] } wrapper
       ideas = Array.isArray(parsed) ? parsed : (parsed.ideas || parsed.projects || parsed.data || []);
     } catch {
-      console.error("Failed to parse Groq response:", rawContent);
+      console.error("Invalid idea generation response");
       return res.status(500).json({ error: "AI returned invalid response. Please try again." });
     }
 
@@ -1565,19 +1198,19 @@ Return a JSON array of 4 ideas only. No markdown, no code fences, just the JSON 
       .single();
 
     if (saveError) {
-      console.error("Failed to save ideas:", saveError);
-      return res.status(500).json({ error: saveError.message });
+      console.error("Failed to save ideas:", saveError.code);
+      return res.status(500).json({ error: "Could not save ideas" });
     }
 
     res.json({ ideas, id: saved.id, generation: (count || 0) + 1 });
   } catch (error: any) {
-    console.error("Generate ideas error:", error);
-    res.status(500).json({ error: error.message || "Failed to generate ideas" });
+    console.error("Generate ideas error:");
+    res.status(500).json({ error: "Failed to generate ideas" });
   }
 });
 
 app.get("/api/hackathons/:id/ideas", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1587,7 +1220,7 @@ app.get("/api/hackathons/:id/ideas", async (req, res) => {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data || []);
 });
 
@@ -1609,12 +1242,14 @@ app.get("/api/public/hackathons", async (req, res) => {
 
     let query = supabase
       .from("public_hackathons")
-      .select("id, name, platform, banner_url, description, start_date, end_date, registration_deadline, prize_pool, tags, source_url, status", { count: "exact" })
+      .select("id, name, platform, banner_url, description, start_date, end_date, registration_deadline, submission_deadline, prize_pool, tags, source_url, status", { count: "exact" })
       .eq("is_public", true);
 
     if (status) query = query.eq("status", status);
     if (platform) query = query.ilike("platform", platform);
-    if (search) query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+    for (const term of (search || "").match(/[\p{L}\p{N}-]+/gu)?.slice(0, 8) || []) {
+      query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
+    }
     if (liveOnly) {
       // Keep live discovery resilient when platforms don't expose registration deadlines.
       // Include events with a future registration deadline, or no registration deadline
@@ -1638,10 +1273,10 @@ app.get("/api/public/hackathons", async (req, res) => {
         break;
     }
 
-    query = query.range(offset, offset + limit - 1);
+    query = query.order("id").range(offset, offset + limit - 1);
 
     const { data, error, count } = await query;
-    if (error) return res.status(500).json({ error: error.message });
+    if (error) throw error;
 
     const seenUrls = new Set();
     const deduped = (data || []).filter((h: any) => {
@@ -1660,7 +1295,7 @@ app.get("/api/public/hackathons", async (req, res) => {
       },
     });
   } catch (err: any) {
-    console.error("Public hackathons error:", err);
+    console.error("Public hackathons error:");
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -1675,12 +1310,15 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
 
     const response = await fetch(`${scraperUrl}/crawl/all`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      redirect: "error",
+      headers: scraperHeaders(),
       signal: AbortSignal.timeout(120000), // 2 min timeout for crawling
     });
 
+    if (!response.ok) throw new Error("Discovery scraper unavailable");
     const crawlData: any = await response.json();
-    const hackathons = crawlData.hackathons || [];
+    const hackathons = crawlData.hackathons;
+    if (!Array.isArray(hackathons) || !hackathons.length) throw new Error("No listings returned");
     const staleDaysRaw = parseInt(process.env.PUBLIC_HACKATHON_STALE_DAYS || "3", 10);
     const staleDays = Number.isFinite(staleDaysRaw) && staleDaysRaw > 0 ? staleDaysRaw : 3;
     const staleBeforeIso = new Date(Date.now() - staleDays * 24 * 60 * 60 * 1000).toISOString();
@@ -1694,12 +1332,12 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
     const refreshedSources = new Set<string>();
     const refreshedPlatforms = new Set<string>();
 
+    const rows = new Map<string, Record<string, any>>();
     for (const h of hackathons) {
       const registrationDeadline = h.registration_deadline || null;
       const endDate = h.end_date || null;
 
-      if (h.source_url) refreshedSources.add(h.source_url);
-      if (h.platform) refreshedPlatforms.add(h.platform);
+      if (!h.name || !h.source_url || !h.platform) { failed++; continue; }
 
       const row: Record<string, any> = {
         name: h.name,
@@ -1709,6 +1347,7 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
         start_date: h.start_date || null,
         end_date: endDate,
         registration_deadline: registrationDeadline,
+        submission_deadline: h.submission_deadline || null,
         prize_pool: h.prize_pool || null,
         tags: [...new Set(h.tags || [])].filter(Boolean),
         source_url: h.source_url,
@@ -1717,22 +1356,28 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
         scraped_at: new Date().toISOString(),
       };
 
-      const { error } = await supabase
-        .from("public_hackathons")
-        .upsert(row, { onConflict: "source_url" });
-
+      rows.set(h.source_url, row);
+    }
+    const events = [...rows.values()];
+    for (let i = 0; i < events.length; i += 100) {
+      const batch = events.slice(i, i + 100);
+      const { error } = await supabase.from("public_hackathons").upsert(batch, { onConflict: "source_url" });
       if (error) {
-        console.error("Upsert failed:", h.source_url, error.message);
-        failed += 1;
-      } else {
-        upserted += 1;
+        failed += batch.length;
+        console.error("Discovery write failed", error.code);
+        continue;
       }
+      for (const row of batch) {
+        refreshedSources.add(row.source_url);
+        if (crawlData.complete_platforms?.includes(row.platform)) refreshedPlatforms.add(row.platform);
+      }
+      upserted += batch.length;
     }
 
     // Close stale rows that are still marked open but were not seen in recent successful crawls.
-    if (refreshedSources.size === 0 || refreshedPlatforms.size === 0) {
+    if (failed || refreshedSources.size === 0 || refreshedPlatforms.size === 0) {
       cleanupStatus = "skipped";
-      cleanupReason = "empty-crawl";
+      cleanupReason = "incomplete-refresh";
     } else {
       const { data: staleOpenRows, error: staleFetchError } = await supabase
         .from("public_hackathons")
@@ -1758,6 +1403,7 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
           const { error: closeError } = await supabase
             .from("public_hackathons")
             .update({ status: "closed" })
+            .lt("scraped_at", staleBeforeIso)
             .in("id", staleIds);
 
           if (closeError) {
@@ -1771,8 +1417,9 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
       }
     }
 
-    res.json({
-      ok: true,
+    const ok = !failed && cleanupStatus !== "failed" && !Object.values(crawlData.by_platform || {}).includes(0);
+    res.status(ok ? 200 : 503).json({
+      ok,
       job: "scrape-hackathons",
       result: {
         crawled: hackathons.length,
@@ -1790,14 +1437,14 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
-    console.error("Cron scrape-hackathons failed", error);
-    res.status(500).json({ ok: false, job: "scrape-hackathons", error: error.message || "Unknown error" });
+    console.error("Cron scrape-hackathons failed");
+    res.status(500).json({ ok: false, job: "scrape-hackathons", error: "Unknown error" });
   }
 });
 
 // ============ PROFILE ============
 app.get("/api/profile/me", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { data, error } = await supabase
@@ -1806,18 +1453,18 @@ app.get("/api/profile/me", async (req, res) => {
     .eq("id", user.id)
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
 app.put("/api/profile/me", async (req, res) => {
-  const user = await getUserFromToken(req.headers.authorization);
+  const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const { username, display_name, bio, github_url, linkedin_url, twitter_url, is_public } = req.body;
 
   // Validate username
-  if (username !== undefined) {
+  if (username !== undefined && username !== null) {
     if (typeof username !== "string" || username.length < 3 || username.length > 30) {
       return res.status(400).json({ error: "Username must be 3–30 characters" });
     }
@@ -1841,6 +1488,11 @@ app.put("/api/profile/me", async (req, res) => {
     return res.status(400).json({ error: "Bio must be 200 characters or less" });
   }
 
+  for (const link of [github_url, linkedin_url, twitter_url]) {
+    if (!link) continue;
+    if (typeof link !== "string" || !URL.canParse(link) || !["https:", "http:"].includes(new URL(link).protocol))
+      return res.status(400).json({ error: "Profile links must be web addresses" });
+  }
   const updates: Record<string, any> = {};
   if (username !== undefined) updates.username = username;
   if (display_name !== undefined) updates.display_name = display_name;
@@ -1861,7 +1513,7 @@ app.put("/api/profile/me", async (req, res) => {
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) throw error;
   res.json(data);
 });
 
@@ -1869,10 +1521,10 @@ app.get("/api/public/profile/:username", async (req, res) => {
   try {
     const { username } = req.params;
 
-    // Fetch public profile (including email for finding shared hackathons)
+    // Load only public profile fields.
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, email, username, display_name, bio, github_url, linkedin_url, twitter_url, is_public, created_at")
+      .select("id, username, display_name, bio, github_url, linkedin_url, twitter_url, is_public, created_at")
       .eq("username", username)
       .eq("is_public", true)
       .single();
@@ -1893,11 +1545,11 @@ app.get("/api/public/profile/:username", async (req, res) => {
     const shared: any[] = [];
 
     // Fetch user's public SHARED hackathons
-    if (profile.email) {
+    {
       const { data: teamMemberships } = await supabase
         .from("team_members")
         .select("hackathon_id")
-        .eq("email", profile.email.toLowerCase());
+        .eq("member_user_id", profile.id);
 
       const sharedIds = (teamMemberships || [])
         .map((row: any) => row.hackathon_id)
@@ -2033,7 +1685,7 @@ app.get("/api/public/profile/:username", async (req, res) => {
       recent_hackathons: recentHackathons,
     });
   } catch (err: any) {
-    console.error("Public profile error:", err);
+    console.error("Public profile error:");
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -2041,39 +1693,49 @@ app.get("/api/public/profile/:username", async (req, res) => {
 // ============ EMAIL CRON JOBS ============
 app.all("/api/cron/reminder-dispatch", async (req, res) => {
   if (!isCronAuthorized(req)) return res.status(401).json({ error: "Unauthorized cron request" });
+  if (process.env.SCHEDULED_EMAILS_ENABLED !== "true") return res.status(503).json({ ok: false, error: "Scheduled email delivery is paused" });
 
   try {
     const [reminders, deadlinesToday] = await Promise.all([
       sendDueReminderEmails(),
-      sendTodayDeadlineAlertEmails(),
+      sendDeadlines("today"),
     ]);
-    res.json({
-      ok: true,
+    const ok = reminders.failed + deadlinesToday.failed === 0;
+    res.status(ok ? 200 : 503).json({
+      ok,
       job: "reminder-dispatch",
       result: { reminders, deadlinesToday },
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
-    console.error("Cron reminder-dispatch failed", error);
-    res.status(500).json({ ok: false, job: "reminder-dispatch", error: error.message || "Unknown error" });
+    console.error("Cron reminder-dispatch failed");
+    res.status(500).json({ ok: false, job: "reminder-dispatch", error: "Unknown error" });
   }
 });
 
 app.all("/api/cron/daily-deadlines", async (req, res) => {
   if (!isCronAuthorized(req)) return res.status(401).json({ error: "Unauthorized cron request" });
+  if (process.env.SCHEDULED_EMAILS_ENABLED !== "true") return res.status(503).json({ ok: false, error: "Scheduled email delivery is paused" });
 
   try {
-    const result = await sendDailyDeadlineDigestEmails();
-    res.json({ ok: true, job: "daily-deadlines", result, timestamp: new Date().toISOString() });
+    const result = await sendDeadlines("digest");
+    res.status(result.failed ? 503 : 200).json({ ok: !result.failed, job: "daily-deadlines", result, timestamp: new Date().toISOString() });
   } catch (error: any) {
-    console.error("Cron daily-deadlines failed", error);
-    res.status(500).json({ ok: false, job: "daily-deadlines", error: error.message || "Unknown error" });
+    console.error("Cron daily-deadlines failed");
+    res.status(500).json({ ok: false, job: "daily-deadlines", error: "Unknown error" });
   }
 });
 
+app.use((error: Error & { status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(error);
+  const status = error.status || 500;
+  console.error("Request failed", error.name || "Storage error");
+  res.status(status).json({ error: status >= 500 ? "Service unavailable" : "Invalid request" });
+});
+
 // Only start a local server outside Vercel Serverless runtime.
-if (process.env.VERCEL !== "1") {
-  app.listen(PORT, () => {
+if (require.main === module) {
+  app.listen(Number(PORT), process.env.HOST || "127.0.0.1", () => {
     console.log("HackTrack API running on port " + PORT);
   });
 }

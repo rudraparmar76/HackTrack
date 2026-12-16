@@ -1,5 +1,7 @@
 "use client";
 
+import { safeWebUrl } from "@/lib/urls";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -52,6 +54,7 @@ export default function NewHackathonPage() {
 
   const [url, setUrl] = useState("");
   const [scraping, setScraping] = useState(false);
+  const [importError, setImportError] = useState("");
   const [scraped, setScraped] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -66,8 +69,8 @@ export default function NewHackathonPage() {
   const [submissionDeadline, setSubmissionDeadline] = useState("");
   const [resultDate, setResultDate] = useState("");
   const [prizePool, setPrizePool] = useState("");
-  const [teamMin, setTeamMin] = useState("1");
-  const [teamMax, setTeamMax] = useState("4");
+  const [teamMin, setTeamMin] = useState("");
+  const [teamMax, setTeamMax] = useState("");
   const [status, setStatus] = useState("interested");
   const [problemStatements, setProblemStatements] = useState<{ track: string; title: string }[]>([]);
   const [resourceLinks, setResourceLinks] = useState<{ text: string; url: string; type: string }[]>([]);
@@ -76,18 +79,23 @@ export default function NewHackathonPage() {
   const handleScrape = async () => {
     if (!url.trim()) return;
     setScraping(true);
+    setScraped(false);
+    setImportError("");
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sign in again to import an event.");
       const res = await fetch(`${apiUrl}/api/scrape`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ url }),
       });
-      const data: ScrapedData = await res.json();
+      const data: ScrapedData & { error?: string } = await res.json();
+      if (!res.ok || !data.scrape_success) throw new Error(data.error || "Could not read this event. You can enter its details below.");
 
       if (data.scrape_success || data.name) {
         setName(data.name || "");
-        setPlatform(data.platform || "");
+        setPlatform(data.platform === "DevPost" ? "Devpost" : data.platform || "");
         setBannerUrl(data.banner_url || "");
         setDescription(data.description || "");
         setRegistrationDeadline(data.registration_deadline?.split("T")[0] || "");
@@ -96,8 +104,8 @@ export default function NewHackathonPage() {
         setStartDate(data.start_date?.split("T")[0] || "");
         setEndDate(data.end_date?.split("T")[0] || "");
         setPrizePool(data.prize_pool || "");
-        setTeamMin(String(data.team_size?.min || 1));
-        setTeamMax(String(data.team_size?.max || 4));
+        setTeamMin(String(data.team_size?.min ?? ""));
+        setTeamMax(String(data.team_size?.max ?? ""));
         setProblemStatements(data.problem_statements || []);
         setResourceLinks(data.resource_links || []);
         setScraped(true);
@@ -105,7 +113,7 @@ export default function NewHackathonPage() {
         toast({
           title: data.scrape_success ? "Scraped successfully!" : "Partial data extracted",
           description: data.scrape_success
-            ? "All fields have been auto-filled. Review and edit as needed."
+            ? "Review the imported fields and add any missing details."
             : "Some fields were extracted. Fill in the rest manually.",
         });
       } else {
@@ -116,6 +124,7 @@ export default function NewHackathonPage() {
         });
       }
     } catch (error) {
+      setImportError(error instanceof Error ? error.message : "Import failed. Enter the details below.");
       toast({
         title: "Scraping failed",
         description: "Server error. Please fill in details manually.",
@@ -129,6 +138,14 @@ export default function NewHackathonPage() {
   const handleSave = async () => {
     if (!name.trim()) {
       toast({ title: "Name required", description: "Please enter a hackathon name.", variant: "destructive" });
+      return;
+    }
+    if ((teamMin && Number(teamMin) < 1) || (teamMax && Number(teamMax) < Math.max(1, Number(teamMin))) || (startDate && endDate && endDate < startDate)) {
+      toast({ title: "Check the date range and team size", variant: "destructive" });
+      return;
+    }
+    if ((url && !safeWebUrl(url)) || (bannerUrl && !safeWebUrl(bannerUrl))) {
+      toast({ title: "Enter a valid web address for the event and banner", variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -151,6 +168,7 @@ export default function NewHackathonPage() {
         prize_pool: prizePool || null,
         team_size_min: parseInt(teamMin) || null,
         team_size_max: parseInt(teamMax) || null,
+        resource_links: resourceLinks,
         status,
       }).select().single();
 
@@ -158,13 +176,14 @@ export default function NewHackathonPage() {
 
       // Insert problem statements
       if (problemStatements.length > 0 && hack) {
-        await supabase.from("problem_statements").insert(
+        const { error: trackError } = await supabase.from("problem_statements").insert(
           problemStatements.map((ps) => ({
             hackathon_id: hack.id,
             title: ps.title,
             track: ps.track,
           }))
         );
+        if (trackError) toast({ title: "Event saved, but tracks could not be saved", variant: "destructive" });
       }
 
       const inviteList = inviteEmails
@@ -191,7 +210,8 @@ export default function NewHackathonPage() {
             )
           );
 
-          const successfulInvites = inviteResults.filter((result) => result.status === "fulfilled").length;
+          const successfulInvites = inviteResults.filter((result) => result.status === "fulfilled" && result.value.ok).length;
+          if (successfulInvites < inviteList.length) toast({ title: "Some invites could not be sent", description: "Open the team tab to review invitations.", variant: "destructive" });
           if (successfulInvites > 0) {
             toast({
               title: "Team invites sent",
@@ -220,6 +240,7 @@ export default function NewHackathonPage() {
       <div className="flex items-center gap-4">
         <Link
           href="/dashboard"
+          aria-label="Back to dashboard"
           className="p-2.5 rounded-full border border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-all shadow-sm"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -237,7 +258,7 @@ export default function NewHackathonPage() {
       {/* URL Scraper */}
       <div className="rounded-3xl p-6 sm:p-7 space-y-4 border border-[#F0D5BA] bg-white shadow-sm relative overflow-hidden">
         <div className="flex items-center gap-3 mb-1">
-          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] border border-[#F0D5BA] flex items-center justify-center text-[#F4A573]">
+          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] border border-[#F0D5BA] flex items-center justify-center text-[#915325]">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
@@ -251,18 +272,18 @@ export default function NewHackathonPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1 w-full">
-            <Link2 className="absolute left-3.5 top-3 h-4 w-4 text-[#8C9BA8]" />
+            <Link2 className="absolute left-3.5 top-3 h-4 w-4 text-[#586976]" />
             <Input
-              placeholder="Paste hackathon link here..."
+              aria-label="Hackathon event URL" type="url" disabled={scraping} placeholder="https://…"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="pl-10 w-full bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl h-10"
+              className="pl-10 w-full bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] placeholder:text-[#586976] rounded-xl h-10"
             />
           </div>
           <Button
             onClick={handleScrape}
             disabled={scraping || !url.trim()}
-            className="gap-2 w-full sm:w-auto text-xs font-semibold rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white shadow-sm h-10 px-5 disabled:opacity-50"
+            className="gap-2 w-full sm:w-auto text-xs font-semibold rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-[#1B3A47] shadow-sm h-10 px-5 disabled:opacity-50"
           >
             {scraping ? (
               <>
@@ -275,8 +296,9 @@ export default function NewHackathonPage() {
             )}
           </Button>
         </div>
+        {importError && <p role="alert" className="text-sm text-red-800">{importError}</p>}
         {scraped && (
-          <div className="flex items-center gap-2 text-xs font-medium text-[#2D5A27] bg-[#EAF3DE] border border-[#9DB67A]/30 p-2.5 rounded-xl">
+          <div role="status" className="flex items-center gap-2 text-xs font-medium text-[#2D5A27] bg-[#EAF3DE] border border-[#9DB67A]/30 p-2.5 rounded-xl">
             <CheckCircle2 className="w-4 h-4 text-[#9DB67A] shrink-0" />
             Data extracted! Review and adjust the details below before saving.
           </div>
@@ -286,7 +308,7 @@ export default function NewHackathonPage() {
       {/* Form */}
       <div className="rounded-3xl p-6 sm:p-8 space-y-6 border border-[#F0D5BA] bg-white shadow-sm">
         <div className="flex items-center gap-3 border-b border-[#F0D5BA] pb-4">
-          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] border border-[#F0D5BA] flex items-center justify-center text-[#F4A573]">
+          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] border border-[#F0D5BA] flex items-center justify-center text-[#915325]">
             <FileText className="w-5 h-5" />
           </div>
           <div>
@@ -299,8 +321,8 @@ export default function NewHackathonPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2 space-y-1.5">
-            <Label className="text-xs font-semibold text-[#1B3A47]">Hackathon Name *</Label>
-            <Input
+            <Label htmlFor="hackathon-name" className="text-xs font-semibold text-[#1B3A47]">Hackathon Name *</Label>
+            <Input id="hackathon-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. HackIndia 2025"
@@ -309,9 +331,9 @@ export default function NewHackathonPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-[#1B3A47]">Platform</Label>
+            <Label htmlFor="platform" className="text-xs font-semibold text-[#1B3A47]">Platform</Label>
             <Select value={platform} onValueChange={setPlatform}>
-              <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] focus:ring-[#F4A573] text-sm rounded-xl">
+              <SelectTrigger id="platform" className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] focus:ring-[#F4A573] text-sm rounded-xl">
                 <SelectValue placeholder="Select platform" />
               </SelectTrigger>
               <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
@@ -325,9 +347,9 @@ export default function NewHackathonPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-[#1B3A47]">Status</Label>
+            <Label htmlFor="status" className="text-xs font-semibold text-[#1B3A47]">Status</Label>
             <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] focus:ring-[#F4A573] text-sm rounded-xl">
+              <SelectTrigger id="status" className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] focus:ring-[#F4A573] text-sm rounded-xl">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
@@ -344,33 +366,33 @@ export default function NewHackathonPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-[#1B3A47]">Banner Image URL</Label>
-            <Input
+            <Label htmlFor="banner-image-url" className="text-xs font-semibold text-[#1B3A47]">Banner Image URL</Label>
+            <Input id="banner-image-url"
               value={bannerUrl}
               onChange={(e) => setBannerUrl(e.target.value)}
               placeholder="https://..."
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#8C9BA8]"
+              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#586976]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-[#1B3A47]">Prize Pool</Label>
-            <Input
+            <Label htmlFor="prize-pool" className="text-xs font-semibold text-[#1B3A47]">Prize Pool</Label>
+            <Input id="prize-pool"
               value={prizePool}
               onChange={(e) => setPrizePool(e.target.value)}
               placeholder="e.g. ₹5,00,000 or $10,000"
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#8C9BA8]"
+              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#586976]"
             />
           </div>
 
           <div className="sm:col-span-2 space-y-1.5">
-            <Label className="text-xs font-semibold text-[#1B3A47]">Description</Label>
-            <Textarea
+            <Label htmlFor="description" className="text-xs font-semibold text-[#1B3A47]">Description</Label>
+            <Textarea id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief description of the hackathon theme, goals, or prizes..."
               rows={3}
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#8C9BA8] resize-none"
+              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#586976] resize-none"
             />
           </div>
         </div>
@@ -378,12 +400,12 @@ export default function NewHackathonPage() {
         {/* Dates */}
         <div className="pt-2 border-t border-[#F0D5BA]">
           <h3 className="font-bold text-sm mb-3 flex items-center gap-2 text-[#1B3A47]">
-            <Calendar className="w-4 h-4 text-[#F4A573]" /> Important Dates
+            <Calendar className="w-4 h-4 text-[#915325]" /> Important Dates
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">Start Date</Label>
-              <Input
+              <Label htmlFor="start-date" className="text-xs font-semibold text-[#5C6B7A]">Start Date</Label>
+              <Input id="start-date"
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
@@ -391,8 +413,8 @@ export default function NewHackathonPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">End Date</Label>
-              <Input
+              <Label htmlFor="end-date" className="text-xs font-semibold text-[#5C6B7A]">End Date</Label>
+              <Input id="end-date"
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
@@ -400,8 +422,8 @@ export default function NewHackathonPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">Registration Deadline</Label>
-              <Input
+              <Label htmlFor="registration-deadline" className="text-xs font-semibold text-[#5C6B7A]">Registration Deadline</Label>
+              <Input id="registration-deadline"
                 type="date"
                 value={registrationDeadline}
                 onChange={(e) => setRegistrationDeadline(e.target.value)}
@@ -409,8 +431,8 @@ export default function NewHackathonPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">Submission Deadline</Label>
-              <Input
+              <Label htmlFor="submission-deadline" className="text-xs font-semibold text-[#5C6B7A]">Submission Deadline</Label>
+              <Input id="submission-deadline"
                 type="date"
                 value={submissionDeadline}
                 onChange={(e) => setSubmissionDeadline(e.target.value)}
@@ -418,8 +440,8 @@ export default function NewHackathonPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">Result Date</Label>
-              <Input
+              <Label htmlFor="result-date" className="text-xs font-semibold text-[#5C6B7A]">Result Date</Label>
+              <Input id="result-date"
                 type="date"
                 value={resultDate}
                 onChange={(e) => setResultDate(e.target.value)}
@@ -432,12 +454,12 @@ export default function NewHackathonPage() {
         {/* Team Size */}
         <div className="pt-2 border-t border-[#F0D5BA]">
           <h3 className="font-bold text-sm mb-3 flex items-center gap-2 text-[#1B3A47]">
-            <Users className="w-4 h-4 text-[#F4A573]" /> Team Size
+            <Users className="w-4 h-4 text-[#915325]" /> Team Size
           </h3>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">Min Members</Label>
-              <Input
+              <Label htmlFor="min-members" className="text-xs font-semibold text-[#5C6B7A]">Min Members</Label>
+              <Input id="min-members"
                 type="number"
                 value={teamMin}
                 onChange={(e) => setTeamMin(e.target.value)}
@@ -446,8 +468,8 @@ export default function NewHackathonPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#5C6B7A]">Max Members</Label>
-              <Input
+              <Label htmlFor="max-members" className="text-xs font-semibold text-[#5C6B7A]">Max Members</Label>
+              <Input id="max-members"
                 type="number"
                 value={teamMax}
                 onChange={(e) => setTeamMax(e.target.value)}
@@ -459,15 +481,15 @@ export default function NewHackathonPage() {
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-[#1B3A47]">Invite Teammates by Email (optional)</Label>
-          <Textarea
+          <Label htmlFor="invite-teammates-by-email-optional" className="text-xs font-semibold text-[#1B3A47]">Invite Teammates by Email (optional)</Label>
+          <Textarea id="invite-teammates-by-email-optional"
             value={inviteEmails}
             onChange={(e) => setInviteEmails(e.target.value)}
             placeholder="teammate1@email.com, teammate2@email.com"
             rows={2}
-            className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl resize-none"
+            className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] placeholder:text-[#586976] rounded-xl resize-none"
           />
-          <p className="text-[11px] text-[#8C9BA8]">Comma or new line separated. Invitations are dispatched after saving.</p>
+          <p className="text-[11px] text-[#586976]">Comma or new line separated. Invitations are dispatched after saving.</p>
         </div>
 
         {/* Problem Statements */}
@@ -479,18 +501,19 @@ export default function NewHackathonPage() {
             <button
               type="button"
               onClick={() => setProblemStatements([...problemStatements, { track: "", title: "" }])}
-              className="text-xs text-[#F4A573] hover:text-[#E07A3E] font-semibold bg-[#FFE8D6] px-3 py-1.5 rounded-full border border-[#F0D5BA] transition-colors"
+              className="text-xs text-[#915325] hover:text-[#E07A3E] font-semibold bg-[#FFE8D6] px-3 py-1.5 rounded-full border border-[#F0D5BA] transition-colors"
             >
               + Add Track
             </button>
           </div>
           {problemStatements.length === 0 ? (
-            <p className="text-xs text-[#8C9BA8] italic">No problem statements added yet.</p>
+            <p className="text-xs text-[#586976] italic">No problem statements added yet.</p>
           ) : (
             <div className="space-y-2.5">
               {problemStatements.map((ps, i) => (
                 <div key={i} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 bg-[#FFF9F3] rounded-2xl p-3 border border-[#F0D5BA]">
                   <Input
+                    aria-label={`Track name ${i + 1}`}
                     value={ps.track}
                     onChange={(e) => {
                       const updated = [...problemStatements];
@@ -501,6 +524,7 @@ export default function NewHackathonPage() {
                     className="w-full sm:w-36 h-9 text-xs font-semibold bg-white border-[#F0D5BA] text-[#1B3A47] rounded-xl focus-visible:ring-[#F4A573]"
                   />
                   <Input
+                    aria-label={`Problem statement ${i + 1}`}
                     value={ps.title}
                     onChange={(e) => {
                       const updated = [...problemStatements];
@@ -512,7 +536,7 @@ export default function NewHackathonPage() {
                   />
                   <button
                     onClick={() => setProblemStatements(problemStatements.filter((_, j) => j !== i))}
-                    className="text-[#8C9BA8] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-colors p-2 rounded-full self-end sm:self-auto"
+                    className="text-[#586976] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-colors p-2 rounded-full self-end sm:self-auto"
                     title="Remove"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -533,7 +557,7 @@ export default function NewHackathonPage() {
               {resourceLinks.map((link, i) => (
                 <a
                   key={i}
-                  href={link.url}
+                  href={safeWebUrl(link.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-3 bg-[#FFF9F3] rounded-xl px-3.5 py-2.5 text-xs hover:bg-[#FFE8D6] transition-colors group border border-[#F0D5BA]"
@@ -544,7 +568,7 @@ export default function NewHackathonPage() {
                   <span className="text-[#1B3A47] font-medium truncate flex-1">
                     {link.text || link.url}
                   </span>
-                  <Link2 className="w-3.5 h-3.5 text-[#8C9BA8] group-hover:text-[#F4A573] shrink-0" />
+                  <Link2 className="w-3.5 h-3.5 text-[#586976] group-hover:text-[#915325] shrink-0" />
                 </a>
               ))}
             </div>
@@ -563,8 +587,8 @@ export default function NewHackathonPage() {
           </Link>
           <Button
             onClick={handleSave}
-            disabled={saving}
-            className="gap-2 text-xs font-semibold rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white shadow-sm px-6 h-10"
+            disabled={saving || scraping}
+            className="gap-2 text-xs font-semibold rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-[#1B3A47] shadow-sm px-6 h-10"
           >
             {saving ? (
               <>

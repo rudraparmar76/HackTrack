@@ -1,9 +1,10 @@
 "use client";
 
+import { safeWebUrl } from "@/lib/urls";
+
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +35,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { getPlatformColor, daysUntil, formatDate } from "@/lib/utils";
 import Logo from "@/components/Logo";
 import { useToast } from "@/hooks/use-toast";
-import { Sidebar } from "@/components/sidebar";
+import DashboardShell from "@/components/DashboardShell";
 
 type PublicHackathon = {
   id: string;
@@ -45,6 +46,7 @@ type PublicHackathon = {
   start_date: string | null;
   end_date: string | null;
   registration_deadline: string | null;
+  submission_deadline: string | null;
   prize_pool: string | null;
   tags: string[] | null;
   source_url: string;
@@ -94,7 +96,7 @@ function DeadlineBadge({ date }: { date: string | null }) {
 
   if (days < 0) {
     return (
-      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#5C6B7A]/10 text-[#8C9BA8]">
+      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#5C6B7A]/10 text-[#586976]">
         Closed
       </span>
     );
@@ -150,6 +152,7 @@ function HackathonCard({
   isTracking: boolean;
 }) {
   const uniqueTags = Array.from(new Set(hackathon.tags || [])).slice(0, 3);
+  const deadline = hackathon.registration_deadline || hackathon.submission_deadline;
   const isValidDate = (d: string | null) => d && !isNaN(new Date(d).getTime());
 
   // Determine mode badge styles
@@ -180,17 +183,16 @@ function HackathonCard({
       {/* Banner */}
       <div className="relative h-[140px] w-full bg-gradient-to-r from-[#FFEDD5] to-[#FFE2C5]">
         {hackathon.banner_url ? (
-          <Image
-            src={hackathon.banner_url}
-            alt={hackathon.name}
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          <img
+            src={safeWebUrl(hackathon.banner_url)}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
             loading="lazy"
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="font-display font-bold text-sm text-[#F4A573]">
+            <span className="font-display font-bold text-sm text-[#915325]">
               {hackathon.platform || "HACKATHON"}
             </span>
           </div>
@@ -204,8 +206,8 @@ function HackathonCard({
             </span>
           )}
           
-          {isValidDate(hackathon.registration_deadline) && (
-             <DeadlineBadge date={hackathon.registration_deadline} />
+          {isValidDate(deadline) && (
+             <DeadlineBadge date={deadline} />
           )}
         </div>
       </div>
@@ -225,7 +227,7 @@ function HackathonCard({
             if (isLocation) {
               return (
                 <span key={t} className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-pill bg-[#F4A573]/15 text-[#1B3A47] border border-[#F4A573]/30">
-                  <MapPin className="w-3 h-3 text-[#F4A573]" /> {t}
+                  <MapPin className="w-3 h-3 text-[#915325]" /> {t}
                 </span>
               );
             }
@@ -250,7 +252,7 @@ function HackathonCard({
         {/* Prize */}
         {hackathon.prize_pool && (
           <div className="flex items-center gap-1.5 mb-3">
-            <Trophy className="w-4 h-4 text-[#F4A573]" />
+            <Trophy className="w-4 h-4 text-[#915325]" />
             <span className="text-xs font-extrabold text-[#1B3A47]">
               {hackathon.prize_pool}
             </span>
@@ -260,19 +262,20 @@ function HackathonCard({
         {/* Action buttons */}
         <div className="mt-auto pt-3 flex items-center gap-2">
           <button
+            aria-label={`Track ${hackathon.name}`}
             onClick={() => onTrack(hackathon)}
             disabled={isTracking}
-            className="flex-1 flex items-center justify-center gap-2 h-10 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-xs shadow-warm transition-all disabled:opacity-50"
+            className="flex-1 flex items-center justify-center gap-2 h-10 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm transition-all disabled:opacity-50"
           >
             <Bookmark className="w-3.5 h-3.5" />
             {isTracking ? "Tracking..." : "Track This"}
           </button>
           <a
-            href={hackathon.source_url}
+            href={safeWebUrl(hackathon.source_url)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-center h-10 w-10 rounded-pill border border-[#F4A573]/30 text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47] transition-colors"
-            title="View hackathon"
+            aria-label={`View ${hackathon.name} on ${hackathon.platform || "the event website"}`}
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
@@ -303,8 +306,9 @@ function DiscoverContent() {
   const [detectingLocation, setDetectingLocation] = useState(false);
 
   const [authUser, setAuthUser] = useState<any>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   // Initialize from URL params
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
@@ -321,7 +325,7 @@ function DiscoverContent() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       setAuthUser(data.user);
-      setAuthChecked(true);
+
     });
   }, [supabase.auth]);
 
@@ -353,7 +357,8 @@ function DiscoverContent() {
   );
 
   /* ──── Fetch hackathons ──── */
-  const fetchHackathons = useCallback(async () => {
+  const fetchHackathons = useCallback(async (signal: AbortSignal) => {
+    setLoadError(false);
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -373,32 +378,27 @@ function DiscoverContent() {
       if (combinedSearch) params.set("search", combinedSearch);
 
       const res = await fetch(`${API_URL}/api/public/hackathons?${params}`, {
-        cache: "no-store",
+        cache: "no-store", signal,
       });
       const data = await res.json();
-      setHackathons(data.hackathons || []);
+      if (!res.ok || !Array.isArray(data.hackathons)) throw new Error("Discovery unavailable");
+      if (signal.aborted) return;
+      setHackathons(data.hackathons);
       setPagination(data.pagination || { page: 1, limit: 20, total: 0, totalPages: 0 });
     } catch (error) {
-      console.error("Failed to fetch hackathons:", error);
+      if (signal.aborted) return;
+      setLoadError(true);
       setHackathons([]);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [page, sort, platform, searchQuery, city]);
 
   useEffect(() => {
-    fetchHackathons();
-  }, [fetchHackathons]);
-
-  // Debounced search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setPage(1);
-      syncUrl({ page: 1, search: searchQuery });
-    }, 400);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    const controller = new AbortController();
+    const timer = setTimeout(() => fetchHackathons(controller.signal), 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [fetchHackathons, retry]);
 
   /* ──── Near Me geolocation ──── */
   const detectLocation = async () => {
@@ -473,6 +473,7 @@ function DiscoverContent() {
           start_date: hackathon.start_date,
           end_date: hackathon.end_date,
           registration_deadline: hackathon.registration_deadline,
+          submission_deadline: hackathon.submission_deadline,
           prize_pool: hackathon.prize_pool,
           status: "interested",
         }),
@@ -482,7 +483,7 @@ function DiscoverContent() {
         window.location.href = "/dashboard";
       } else {
         const data = await res.json();
-        alert(data.error || "Failed to track hackathon");
+        toast({ title: "Could not track this event", description: data.error, variant: "destructive" });
       }
     } catch {
       alert("Failed to track hackathon. Please try again.");
@@ -490,14 +491,6 @@ function DiscoverContent() {
       setTrackingId(null);
     }
   };
-
-  if (!authChecked) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "var(--bg-void)" }}>
-        <Loader2 className="w-8 h-8 animate-spin" style={{ color: "var(--purple-primary)" }} />
-      </div>
-    );
-  }
 
   const PageContent = (
     <>
@@ -508,20 +501,20 @@ function DiscoverContent() {
           {/* Row 1: Search + Near Me */}
           <div className="flex flex-col lg:flex-row gap-3 items-start lg:items-center">
             <div className="relative w-full lg:flex-1 group">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8C9BA8]" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#586976]" />
               <input
                 type="text"
-                placeholder="Search hackathons..."
+                aria-label="Search hackathons" placeholder="Search hackathons…"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] placeholder:text-[#8C9BA8] font-sans font-semibold text-sm shadow-warm-sm focus:outline-none focus:ring-2 focus:ring-[#F4A573]"
+                onChange={(e) => { setSearchQuery(e.target.value); setPage(1); syncUrl({ search: e.target.value, page: 1 }); }}
+                className="w-full pl-10 pr-4 h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] placeholder:text-[#586976] font-sans font-semibold text-sm shadow-warm-sm focus:outline-none focus:ring-2 focus:ring-[#F4A573]"
               />
             </div>
 
             <div className="flex w-full lg:w-auto gap-3 flex-col sm:flex-row sm:items-center lg:ml-auto">
               {/* City filter */}
               <div className="flex-1 sm:flex-none">
-                <select
+                <select aria-label="City"
                   value={city}
                   onChange={(e) => {
                     setCity(e.target.value);
@@ -551,12 +544,12 @@ function DiscoverContent() {
               >
                 {detectingLocation ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#F4A573]" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#915325]" />
                     <span>Detecting...</span>
                   </>
                 ) : (
                   <>
-                    <MapPin className="w-4 h-4 text-[#F4A573]" />
+                    <MapPin className="w-4 h-4 text-[#915325]" />
                     <span>Near me</span>
                   </>
                 )}
@@ -572,11 +565,11 @@ function DiscoverContent() {
                     syncUrl({ platform: v, page: 1 });
                   }}
                 >
-                  <SelectTrigger
+                  <SelectTrigger aria-label="Filter by platform"
                     className="w-full sm:w-[160px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
                   >
                     <div className="flex items-center gap-2">
-                      <Filter className="w-3.5 h-3.5 text-[#F4A573] hidden sm:block" />
+                      <Filter className="w-3.5 h-3.5 text-[#915325] hidden sm:block" />
                       <SelectValue />
                     </div>
                   </SelectTrigger>
@@ -600,7 +593,7 @@ function DiscoverContent() {
                     syncUrl({ sort: v, page: 1 });
                   }}
                 >
-                  <SelectTrigger
+                  <SelectTrigger aria-label="Sort hackathons"
                     className="w-full sm:w-[180px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
                   >
                     <SelectValue />
@@ -620,7 +613,7 @@ function DiscoverContent() {
           {/* Active filter pills */}
           {(city || (platform !== "all")) && (
             <div className="flex flex-wrap gap-2 items-center">
-              <span className="text-[10px] font-semibold text-[#8C9BA8]">Active filters:</span>
+              <span className="text-[10px] font-semibold text-[#586976]">Active filters:</span>
               {city && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#9DB67A]/15 border border-[#9DB67A]/30 text-[#1B3A47] text-[10px] font-bold">
                   <MapPin className="w-3 h-3 text-[#9DB67A]" />
@@ -656,8 +649,8 @@ function DiscoverContent() {
           )}
 
           {/* Count */}
-          {!loading && (
-            <span className="ml-0 sm:ml-auto text-right hidden sm:block text-[10px] font-semibold text-[#8C9BA8]">
+          {!loading && !loadError && (
+            <span role="status" className="ml-0 sm:ml-auto text-right text-xs font-semibold text-[#586976]">
               {pagination.total} hackathon{pagination.total !== 1 ? "s" : ""} found
               {city && ` near "${city}"`}
             </span>
@@ -667,7 +660,9 @@ function DiscoverContent() {
 
       {/* Grid */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 relative z-10 w-full flex-1">
-        {loading ? (
+        {loadError ? (
+          <div role="alert" className="py-12 text-center"><h2 className="font-bold">Couldn’t load hackathons</h2><p className="my-3">Your filters have been kept.</p><Button onClick={() => setRetry(n => n + 1)}>Try again</Button></div>
+        ) : loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {Array.from({ length: 8 }).map((_, i) => (
               <SkeletonCard key={i} />
@@ -679,14 +674,14 @@ function DiscoverContent() {
             animate={{ opacity: 1 }}
             className="text-center py-20"
           >
-            <Terminal className="w-16 h-16 mx-auto mb-4 text-[#F4A573]/40" />
+            <Terminal className="w-16 h-16 mx-auto mb-4 text-[#915325]/40" />
             <h3 className="text-lg font-display font-bold text-[#1B3A47] mb-2">
               No hackathons found
             </h3>
             <p className="text-sm max-w-md mx-auto text-[#5C6B7A]">
               {searchQuery || platform !== "all" || city
                 ? "Try adjusting your filters or search query."
-                : "Hackathons are being scraped. Check back in a bit!"}
+                : "No open events are available right now."}
             </p>
           </motion.div>
         ) : (
@@ -781,45 +776,7 @@ function DiscoverContent() {
   );
 
   if (authUser) {
-    return (
-      <div className="flex h-screen overflow-hidden bg-[#FFEDD5] text-[#1B3A47]">
-        {/* Mobile Topbar */}
-        <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b z-40 flex items-center justify-between px-4 bg-white/90 backdrop-blur-md border-[#F4A573]/25 shadow-warm-sm">
-          <div className="flex items-center gap-2.5">
-            <Logo size="sm" />
-          </div>
-          <button onClick={() => setSidebarOpen(true)} className="p-2 -mr-2 text-[#1B3A47] hover:text-[#F4A573] transition-colors">
-            <Menu className="w-6 h-6" />
-          </button>
-        </div>
-
-        {/* Mobile Backdrop */}
-        {sidebarOpen && (
-          <div 
-            className="fixed inset-0 bg-[#1B3A47]/30 backdrop-blur-sm z-40 md:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-        
-        <main className="flex-1 overflow-y-auto pt-16 md:pt-0 relative bg-[#FFEDD5]">
-          <div className="relative z-10 flex flex-col min-h-full">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-8 pb-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[#9DB67A]/20 text-[#1B3A47] text-xs font-bold uppercase tracking-wider mb-2">
-                <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
-                Live Radar
-              </div>
-              <h1 className="text-3xl font-display font-extrabold text-[#1B3A47]">Discover Hackathons</h1>
-              <p className="font-script text-xl text-[#F4A573] mt-0.5">
-                curated competitions from Devfolio, Unstop & Devpost — refreshed gently every 6 hours
-              </p>
-            </div>
-            {PageContent}
-          </div>
-        </main>
-      </div>
-    );
+    return <DashboardShell><h1 className="text-3xl font-bold mb-6">Discover hackathons</h1>{PageContent}</DashboardShell>;
   }
 
   return (
@@ -838,14 +795,14 @@ function DiscoverContent() {
                 </Button>
               </Link>
               <Link href="/login">
-                <Button className="rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-xs shadow-warm gap-1.5">
+                <Button className="rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">
                   Get Started <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
             </div>
 
             <div className="sm:hidden flex items-center">
-              <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 rounded-md transition-colors text-[#1B3A47]">
+              <button aria-label="Navigation menu" aria-expanded={isMobileMenuOpen} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 rounded-md transition-colors text-[#1B3A47]">
                 {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
             </div>
@@ -868,7 +825,7 @@ function DiscoverContent() {
                   </Button>
                 </Link>
                 <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button className="w-full justify-start rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-xs shadow-warm gap-1.5">
+                  <Button className="w-full justify-start rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">
                     Get Started <ArrowRight className="w-4 h-4" />
                   </Button>
                 </Link>
@@ -891,7 +848,7 @@ function DiscoverContent() {
             <h1 className="text-3xl sm:text-4xl font-display font-black text-[#1B3A47]">
               Explore Open Hackathons
             </h1>
-            <p className="font-script text-2xl text-[#F4A573] mt-1 mb-6">
+            <p className="font-script text-2xl text-[#915325] mt-1 mb-6">
               find your team, choose your track, and build with calm focus
             </p>
           </motion.div>
@@ -906,7 +863,6 @@ function DiscoverContent() {
             <div className="flex items-center gap-2">
               <Logo size="sm" showText={true} />
             </div>
-            <p className="font-script text-xl text-[#F4A573]">Take a moment. We'll wait.</p>
           </div>
         </footer>
       </div>

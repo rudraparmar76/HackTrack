@@ -1,5 +1,7 @@
 "use client";
 
+import { safeWebUrl } from "@/lib/urls";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -337,7 +339,7 @@ export default function PublicProfileClient({
               <div className="flex gap-3">
                 {profile.github_url && (
                   <a
-                    href={profile.github_url}
+                    href={safeWebUrl(profile.github_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:-translate-y-0.5"
@@ -351,7 +353,7 @@ export default function PublicProfileClient({
                 )}
                 {profile.linkedin_url && (
                   <a
-                    href={profile.linkedin_url}
+                    href={safeWebUrl(profile.linkedin_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:-translate-y-0.5"
@@ -365,7 +367,7 @@ export default function PublicProfileClient({
                 )}
                 {profile.twitter_url && (
                   <a
-                    href={profile.twitter_url}
+                    href={safeWebUrl(profile.twitter_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:-translate-y-0.5"

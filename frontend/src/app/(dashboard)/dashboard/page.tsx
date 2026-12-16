@@ -62,21 +62,18 @@ const statCards = [
   { label: "Wins & Podiums", icon: Trophy, key: "wins", accent: "text-[#F5867B]", bg: "bg-[#F5867B]/20", rawColor: "#1B3A47" },
 ];
 
-const DASHBOARD_PARTICIPATED_STATUSES = new Set(["submitted", "won", "completed", "finished", "closed", "archived"]);
+const DASHBOARD_PARTICIPATED_STATUSES = new Set(["submitted", "won", "completed", "finished", "closed", "archived", "lost", "withdrew"]);
 
 function isDashboardParticipatedHackathon(hackathon: Hackathon): boolean {
   const normalizedStatus = (hackathon.status || "").trim().toLowerCase();
-  if (hackathon.won || DASHBOARD_PARTICIPATED_STATUSES.has(normalizedStatus)) return true;
-
-  const regDays = daysUntil(hackathon.registration_deadline);
-  const subDays = daysUntil(hackathon.submission_deadline);
-  return (regDays !== null && regDays < 0) || (subDays !== null && subDays < 0);
+  return hackathon.won || DASHBOARD_PARTICIPATED_STATUSES.has(normalizedStatus);
 }
 
 export default function DashboardPage() {
   const supabase = createClient();
   const { toast } = useToast();
   const [hackathons, setHackathons] = useState<Hackathon[]>([]);
+  const [now] = useState(Date.now);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -86,23 +83,10 @@ export default function DashboardPage() {
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setBannerDismissed(sessionStorage.getItem("ht-urgent-dismissed") === "1");
-    }
-  }, []);
-
   const dismissBanner = () => {
     setBannerDismissed(true);
     sessionStorage.setItem("ht-urgent-dismissed", "1");
   };
-
-  useEffect(() => {
-    fetchHackathons();
-    fetchStats();
-    fetchUsername();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const fetchUsername = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -147,8 +131,8 @@ export default function DashboardPage() {
   };
 
   const fetchHackathons = async () => {
-    setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
+    setBannerDismissed(sessionStorage.getItem("ht-urgent-dismissed") === "1");
     if (!user) {
       setHackathons([]);
       setLoading(false);
@@ -168,7 +152,7 @@ export default function DashboardPage() {
       const { data: teamMemberships } = await supabase
         .from("team_members")
         .select("hackathon_id")
-        .eq("email", user.email.toLowerCase());
+        .eq("member_user_id", user.id);
 
       const sharedIds = (teamMemberships || [])
         .map((row: { hackathon_id: string }) => row.hackathon_id)
@@ -192,6 +176,14 @@ export default function DashboardPage() {
     setHackathons(allHackathons);
     setLoading(false);
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
+    fetchHackathons();
+    fetchStats();
+    fetchUsername();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filtered = useMemo(() => {
     let result = hackathons;
@@ -238,7 +230,6 @@ export default function DashboardPage() {
     <div className="space-y-4">
       {/* Urgent Deadline Banner */}
       {!bannerDismissed && (() => {
-        const now = Date.now();
         const threshold = 48 * 60 * 60 * 1000;
         const urgent: { name: string; label: string; deadline: string }[] = [];
         hackathons.forEach((h) => {

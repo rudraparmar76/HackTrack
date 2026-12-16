@@ -4,5 +4,10 @@
       "source": "/api/(.*)",
       "destination": "/api/[...all]"
     }
-  ]
+  ],
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 300
+    }
+  }
 }

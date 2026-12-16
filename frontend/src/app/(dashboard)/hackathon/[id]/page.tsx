@@ -1,5 +1,7 @@
 "use client";
 
+import { safeWebUrl } from "@/lib/urls";
+
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -64,6 +66,7 @@ interface Hackathon {
   registration_deadline: string | null; submission_deadline: string | null;
   result_date: string | null; prize_pool: string | null;
   team_size_min: number | null; team_size_max: number | null;
+  resource_links?: { url: string; text: string }[];
   status: string; created_at: string; user_id: string;
 }
 
@@ -135,6 +138,7 @@ export default function HackathonDetailPage() {
   const [note, setNote] = useState<Note | null>(null);
   const [invites, setInvites] = useState<TeamInvite[]>([]);
   const [isOwner, setIsOwner] = useState(false);
+  const [now] = useState(Date.now);
   const [loading, setLoading] = useState(true);
 
   // AI Ideas state
@@ -166,7 +170,6 @@ export default function HackathonDetailPage() {
   const [newProblemTrack, setNewProblemTrack] = useState("");
 
   const fetchAll = useCallback(async () => {
-    setLoading(true);
     const { data: authData } = await supabase.auth.getUser();
     const currentUser = authData.user;
     if (!currentUser) {
@@ -181,30 +184,7 @@ export default function HackathonDetailPage() {
       return;
     }
 
-    const getDynamicStatus = (hack: any) => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const todayTime = today.getTime();
-
-      const getNormalizedTime = (dateStr: string | null) => {
-        if (!dateStr) return null;
-        const d = new Date(dateStr);
-        if (isNaN(d.getTime())) return null;
-        const localD = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-        return localD.getTime();
-      };
-
-      const start = getNormalizedTime(hack.start_date);
-      const end = getNormalizedTime(hack.end_date) || getNormalizedTime(hack.submission_deadline);
-
-      if (end !== null && todayTime > end) return "completed";
-      if (start !== null && start > todayTime) return "upcoming";
-      if (start === null && end === null) return hack.status;
-      return "active";
-    };
-
     const hackathonData = hackRes.data;
-    hackathonData.status = getDynamicStatus(hackathonData);
 
     const ownerAccess = hackathonData.user_id === currentUser.id;
     let memberAccess = false;
@@ -213,7 +193,7 @@ export default function HackathonDetailPage() {
         .from("team_members")
         .select("id")
         .eq("hackathon_id", hackathonId)
-        .eq("email", currentUser.email.toLowerCase())
+        .eq("member_user_id", currentUser.id)
         .maybeSingle();
       memberAccess = Boolean(membership.data);
     }
@@ -248,13 +228,15 @@ export default function HackathonDetailPage() {
     setLoading(false);
   }, [hackathonId, router, toast]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
   useEffect(() => { fetchAll(); }, [fetchAll]);
-  useEffect(() => { if (hackathonId) fetchIdeas(); }, [hackathonId]);
+
 
   const handleDelete = async () => {
     if (!isOwner) return;
     if (!confirm("Delete this hackathon? This cannot be undone.")) return;
-    await supabase.from("hackathons").delete().eq("id", hackathonId);
+    const { error } = await supabase.from("hackathons").delete().eq("id", hackathonId);
+    if (error) { toast({ title: "Could not delete event", variant: "destructive" }); return; }
     toast({ title: "Deleted", description: "Hackathon has been removed." });
     router.push("/dashboard");
   };
@@ -262,8 +244,8 @@ export default function HackathonDetailPage() {
   const addTeamMember = async () => {
     if (!isOwner) return;
     if (!newMemberName.trim()) return;
-    const maxSize = hackathon?.team_size_max || 4;
-    if (team.length >= maxSize) {
+    const maxSize = hackathon?.team_size_max;
+    if (maxSize && team.length >= maxSize) {
       toast({
         title: "Team is full",
         description: `Maximum team size is ${maxSize} members. Remove a member first.`,
@@ -341,13 +323,14 @@ export default function HackathonDetailPage() {
 
   const addTask = async () => {
     if (!newTaskTitle.trim()) return;
-    await supabase.from("tasks").insert({
+    const { error } = await supabase.from("tasks").insert({
       hackathon_id: hackathonId,
       title: newTaskTitle,
       status: newTaskStatus,
       priority: newTaskPriority,
       position: tasks.length,
     });
+    if (error) { toast({ title: "Could not add task", variant: "destructive" }); return; }
     setNewTaskTitle(""); setNewTaskPriority("medium"); setNewTaskStatus("idea");
     setShowAddTask(false);
     fetchAll();
@@ -401,17 +384,16 @@ export default function HackathonDetailPage() {
   const saveNote = async () => {
     setSavingNote(true);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    if (note) {
-      await supabase.from("notes").update({ content: noteContent, updated_at: new Date().toISOString() }).eq("id", note.id);
-    } else {
-      const { data } = await supabase.from("notes").insert({
-        hackathon_id: hackathonId,
-        user_id: user.id,
-        content: noteContent,
-      }).select().single();
-      if (data) setNote(data);
+    if (!user) { setSavingNote(false); return; }
+    const result = note
+      ? await supabase.from("notes").update({ content: noteContent, updated_at: new Date().toISOString() }).eq("id", note.id).select().single()
+      : await supabase.from("notes").insert({ hackathon_id: hackathonId, user_id: user.id, content: noteContent }).select().single();
+    if (result.error) {
+      setSavingNote(false);
+      toast({ title: "Could not save note", variant: "destructive" });
+      return;
     }
+    setNote(result.data);
     setSavingNote(false);
     toast({ title: "Note saved" });
   };
@@ -434,6 +416,9 @@ export default function HackathonDetailPage() {
       }
     } catch {}
   };
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
+  useEffect(() => { if (hackathonId) fetchIdeas(); }, [hackathonId]);
 
   const generateIdeas = async () => {
     setGeneratingIdeas(true);
@@ -560,7 +545,7 @@ export default function HackathonDetailPage() {
               )}
             </div>
             {hackathon.url && (
-              <a href={hackathon.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[#F4A573] hover:text-[#E07A3E] hover:underline flex items-center gap-1 font-medium transition-colors">
+              <a href={safeWebUrl(hackathon.url)} target="_blank" rel="noopener noreferrer" className="text-xs text-[#F4A573] hover:text-[#E07A3E] hover:underline flex items-center gap-1 font-medium transition-colors">
                 <span>{hackathon.url.replace(/https?:\/\//, "").slice(0, 50)}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
@@ -571,7 +556,7 @@ export default function HackathonDetailPage() {
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <Dialog open={showEditHackathon} onOpenChange={setShowEditHackathon}>
               <DialogTrigger asChild>
-                <Button variant="outline" size="sm" onClick={() => setEditHackathonData(hackathon)} className="gap-1.5 text-xs rounded-full border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-colors shadow-sm">
+                <Button variant="outline" size="sm" onClick={() => setEditHackathonData({ name: hackathon.name, url: hackathon.url, start_date: hackathon.start_date, end_date: hackathon.end_date, registration_deadline: hackathon.registration_deadline, submission_deadline: hackathon.submission_deadline, team_size_min: hackathon.team_size_min, team_size_max: hackathon.team_size_max, prize_pool: hackathon.prize_pool, description: hackathon.description })} className="gap-1.5 text-xs rounded-full border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-colors shadow-sm">
                   <Edit className="w-3.5 h-3.5 text-[#F4A573]" /> Edit
                 </Button>
               </DialogTrigger>
@@ -674,6 +659,7 @@ export default function HackathonDetailPage() {
           )}
 
           {/* Description */}
+          {hackathon.resource_links?.length ? <section><h3 className="font-bold">Event resources</h3><ul>{hackathon.resource_links.filter(link => safeWebUrl(link.url)).map(link => <li key={link.url}><a className="underline" href={safeWebUrl(link.url)} target="_blank" rel="noopener noreferrer">{link.text || link.url}</a></li>)}</ul></section> : null}
           {hackathon.description && (
             <div className="rounded-3xl p-6 sm:p-7 border border-[#F0D5BA] bg-white shadow-sm">
               <h3 className="text-sm font-bold text-[#1B3A47] mb-3">
@@ -698,12 +684,12 @@ export default function HackathonDetailPage() {
               ]
                 .filter((d) => d.date)
                 .sort((a, b) => {
-                  const aDiff = Math.abs(new Date(a.date!).getTime() - Date.now());
-                  const bDiff = Math.abs(new Date(b.date!).getTime() - Date.now());
+                  const aDiff = Math.abs(new Date(a.date!).getTime() - now);
+                  const bDiff = Math.abs(new Date(b.date!).getTime() - now);
                   return aDiff - bDiff;
                 })
                 .map((d) => {
-                  const isPast = new Date(d.date!).getTime() < Date.now();
+                  const isPast = new Date(d.date!).getTime() < now;
                   return (
                     <div
                       key={d.label}
@@ -756,7 +742,7 @@ export default function HackathonDetailPage() {
                 Team Size
               </h3>
               <p className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display">
-                {hackathon.team_size_min || 1} – {hackathon.team_size_max || 4} <span className="text-base font-normal text-[#5C6B7A]">members</span>
+                {hackathon.team_size_max ? `${hackathon.team_size_min ?? 1}–${hackathon.team_size_max} members` : hackathon.team_size_min ? `At least ${hackathon.team_size_min} members` : "Not specified"}
               </p>
             </div>
           </div>

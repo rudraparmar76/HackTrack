@@ -29,7 +29,7 @@ const cards = [
       </svg>
     ),
     title: "Live Hackathon Radar",
-    stat: "240+ Active",
+    stat: "3 platforms",
     desc: "A constantly refreshed, calm directory of worldwide competitions. Find the right challenge without endless browsing.",
     badge: "✦ Most Loved",
     badgeColor: "#9DB67A",
@@ -64,7 +64,7 @@ const container = {
 
 const item = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.25, 1, 0.5, 1] } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.25, 1, 0.5, 1] as const } },
 };
 
 export default function Features() {

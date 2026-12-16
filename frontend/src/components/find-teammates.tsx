@@ -363,9 +363,9 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
 
   // Fetch posts
   const fetchPosts = useCallback(async () => {
-    const token = await getToken();
-    if (!token) return;
     try {
+      const token = await getToken();
+      if (!token) return;
       const res = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/lft`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -379,7 +379,8 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
   }, [apiUrl, hackathonId, getToken]);
 
   useEffect(() => {
-    fetchPosts();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
+    void fetchPosts();
   }, [fetchPosts]);
 
   // Check if user already has a post

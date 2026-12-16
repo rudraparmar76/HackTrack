@@ -157,9 +157,9 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
 
   // Fetch checklist
   const fetchChecklist = useCallback(async () => {
-    const token = await getToken();
-    if (!token) return;
     try {
+      const token = await getToken();
+      if (!token) return;
       const res = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/checklist`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -175,7 +175,8 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
   }, [apiUrl, hackathonId, getToken]);
 
   useEffect(() => {
-    fetchChecklist();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
+    void fetchChecklist();
   }, [fetchChecklist]);
 
   // Computed values

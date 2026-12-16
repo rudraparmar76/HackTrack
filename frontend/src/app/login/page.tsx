@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { returnPath } from "@/lib/urls";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,20 +17,12 @@ export default function LoginPage() {
   const router = useRouter();
   const supabase = createClient();
   const { toast } = useToast();
-  const [nextPath, setNextPath] = useState("/dashboard");
+  const nextPath = () => returnPath(new URLSearchParams(window.location.search).get("next"));
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next");
-    if (next) {
-      setNextPath(next);
-    }
-  }, []);
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,15 +33,16 @@ export default function LoginPage() {
         if (error) throw error;
         toast({ title: "Welcome back!", description: "Successfully signed in." });
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { name, full_name: name } },
         });
         if (error) throw error;
         toast({ title: "Account created!", description: "Please check your email to verify your account." });
+        if (!data.session) { setIsLogin(true); return; }
       }
-      router.push(nextPath);
+      router.push(nextPath());
       router.refresh();
     } catch (error: any) {
       toast({
@@ -64,7 +58,7 @@ export default function LoginPage() {
   const handleGoogleAuth = async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}` },
     });
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });

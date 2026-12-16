@@ -24,7 +24,7 @@ export default function About() {
         </div>
 
         <h3 className="text-2xl sm:text-3xl font-display font-bold text-[#1B3A47] mb-4">
-          Hackathons shouldn't be about chronic sleep deprivation.
+          Hackathons shouldn’t be about chronic sleep deprivation.
         </h3>
 
         <div className="space-y-4 text-base sm:text-lg text-[#5C6B7A] leading-relaxed">
@@ -32,14 +32,14 @@ export default function About() {
             HackTrack was born from a simple realization: competitive software engineering is most rewarding when hackers feel supported, calm, and clear-headed.
           </p>
           <p>
-            Instead of frantic Discord pings and missed deadline panics at 2 AM, we give you a serene command center. Centralize your team's kanban board, automate link parsing, and keep your creativity centered on what truly matters.
+            Instead of frantic Discord pings and missed deadline panics at 2 AM, we give you a serene command center. Centralize your team’s kanban board, automate link parsing, and keep your creativity centered on what truly matters.
           </p>
         </div>
 
         {/* Script Quote */}
         <div className="mt-8 pt-6 border-t border-[#F4A573]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="font-script text-2xl sm:text-3xl text-[#F4A573]">
-            "The best ideas happen when your mind is at peace."
+            &quot;The best ideas happen when your mind is at peace.&quot;
           </p>
           <span className="text-xs font-bold text-[#8C9BA8] uppercase tracking-wider">
             Built with care for creators

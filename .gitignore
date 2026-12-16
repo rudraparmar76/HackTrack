@@ -2,11 +2,16 @@ node_modules/
 .next/
 out/
 dist/
-.env.local
 .env
+.env.*
+!.env.example
+!.env.sample
 __pycache__/
 *.pyc
 .venv/
 .DS_Store
 *.log
 *.sql
+!backend/supabase/migrations/*.sql
+supabase/.temp/
+.hacktrack-backups/

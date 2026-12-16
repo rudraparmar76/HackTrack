@@ -13,13 +13,13 @@ export default async function ProfileRedirectPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("username")
+    .select("username,is_public")
     .eq("id", user.id)
     .maybeSingle();
 
   const username = profile?.username?.trim();
 
-  if (username) {
+  if (username && profile?.is_public) {
     redirect(`/u/${username}`);
   }
 

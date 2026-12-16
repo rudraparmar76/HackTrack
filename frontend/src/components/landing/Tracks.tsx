@@ -108,7 +108,7 @@ function AIVisual() {
         ✦ AI Spark
       </span>
       <p className="text-xs text-[#1B3A47] font-bold mb-2">
-        "Mindful Habit Tracker for Async Remote Teams"
+        &quot;Mindful Habit Tracker for Async Remote Teams&quot;
       </p>
       <div className="flex justify-center gap-1.5 flex-wrap">
         <span className="text-[10px] bg-[#9DB67A]/20 text-[#1B3A47] px-2 py-0.5 rounded-pill font-semibold">

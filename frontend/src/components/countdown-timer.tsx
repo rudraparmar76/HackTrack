@@ -44,7 +44,6 @@ export default function CountdownTimer({
 
   useEffect(() => {
     if (!deadline) return;
-    setTime(getTimeRemaining(deadline));
     const interval = setInterval(() => {
       setTime(getTimeRemaining(deadline));
     }, 1000);
