@@ -5,6 +5,14 @@ import app
 
 
 class ExtractionTests(unittest.TestCase):
+    def test_description_keeps_paragraphs_lists_and_links_separate(self):
+        details = ("<p>Bring your <strong>best</strong> idea.</p><p>Build &amp; demo.</p>"
+                   "<h3>Highlights:</h3><ul><li>Solo</li><li>Online</li></ul>"
+                   "<p>https://example.test/demo</p><p>Quickstart guide: https://example.test/start</p>")
+        self.assertEqual(app.plain_text(details),
+                         "Bring your best idea.\nBuild & demo.\nHighlights:\n- Solo\n- Online\n"
+                         "https://example.test/demo\nQuickstart guide: https://example.test/start")
+
     def test_distinct_deadlines_and_unknown_team(self):
         data = app.extract_all_from_text(
             "Registration deadline: April 2, 2027\nSubmission deadline: 2027-04-09", "DevPost")

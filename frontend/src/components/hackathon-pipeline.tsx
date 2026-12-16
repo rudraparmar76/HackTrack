@@ -8,9 +8,10 @@ import {
   Trophy,
   XCircle,
   LogOut,
-  ChevronRight,
   Loader2
 } from "lucide-react";
+import styles from "./workspace.module.css";
+import { stages, stageIndex } from "@/lib/event-stages";
 import confetti from "canvas-confetti";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,41 +39,15 @@ interface HackathonPipelineProps {
   onUpdate: (data: { status: PipelineStatus; won?: boolean; placement?: string }) => Promise<void>;
 }
 
-const STAGES = [
-  { id: "interested", label: "Interested" },
-  { id: "registered", label: "Registered" },
-  { id: "ideating", label: "Ideating" },
-  { id: "building", label: "Building" },
-  { id: "submitted", label: "Submitted" },
-  { id: "result", label: "Result" },
-];
-
 export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipelineProps) {
   const [loading, setLoading] = useState<string | null>(null);
   const [resultDialogOpen, setResultDialogOpen] = useState(false);
   const [placement, setPlacement] = useState("");
   const [resultType, setResultType] = useState<"won" | "lost" | "withdrew" | null>(null);
 
-  // Map backend status to pipeline stage index
-  const getStageIndex = (status: PipelineStatus) => {
-    switch (status) {
-      case "interested": return 0;
-      case "registered": return 1;
-      case "ideating": return 2;
-      case "building": return 3;
-      case "submitted": return 4;
-      case "won":
-      case "lost":
-      case "withdrew":
-        return 5;
-      default:
-        return 0; // fallback to interested
-    }
-  };
+  const currentIndex = stageIndex(currentStatus);
 
-  const currentIndex = getStageIndex(currentStatus);
-
-  const handleStageClick = async (stageId: string, idx: number) => {
+  const handleStageClick = async (stageId: string) => {
     if (loading) return;
 
     if (stageId === "result") {
@@ -91,7 +66,7 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
   const submitResult = async () => {
     if (!resultType) return;
     setLoading("result");
-    
+
     try {
       if (resultType === "won") {
         confetti({
@@ -114,79 +89,68 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
   };
 
   return (
-    <div className="sticky top-0 z-40 relative pt-4 pb-2">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center">
-        <div className="flex items-center justify-center overflow-x-auto py-2.5 px-6 scrollbar-hide bg-white/90 backdrop-blur-md border border-[#F0D5BA] rounded-full shadow-sm">
-          <div className="flex items-center min-w-max gap-1">
-            {STAGES.map((stage, idx) => {
-              const isCompleted = idx <= currentIndex;
-              const isCurrent = idx === currentIndex;
-              const isPast = idx < currentIndex;
-              
-              let StatusIcon = Circle;
-              let iconColor = "text-[#8C9BA8]";
-              let textColor = "text-[#5C6B7A]";
-              let pillBg = "hover:bg-[#FFF5EA]";
+    <>
+      <div role="group" aria-label="Hackathon stage" className={`${styles.stages} gap-1 border-t border-[#eee4db] p-2 sm:px-4`}>
+        {stages.map((stage, idx) => {
+          const isCompleted = idx <= currentIndex;
+          const isCurrent = idx === currentIndex;
 
-              if (isCompleted) {
-                StatusIcon = CheckCircle2;
-                iconColor = "text-[#9DB67A]";
-                textColor = "text-[#1B3A47] font-semibold";
-              }
+          let StatusIcon = Circle;
+          let iconColor = "text-[#667987]";
+          let textColor = "text-[#5C6B7A]";
+          let pillBg = "hover:bg-[#FFF5EA]";
 
-              if (isCurrent && stage.id !== "result") {
-                pillBg = "bg-[#FFE8D6] text-[#F4A573]";
-                textColor = "text-[#1B3A47] font-bold";
-                iconColor = "text-[#F4A573]";
-              }
+          if (isCompleted) {
+            StatusIcon = CheckCircle2;
+            iconColor = "text-[#336838]";
+            textColor = "text-[#1B3A47] font-semibold";
+          }
 
-              // Special handling for result stage
-              if (stage.id === "result" && isCompleted) {
-                if (currentStatus === "won") {
-                  StatusIcon = Trophy;
-                  iconColor = "text-[#9DB67A]";
-                  pillBg = "bg-[#EAF3DE] text-[#9DB67A]";
-                  textColor = "text-[#2D5A27] font-bold";
-                } else if (currentStatus === "lost") {
-                  StatusIcon = XCircle;
-                  iconColor = "text-[#F5867B]";
-                  pillBg = "bg-[#FDE8E7] text-[#F5867B]";
-                  textColor = "text-[#C23B22] font-bold";
-                } else if (currentStatus === "withdrew") {
-                  StatusIcon = LogOut;
-                  iconColor = "text-[#B0A5D1]";
-                  pillBg = "bg-[#F3EBF9] text-[#6E59A8]";
-                  textColor = "text-[#503E7B] font-bold";
-                }
-              }
+          if (isCurrent && stage.id !== "result") {
+            pillBg = "bg-[#ffebda]";
+            textColor = "text-[#1B3A47] font-bold";
+            iconColor = "text-[#a34b19]";
+          }
 
-              return (
-                <div key={stage.id} className="flex items-center">
-                  <button
-                    onClick={() => handleStageClick(stage.id, idx)}
-                    disabled={loading !== null}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${pillBg}`}
-                  >
-                    {loading === stage.id ? (
-                      <Loader2 className={`w-3.5 h-3.5 animate-spin ${iconColor}`} />
-                    ) : (
-                      <StatusIcon className={`w-3.5 h-3.5 ${iconColor}`} />
-                    )}
-                    <span className={`tracking-wide capitalize ${textColor}`}>
-                      {stage.id === "result" && isCompleted && currentStatus !== "submitted"
-                        ? currentStatus
-                        : stage.label}
-                    </span>
-                  </button>
+          // Special handling for result stage
+          if (stage.id === "result" && isCompleted) {
+            if (currentStatus === "won") {
+              StatusIcon = Trophy;
+              iconColor = "text-[#336838]";
+              pillBg = "bg-[#EAF3DE] text-[#336838]";
+              textColor = "text-[#2D5A27] font-bold";
+            } else if (currentStatus === "lost") {
+              StatusIcon = XCircle;
+              iconColor = "text-[#F5867B]";
+              pillBg = "bg-[#FDE8E7] text-[#F5867B]";
+              textColor = "text-[#C23B22] font-bold";
+            } else if (currentStatus === "withdrew") {
+              StatusIcon = LogOut;
+              iconColor = "text-[#B0A5D1]";
+              pillBg = "bg-[#F3EBF9] text-[#6E59A8]";
+              textColor = "text-[#503E7B] font-bold";
+            }
+          }
 
-                  {idx < STAGES.length - 1 && (
-                    <ChevronRight className={`w-3.5 h-3.5 mx-1 ${isPast ? "text-[#F4A573]" : "text-[#D5C2AF]"}`} />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+          return (
+            <button key={stage.id} aria-pressed={isCurrent}
+              onClick={() => handleStageClick(stage.id)}
+              disabled={loading !== null}
+              className={`flex items-center justify-center min-h-11 gap-2 px-1 py-2 rounded-xl text-[13px] font-medium transition-colors ${pillBg}`}
+            >
+              {loading === stage.id ? (
+                <Loader2 className={`w-3.5 h-3.5 animate-spin ${iconColor}`} />
+              ) : (
+                <StatusIcon className={`w-3.5 h-3.5 ${iconColor}`} />
+              )}
+              <span className={`tracking-wide capitalize ${textColor}`}>
+                {stage.id === "result" && isCompleted && currentStatus !== "submitted"
+                  ? currentStatus
+                  : stage.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <Dialog open={resultDialogOpen} onOpenChange={setResultDialogOpen}>
@@ -207,7 +171,7 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
                   : "bg-[#FFF9F3] border-[#F0D5BA] text-[#5C6B7A] hover:border-[#9DB67A]"
               }`}
             >
-              <Trophy className="w-6 h-6 text-[#9DB67A]" />
+              <Trophy className="w-6 h-6 text-[#336838]" />
               <span className="font-medium text-sm">Won</span>
             </button>
             <button
@@ -247,7 +211,7 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
                 placeholder="e.g. 1st Place, Best UI/UX"
                 value={placement}
                 onChange={(e) => setPlacement(e.target.value)}
-                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#8C9BA8] rounded-xl focus-visible:ring-[#F4A573] focus-visible:border-[#F4A573]"
+                className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#667987] rounded-xl focus-visible:ring-[#F4A573] focus-visible:border-[#F4A573]"
               />
             </motion.div>
           )}
@@ -270,6 +234,6 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

@@ -849,7 +849,11 @@ UNSTOP_EXTRACT = """() => {
 
 
 def plain_text(value):
-    return unescape(re.sub(r"<[^>]*>", "", str(value or ""))).strip()
+    # Keep block boundaries while leaving inline emphasis inside the sentence.
+    text = re.sub(r"<li\b[^>]*>", "\n- ", str(value or ""), flags=re.I)
+    text = re.sub(r"</?(?:br|p|div|section|h[1-6]|ul|ol|li|tr|hr)\b[^>]*>", "\n", text, flags=re.I)
+    text = unescape(re.sub(r"<[^>]*>", "", text))
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def feed_event(platform, row):
@@ -897,7 +901,7 @@ async def source_details(context, url, platform):
             await response.dispose()
         if not isinstance(row, dict) or str(row.get("id")) != match[1]:
             return {}
-        text = plain_text(re.sub(r"</(?:p|li|div)>", "\\n", row.get("details") or "", flags=re.I))
+        text = plain_text(row.get("details"))
         event = feed_event(platform, row)
         if not event:
             return {}

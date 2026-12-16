@@ -1,5 +1,8 @@
 "use client";
 
+import EventMark from "@/components/event-mark";
+import EventDescription from "@/components/event-description";
+import styles from "@/components/workspace.module.css";
 import { safeWebUrl } from "@/lib/urls";
 
 import { useEffect, useState, useCallback } from "react";
@@ -27,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { formatDate, daysUntil, getStatusColor, getPlatformColor, getPriorityColor, getCountdownClass } from "@/lib/utils";
+import { formatDate, getPriorityColor } from "@/lib/utils";
 import {
   ArrowLeft,
   Calendar,
@@ -138,7 +141,11 @@ export default function HackathonDetailPage() {
   const [note, setNote] = useState<Note | null>(null);
   const [invites, setInvites] = useState<TeamInvite[]>([]);
   const [isOwner, setIsOwner] = useState(false);
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [loading, setLoading] = useState(true);
 
   // AI Ideas state
@@ -511,56 +518,37 @@ export default function HackathonDetailPage() {
     return <div className="text-center py-20 text-[#7A8099]">Hackathon not found.</div>;
   }
 
-  const daysLeft = daysUntil(hackathon.submission_deadline);
-  const countdownClass = getCountdownClass(hackathon.submission_deadline);
+  const website = safeWebUrl(hackathon.url);
+  const resources = (hackathon.resource_links || []).filter(link => safeWebUrl(link.url));
+  const panel = "rounded-[20px] border border-[#ebdaca] bg-white shadow-[0_3px_10px_rgba(80,48,22,0.045)]";
+  const timeline = [
+    { label: "Registration deadline", date: hackathon.registration_deadline, Icon: ClipboardCheck },
+    { label: "Event starts", date: hackathon.start_date, Icon: Play },
+    { label: "Submission deadline", date: hackathon.submission_deadline, Icon: Send },
+    { label: "Event ends", date: hackathon.end_date, Icon: Flag },
+    { label: "Results", date: hackathon.result_date, Icon: Award },
+  ].filter(d => d.date && Number.isFinite(Date.parse(d.date)))
+    .sort((a, b) => Date.parse(a.date!) - Date.parse(b.date!));
+  const nextIndex = timeline.findIndex(d => Date.parse(d.date!) > now);
+  const { team_size_min: min, team_size_max: max } = hackathon;
+  const teamSize = max === 1 ? "Solo" : max && min === max ? `${max} members`
+    : max ? `${min ?? 1}\u2013${max} members` : min ? `At least ${min}` : "Not specified";
   const taskProgress = tasks.length > 0
     ? Math.round((tasks.filter((t) => t.status === "submitted").length / tasks.length) * 100)
     : 0;
 
   return (
-    <div className="space-y-6">
-      <HackathonPipeline 
-        currentStatus={hackathon.status as PipelineStatus} 
-        onUpdate={updateHackathonStatus} 
-      />
-
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-        <div className="flex items-start gap-4 shrink-0 max-w-full">
-          <Link href="/dashboard" className="p-2.5 rounded-full bg-white text-[#5C6B7A] hover:text-[#1B3A47] hover:bg-[#FFF5EA] mt-1 shrink-0 border border-[#F0D5BA] transition-all shadow-sm">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-2">
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display break-words line-clamp-2 leading-tight">
-                {hackathon.name}
-              </h1>
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${getStatusColor(hackathon.status)}`}>
-                {hackathon.status === "active" && (
-                  <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
-                )}
-                {hackathon.status}
-              </span>
-              {hackathon.platform && (
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getPlatformColor(hackathon.platform)}`}>
-                  {hackathon.platform}
-                </span>
-              )}
-            </div>
-            {hackathon.url && (
-              <a href={safeWebUrl(hackathon.url)} target="_blank" rel="noopener noreferrer" className="text-xs text-[#F4A573] hover:text-[#E07A3E] hover:underline flex items-center gap-1 font-medium transition-colors">
-                <span>{hackathon.url.replace(/https?:\/\//, "").slice(0, 50)}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-          </div>
-        </div>
+    <div className={`${styles.workspace} space-y-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#405968] hover:underline">
+          <ArrowLeft size={18} aria-hidden="true" />Dashboard
+        </Link>
         {isOwner && (
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <Dialog open={showEditHackathon} onOpenChange={setShowEditHackathon}>
               <DialogTrigger asChild>
-                <Button variant="outline" size="sm" onClick={() => setEditHackathonData({ name: hackathon.name, url: hackathon.url, start_date: hackathon.start_date, end_date: hackathon.end_date, registration_deadline: hackathon.registration_deadline, submission_deadline: hackathon.submission_deadline, team_size_min: hackathon.team_size_min, team_size_max: hackathon.team_size_max, prize_pool: hackathon.prize_pool, description: hackathon.description })} className="gap-1.5 text-xs rounded-full border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-colors shadow-sm">
-                  <Edit className="w-3.5 h-3.5 text-[#F4A573]" /> Edit
+                <Button variant="outline" size="sm" onClick={() => setEditHackathonData({ name: hackathon.name, url: hackathon.url, start_date: hackathon.start_date, end_date: hackathon.end_date, registration_deadline: hackathon.registration_deadline, submission_deadline: hackathon.submission_deadline, team_size_min: hackathon.team_size_min, team_size_max: hackathon.team_size_max, prize_pool: hackathon.prize_pool, description: hackathon.description })} className="gap-2 h-11 text-sm rounded-xl border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-colors shadow-sm">
+                  <Edit className="w-4 h-4 text-[#8d4318]" /> Edit
                 </Button>
               </DialogTrigger>
               <DialogContent className="bg-white border-[#F0D5BA] max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-xl">
@@ -614,153 +602,124 @@ export default function HackathonDetailPage() {
                 </div>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" size="sm" onClick={handleDelete} className="text-xs text-[#F5867B] border-[#F5867B]/30 bg-white hover:bg-[#FDE8E7] rounded-full gap-1">
+            <Button variant="outline" size="sm" onClick={handleDelete} className="h-11 text-sm text-[#9c3729] border-[#deb8ab] bg-white hover:bg-[#FDE8E7] rounded-xl gap-2">
               <Trash2 className="w-3.5 h-3.5" /> Delete
             </Button>
           </div>
         )}
       </div>
 
-      {/* Countdown Bar */}
-      {daysLeft !== null && (
-        <div className="rounded-2xl p-4 sm:p-5 border border-[#F0D5BA] bg-white shadow-sm flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center shrink-0 border border-[#F0D5BA]">
-            <Clock className="w-5 h-5 text-[#F4A573]" />
+      <header className={panel}>
+        <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+          <EventMark large name={hackathon.name} url={hackathon.banner_url} />
+          <div className="min-w-0 flex-[1_1_10rem]">
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-sm font-semibold capitalize text-[#526672]">
+              {hackathon.platform || "Hackathon"}
+            </div>
+            <h1 className="font-display text-2xl leading-tight text-[#1b3a47] [overflow-wrap:anywhere] sm:text-3xl">{hackathon.name}</h1>
           </div>
-          <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C9BA8] mb-0.5">Submission Deadline</p>
-            <p className={`text-xl font-bold ${countdownClass}`}>
-              {daysLeft > 0 ? `${daysLeft} days remaining` : daysLeft === 0 ? "Due today!" : "Deadline passed"}
-            </p>
-          </div>
-          <div className="text-right text-xs text-[#5C6B7A] font-medium hidden sm:block pt-4">
-            {formatDate(hackathon.submission_deadline)}
-          </div>
+          {website && (
+            <a href={website} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1b3a47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
+              Event website <ExternalLink size={16} />
+            </a>
+          )}
         </div>
-      )}
+        <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus} />
+      </header>
 
-      {/* Tabs */}
       <Tabs defaultValue="overview" className="w-full">
-        <div className="w-full overflow-x-auto pb-1 no-scrollbar">
-          <TabsList className="bg-[#FFE8D6] p-1.5 rounded-full border border-[#F0D5BA] flex w-max sm:w-auto h-auto min-h-11">
-            <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:text-[#1B3A47] data-[state=active]:shadow-sm rounded-full px-5 py-2 text-xs font-semibold text-[#5C6B7A] transition-all">Overview</TabsTrigger>
-            <TabsTrigger value="checklist" className="data-[state=active]:bg-white data-[state=active]:text-[#1B3A47] data-[state=active]:shadow-sm rounded-full px-5 py-2 text-xs font-semibold text-[#5C6B7A] transition-all">Checklist</TabsTrigger>
-            <TabsTrigger value="teammates" className="data-[state=active]:bg-white data-[state=active]:text-[#1B3A47] data-[state=active]:shadow-sm rounded-full px-5 py-2 text-xs font-semibold text-[#5C6B7A] transition-all">Find Teammates</TabsTrigger>
-            <TabsTrigger value="team" className="data-[state=active]:bg-white data-[state=active]:text-[#1B3A47] data-[state=active]:shadow-sm rounded-full px-5 py-2 text-xs font-semibold text-[#5C6B7A] transition-all">Team ({team.length})</TabsTrigger>
-            <TabsTrigger value="progress" className="data-[state=active]:bg-white data-[state=active]:text-[#1B3A47] data-[state=active]:shadow-sm rounded-full px-5 py-2 text-xs font-semibold text-[#5C6B7A] transition-all">Progress</TabsTrigger>
-            <TabsTrigger value="notes" className="data-[state=active]:bg-white data-[state=active]:text-[#1B3A47] data-[state=active]:shadow-sm rounded-full px-5 py-2 text-xs font-semibold text-[#5C6B7A] transition-all">Notes</TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
+          {[
+            ["overview", "Overview"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
+            ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"],
+          ].map(([id, label]) => (
+            <TabsTrigger key={id} value={id}
+              className="min-h-11 whitespace-normal rounded-xl px-1.5 text-[13px] font-bold text-[#445b66] transition-colors hover:bg-white data-[state=active]:bg-[#1b3a47] data-[state=active]:text-white">
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-        {/* Overview Tab */}
-        <TabsContent value="overview" className="space-y-6 mt-6">
-          {/* Banner */}
-          {hackathon.banner_url && (
-            <div className="rounded-3xl overflow-hidden h-48 sm:h-56 border border-[#F0D5BA] shadow-sm">
-              <img src={hackathon.banner_url} alt={hackathon.name} loading="lazy" className="w-full h-full object-cover" />
-            </div>
-          )}
-
-          {/* Description */}
-          {hackathon.resource_links?.length ? <section><h3 className="font-bold">Event resources</h3><ul>{hackathon.resource_links.filter(link => safeWebUrl(link.url)).map(link => <li key={link.url}><a className="underline" href={safeWebUrl(link.url)} target="_blank" rel="noopener noreferrer">{link.text || link.url}</a></li>)}</ul></section> : null}
-          {hackathon.description && (
-            <div className="rounded-3xl p-6 sm:p-7 border border-[#F0D5BA] bg-white shadow-sm">
-              <h3 className="text-sm font-bold text-[#1B3A47] mb-3">
-                About the Event
-              </h3>
-              <p className="text-sm leading-relaxed text-[#5C6B7A] whitespace-pre-wrap">{hackathon.description}</p>
-            </div>
-          )}
-
-          {/* Live Timeline */}
-          <div className="rounded-3xl p-6 sm:p-7 border border-[#F0D5BA] bg-white shadow-sm">
-            <h3 className="text-sm font-bold text-[#1B3A47] mb-4">
-              Event Timeline
-            </h3>
-            <div className="space-y-2.5">
-              {[
-                { label: "Start Date", date: hackathon.start_date, Icon: Play },
-                { label: "Registration Deadline", date: hackathon.registration_deadline, Icon: ClipboardCheck },
-                { label: "End Date", date: hackathon.end_date, Icon: Flag },
-                { label: "Submission Deadline", date: hackathon.submission_deadline, Icon: Send },
-                { label: "Results", date: hackathon.result_date, Icon: Award },
-              ]
-                .filter((d) => d.date)
-                .sort((a, b) => {
-                  const aDiff = Math.abs(new Date(a.date!).getTime() - now);
-                  const bDiff = Math.abs(new Date(b.date!).getTime() - now);
-                  return aDiff - bDiff;
-                })
-                .map((d) => {
-                  const isPast = new Date(d.date!).getTime() < now;
-                  return (
-                    <div
-                      key={d.label}
-                      className={`flex items-center gap-3 bg-[#FFF9F3] rounded-2xl px-4 py-3 border border-[#F0D5BA] transition-colors hover:border-[#F4A573]/50 ${isPast ? "opacity-60" : ""}`}
-                    >
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 border ${isPast ? "bg-white border-[#F0D5BA]" : "bg-[#FFE8D6] border-[#F0D5BA]"}`}>
-                        <d.Icon className={`w-4 h-4 ${isPast ? "text-[#8C9BA8]" : "text-[#F4A573]"}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-xs font-semibold ${isPast ? "text-[#8C9BA8]" : "text-[#5C6B7A]"}`}>{d.label}</p>
-                        <p className={`text-sm font-bold ${isPast ? "text-[#8C9BA8] line-through" : "text-[#1B3A47]"}`}>{formatDate(d.date)}</p>
-                      </div>
-                      <CountdownTimer deadline={d.date} compact />
-                    </div>
-                  );
-                })}
-              {/* Show dates with no value */}
-              {[
-                { label: "Start Date", date: hackathon.start_date },
-                { label: "Registration", date: hackathon.registration_deadline },
-                { label: "End Date", date: hackathon.end_date },
-                { label: "Submission", date: hackathon.submission_deadline },
-                { label: "Results", date: hackathon.result_date },
-              ].filter((d) => !d.date).length > 0 && (
-                <p className="text-xs text-[#8C9BA8] text-right pt-2">
-                  {[
-                    { label: "Start Date", date: hackathon.start_date },
-                    { label: "Registration", date: hackathon.registration_deadline },
-                    { label: "End Date", date: hackathon.end_date },
-                    { label: "Submission", date: hackathon.submission_deadline },
-                    { label: "Results", date: hackathon.result_date },
-                  ].filter((d) => !d.date).map((d) => d.label).join(", ")} — TBD
-                </p>
+        <TabsContent value="overview" className="mt-5 space-y-5">
+          <div className={styles.overview}>
+            <section className={`${panel} min-w-0 p-5 sm:p-7`}>
+              <h2 className="mb-4 font-display text-xl">About the event</h2>
+              {hackathon.description?.trim() ? <EventDescription text={hackathon.description} /> :
+                <p className="text-sm text-[#526672]">{isOwner ? "Use Edit to add an event description." : "No event description yet."}</p>}
+              {resources.length > 0 && (
+                <div className="mt-6 border-t border-[#eee4db] pt-5">
+                  <h3 className="mb-3 font-bold">Event resources</h3>
+                  <ul className="flex flex-wrap gap-2">
+                    {resources.map((link, i) => (
+                      <li key={i} className="max-w-full">
+                        <a href={safeWebUrl(link.url)} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-[#edc8ab] bg-[#fff7ef] px-3 text-sm font-bold text-[#743c1c] hover:underline">
+                          <span className="[overflow-wrap:anywhere]">{link.text || link.url}</span>
+                          <ExternalLink size={15} className="shrink-0" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-            </div>
-          </div>
+            </section>
 
-          {/* Prizes & Team Size */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {hackathon.prize_pool && (
-              <div className="rounded-3xl p-6 border border-[#F0D5BA] bg-white shadow-sm">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#8C9BA8] mb-2">
-                  Prize Pool
-                </h3>
-                <p className="text-2xl sm:text-3xl font-bold text-[#E07A3E] font-display">{hackathon.prize_pool}</p>
-              </div>
-            )}
-            <div className="rounded-3xl p-6 border border-[#F0D5BA] bg-white shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#8C9BA8] mb-2">
-                Team Size
-              </h3>
-              <p className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display">
-                {hackathon.team_size_max ? `${hackathon.team_size_min ?? 1}–${hackathon.team_size_max} members` : hackathon.team_size_min ? `At least ${hackathon.team_size_min} members` : "Not specified"}
-              </p>
-            </div>
+            <aside aria-label="Event details" className="min-w-0 space-y-5">
+              <section className={`${panel} p-5`}>
+                <h2 className="mb-5 font-display text-lg">Event timeline</h2>
+                <ol className="space-y-5">
+                  {timeline.map(({ label, date, Icon }, index) => {
+                    const next = index === nextIndex;
+                    return (
+                      <li key={label} className="relative flex items-start gap-3">
+                        {index < timeline.length - 1 && <div className="absolute -bottom-5 left-4 top-8 border-l border-[#dedfd9]" />}
+                        <div className={`grid size-8 shrink-0 place-items-center rounded-full ${next ? "bg-[#dff0e7] text-[#215a45]" : "bg-[#fff2e6] text-[#89451e]"}`}>
+                          <Icon size={16} aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-semibold text-[#526672]">{label}</p>
+                          <time dateTime={date!} className="text-sm font-bold" title={new Date(date!).toLocaleString()}>{formatDate(date)}</time>
+                          {next && <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#215a45]">
+                            <Clock size={13} />Next in <CountdownTimer key={date} deadline={date} compact />
+                          </div>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {!timeline.length && <p className="text-sm text-[#526672]">No event dates yet.</p>}
+              </section>
+              <dl className={`${panel} divide-y divide-[#eee4db] px-5`}>
+                {hackathon.prize_pool && (
+                  <div className="flex items-start gap-3 py-5">
+                    <Trophy size={19} className="mt-0.5 shrink-0 text-[#965021]" />
+                    <div><dt className="text-sm text-[#526672]">Prize pool</dt>
+                      <dd className="mt-1 font-bold [overflow-wrap:anywhere]">{hackathon.prize_pool}</dd>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-start gap-3 py-5">
+                  <Users size={19} className="mt-0.5 shrink-0 text-[#965021]" />
+                  <div><dt className="text-sm text-[#526672]">Team size</dt>
+                    <dd className="mt-1 font-bold">{teamSize}</dd>
+                  </div>
+                </div>
+              </dl>
+            </aside>
           </div>
 
           {/* Problem Statements */}
           {(problems.length > 0 || isOwner) && (
-            <div className="rounded-3xl p-6 sm:p-7 border border-[#F0D5BA] bg-white shadow-sm">
+            <div className={`${panel} p-5 sm:p-7`}>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold text-[#1B3A47]">
-                  Problem Statements & Tracks
+                <h3 className="font-display text-lg text-[#1B3A47]">
+                  Problem statements & tracks
                 </h3>
                 {isOwner && (
                   <Dialog open={showAddProblem} onOpenChange={setShowAddProblem}>
                     <DialogTrigger asChild>
-                      <Button size="sm" variant="ghost" className="h-8 text-xs gap-1.5 font-semibold text-[#F4A573] hover:text-[#E07A3E] hover:bg-[#FFE8D6] rounded-full px-3 border border-[#F0D5BA]"><Plus className="w-3.5 h-3.5"/> Add</Button>
+                      <Button size="sm" variant="ghost" className="h-11 text-sm gap-1.5 font-semibold text-[#89451e] hover:text-[#793b18] hover:bg-[#FFE8D6] rounded-full px-3 border border-[#F0D5BA]"><Plus className="w-3.5 h-3.5"/> Add</Button>
                     </DialogTrigger>
                     <DialogContent className="bg-white border-[#F0D5BA] rounded-3xl p-6 sm:p-8 shadow-xl">
                       <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Add Problem Statement</DialogTitle></DialogHeader>
@@ -800,14 +759,14 @@ export default function HackathonDetailPage() {
           )}
 
           {/* AI Project Ideas */}
-          <div className="rounded-3xl p-6 sm:p-7 border border-[#F0D5BA] bg-white shadow-sm">
+          <div className={`${panel} p-5 sm:p-7`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center border border-[#F0D5BA]">
                   <Brain className="w-5 h-5 text-[#F4A573]" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#1B3A47]">
+                  <h3 className="font-display text-lg text-[#1B3A47]">
                     AI Project Ideas
                   </h3>
                   <p className="text-xs text-[#526672]">GPT-OSS via Groq</p>

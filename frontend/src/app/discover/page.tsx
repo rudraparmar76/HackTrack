@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { createBrowserClient } from "@supabase/ssr";
 import { formatDate } from "@/lib/utils";
+import EventMark from "@/components/event-mark";
 import Logo from "@/components/Logo";
 import { useToast } from "@/hooks/use-toast";
 import DashboardShell from "@/components/DashboardShell";
@@ -132,8 +133,6 @@ function HackathonCard({
   onTrack: (h: PublicHackathon) => void;
   isTracking: boolean;
 }) {
-  const [failedImage, setFailedImage] = useState<string>();
-  const image = safeWebUrl(hackathon.banner_url);
   const source = safeWebUrl(hackathon.source_url);
   const deadline = hackathon.registration_deadline || hackathon.submission_deadline;
   const hasDate = deadline && Number.isFinite(Date.parse(deadline));
@@ -147,16 +146,7 @@ function HackathonCard({
     <article aria-labelledby={`event-${hackathon.id}`}
       className="flex min-w-0 flex-col rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm focus-within:border-[#dda67e]">
       <div className="flex items-center gap-3">
-        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#eee4db] bg-[#fffaf5]">
-          {image && image !== failedImage ? (
-            <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer"
-              className="size-full object-contain" onError={() => setFailedImage(image)} />
-          ) : (
-            <span aria-hidden="true" className="font-display text-xl text-[#924b24]">
-              {hackathon.name.trim().slice(0, 1).toUpperCase()}
-            </span>
-          )}
-        </div>
+        <EventMark name={hackathon.name} url={hackathon.banner_url} />
         <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#475f6b]">
           {platform || hackathon.platform || "Hackathon"}
         </span>

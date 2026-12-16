@@ -5,7 +5,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import EventMark from "@/components/event-mark";
+import { stages, stageIndex } from "@/lib/event-stages";
 import {
   Select,
   SelectContent,
@@ -13,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { daysUntil, getStatusColor, getCountdownClass, getPlatformColor } from "@/lib/utils";
+import { daysUntil, getStatusColor, formatDate } from "@/lib/utils";
 import CountdownTimer from "@/components/countdown-timer";
 import {
   Trophy,
@@ -22,7 +23,8 @@ import {
   Search,
   Plus,
   Users,
-  ExternalLink,
+  CalendarDays,
+  ArrowRight,
   AlertTriangle,
   X,
   Share2,
@@ -56,10 +58,10 @@ interface Hackathon {
 }
 
 const statCards = [
-  { label: "Tracked", icon: CheckCircle, key: "total", accent: "text-[#9DB67A]", bg: "bg-[#9DB67A]/20", rawColor: "#1B3A47" },
-  { label: "Active Sprints", icon: Zap, key: "active", accent: "text-[#F4A573]", bg: "bg-[#F4A573]/20", rawColor: "#1B3A47" },
-  { label: "Participated", icon: Users, key: "participated", accent: "text-[#B0A5D1]", bg: "bg-[#B0A5D1]/25", rawColor: "#1B3A47" },
-  { label: "Wins & Podiums", icon: Trophy, key: "wins", accent: "text-[#F5867B]", bg: "bg-[#F5867B]/20", rawColor: "#1B3A47" },
+  { label: "Tracked", icon: CheckCircle, key: "total", bg: "bg-[#9DB67A]/20" },
+  { label: "Active Sprints", icon: Zap, key: "active", bg: "bg-[#F4A573]/20" },
+  { label: "Participated", icon: Users, key: "participated", bg: "bg-[#B0A5D1]/25" },
+  { label: "Wins & Podiums", icon: Trophy, key: "wins", bg: "bg-[#F5867B]/20" },
 ];
 
 const DASHBOARD_PARTICIPATED_STATUSES = new Set(["submitted", "won", "completed", "finished", "closed", "archived", "lost", "withdrew"]);
@@ -67,6 +69,78 @@ const DASHBOARD_PARTICIPATED_STATUSES = new Set(["submitted", "won", "completed"
 function isDashboardParticipatedHackathon(hackathon: Hackathon): boolean {
   const normalizedStatus = (hackathon.status || "").trim().toLowerCase();
   return hackathon.won || DASHBOARD_PARTICIPATED_STATUSES.has(normalizedStatus);
+}
+
+const grid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-5";
+const filters = [
+  ["all", "Active"], ["building", "Building"], ["participated", "Participated"],
+  ["submitted", "Submitted"], ["won", "Won"],
+];
+
+function TrackedEvent({ event }: { event: Hackathon }) {
+  const status = event.won ? "won" : event.status || "interested";
+  const step = stageIndex(status);
+  const people = event.team_members || [];
+  const dates = [
+    { label: "Registration", date: event.registration_deadline },
+    { label: "Submission", date: event.submission_deadline },
+  ].filter(row => row.date && Number.isFinite(Date.parse(row.date)));
+
+  return (
+    <Link href={`/hackathon/${event.id}`} aria-labelledby={`tracked-${event.id}`}
+      className="group flex min-w-0 flex-col gap-4 rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm">
+      <div className="flex items-center gap-3">
+        <EventMark url={event.banner_url} name={event.name} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold capitalize text-[#475f6b]">{event.platform || "Hackathon"}</p>
+          {event.is_shared && <p className="text-xs text-[#624e87]">Shared with you</p>}
+        </div>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold capitalize ${getStatusColor(status)} !text-[#203f49] border`}>
+          {status}
+        </span>
+      </div>
+      <div>
+        <h3 id={`tracked-${event.id}`} className="font-display text-lg leading-snug [overflow-wrap:anywhere]">{event.name}</h3>
+        {event.prize_pool && <p className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-[#79441f] [overflow-wrap:anywhere]">
+          <Trophy size={15} className="shrink-0" />{event.prize_pool}
+        </p>}
+      </div>
+      <div className="mt-auto space-y-3">
+        {dates.length ? dates.map(({ label, date }) => (
+          <div key={label} className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex items-center gap-2 text-[#526672]">
+              <CalendarDays size={16} aria-hidden="true" />
+              <div>
+                <p className="text-xs">{label}</p>
+                <time dateTime={date!} title={new Date(date!).toLocaleString()} className="text-sm font-bold text-[#1b3a47]">{formatDate(date)}</time>
+              </div>
+            </div>
+            <CountdownTimer deadline={date} compact />
+          </div>
+        )) : <p className="flex items-center gap-2 text-sm text-[#526672]"><CalendarDays size={16} />No deadlines set</p>}
+        <div className="flex gap-1 pt-1" role="img" aria-label={`Stage ${step + 1} of ${stages.length}, ${status}`}>
+          {stages.map((stage, i) => <div key={stage.id} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-[#438168]" : "bg-[#edf0ee]"}`} />)}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eee6df] pt-3 text-sm">
+        <div className="flex items-center gap-1.5 text-[#526672]">
+          <Users size={16} />
+          {people.length ? (
+            <div className="flex -space-x-1.5">
+              {people.slice(0, 3).map(person => <span key={person.id} title={person.name} aria-label={person.name}
+                className="grid size-7 place-items-center rounded-full border-2 border-white bg-[#ffead8] text-xs font-bold text-[#70411e]">
+                {person.name?.charAt(0).toUpperCase() || "?"}
+              </span>)}
+              {people.length > 3 && <span className="pl-3 text-xs">+{people.length - 3}</span>}
+            </div>
+          ) : "Solo"}
+        </div>
+        <span className="flex items-center gap-1.5 font-bold text-[#1B3A47] group-hover:underline">
+          Open workspace <ArrowRight size={16} />
+        </span>
+      </div>
+    </Link>
+  );
 }
 
 export default function DashboardPage() {
@@ -79,7 +153,13 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("deadline");
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [apiStats, setApiStats] = useState({ total: 0, active: 0, participated: 0, wins: 0 });
+  const participated = hackathons.filter(isDashboardParticipatedHackathon).length;
+  const stats = {
+    total: hackathons.length,
+    active: hackathons.length - participated,
+    participated,
+    wins: hackathons.filter(h => h.won || h.status === "won").length,
+  };
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
 
@@ -114,20 +194,6 @@ export default function DashboardPage() {
     } catch {
       toast({ title: "Failed to copy", variant: "destructive" });
     }
-  };
-
-  const fetchStats = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-    try {
-      const res = await fetch(`${apiUrl}/api/stats`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      if (res.ok) {
-        setApiStats(await res.json());
-      }
-    } catch {}
   };
 
   const fetchHackathons = async () => {
@@ -180,7 +246,6 @@ export default function DashboardPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
     fetchHackathons();
-    fetchStats();
     fetchUsername();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -193,7 +258,7 @@ export default function DashboardPage() {
     } else if (filter === "participated") {
       result = result.filter(isDashboardParticipatedHackathon);
     } else {
-      result = result.filter((h) => h.status === filter);
+      result = result.filter((h) => h.status === filter || (filter === "won" && h.won));
       if (filter !== "submitted" && filter !== "won") {
         result = result.filter((h) => !isDashboardParticipatedHackathon(h));
       }
@@ -227,7 +292,7 @@ export default function DashboardPage() {
   }, [hackathons, filter, search, sortBy]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Urgent Deadline Banner */}
       {!bannerDismissed && (() => {
         const threshold = 48 * 60 * 60 * 1000;
@@ -247,21 +312,21 @@ export default function DashboardPage() {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative bg-gradient-to-r from-red-500/10 via-[#EF9F27]/10 to-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 mx-[40px] mt-[32px]"
+            className="relative bg-gradient-to-r from-red-500/10 via-[#EF9F27]/10 to-red-500/10 border border-red-500/20 rounded-xl px-4 py-3"
           >
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-4 h-4 text-red-400" />
+                <AlertTriangle className="w-4 h-4 text-[#943921]" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-red-400 mb-0.5">
+                <p className="text-xs font-semibold text-[#943921] mb-0.5">
                   {urgent.length} deadline{urgent.length > 1 ? "s" : ""} in the next 48 hours
                 </p>
-                <p className="text-[11px] text-[#7A8099] truncate">
+                <p className="text-sm text-[#614b42] break-words">
                   {urgent.map((u) => `${u.name} (${u.label})`).join(", ")}
                 </p>
               </div>
-              <button onClick={dismissBanner} className="p-1 text-[#454D66] hover:text-[#7A8099] transition-colors shrink-0">
+              <button aria-label="Dismiss deadline reminder" onClick={dismissBanner} className="p-1 text-[#454D66] hover:text-[#7A8099] transition-colors shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -269,290 +334,97 @@ export default function DashboardPage() {
         );
       })()}
 
-      {/* Page title */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 sm:px-8 pt-6">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[#F4A573]/20 text-[#1B3A47] text-xs font-bold uppercase tracking-wider mb-2">
-            <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
-            HackTrack Workspace
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl">Dashboard</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {profileUsername && (
+            <Button variant="outline" onClick={handleShareProfile}
+              className="h-11 gap-2 rounded-xl border-[#e7c8b2] bg-white text-sm text-[#264553] hover:bg-[#fff8f1]">
+              <Share2 size={16} />{shareCopied ? "Copied!" : "Share profile"}
+            </Button>
+          )}
+          <Link href="/hackathon/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1B3A47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
+            <Plus size={17} />Track new
+          </Link>
+        </div>
+      </header>
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {statCards.map(stat => (
+          <div key={stat.key} className="relative rounded-2xl border border-[#ebdaca] bg-white px-3 py-3 sm:py-4 sm:pl-[4.5rem]">
+            <dt className="text-[13px] font-semibold text-[#526672]">
+              <span className={`absolute right-3 top-3 hidden size-10 place-items-center rounded-xl sm:left-4 sm:top-1/2 sm:grid sm:-translate-y-1/2 ${stat.bg}`}>
+                <stat.icon size={19} className="text-[#314d55]" aria-hidden="true" />
+              </span>
+              {stat.label}
+            </dt>
+            <dd className="text-2xl font-bold tabular-nums">{loading ? "\u2014" : stats[stat.key as keyof typeof stats]}</dd>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-[#1B3A47]">
-            Dashboard Overview
-          </h1>
-          <p className="font-script text-xl text-[#F4A573] mt-0.5">
-            welcome back, {profileUsername || "builder"} • take a breath and build with ease
-          </p>
-        </div>
-        {profileUsername && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleShareProfile}
-            className="w-full sm:w-auto gap-2 text-xs font-bold rounded-pill border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 bg-white shadow-warm-sm"
-          >
-            <Share2 className="w-3.5 h-3.5 text-[#F4A573]" />
-            {shareCopied ? "Copied!" : "Share Profile"}
-          </Button>
-        )}
-      </div>
+        ))}
+      </dl>
 
-      <div className="px-4 sm:px-8">
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 my-6">
-          {statCards.map((stat, i) => (
-            <motion.div
-              key={stat.key}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.08 }}
-              className="bg-white rounded-3xl p-5 border border-[#F4A573]/25 shadow-warm-sm hover:shadow-warm hover:-translate-y-1 transition-all duration-300"
-            >
-              <div className="flex items-start justify-between gap-2 mb-3">
-                <span className="text-xs font-extrabold text-[#5C6B7A] uppercase tracking-wider">
-                  {stat.label}
-                </span>
-                <div className={`w-8 h-8 shrink-0 rounded-full ${stat.bg} flex items-center justify-center`}>
-                  <stat.icon className={`w-4 h-4 ${stat.accent}`} />
-                </div>
-              </div>
-              <p className="text-3xl font-display font-black text-[#1B3A47]">
-                {apiStats[stat.key as keyof typeof apiStats]}
-              </p>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Controls */}
-        <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4 mb-6">
-          <Tabs value={filter} onValueChange={setFilter} className="w-full lg:w-auto overflow-x-auto pb-1 lg:pb-0">
-            <TabsList className="bg-white/80 border border-[#F4A573]/25 rounded-pill p-1 flex w-max sm:w-auto shadow-warm-sm">
-              <TabsTrigger value="all" className="rounded-pill text-xs font-bold data-[state=active]:bg-[#F4A573] data-[state=active]:text-white data-[state=active]:shadow-warm">Active</TabsTrigger>
-              <TabsTrigger value="building" className="rounded-pill text-xs font-bold data-[state=active]:bg-[#F4A573] data-[state=active]:text-white data-[state=active]:shadow-warm">Building</TabsTrigger>
-              <TabsTrigger value="participated" className="rounded-pill text-xs font-bold data-[state=active]:bg-[#F4A573] data-[state=active]:text-white data-[state=active]:shadow-warm">Participated</TabsTrigger>
-              <TabsTrigger value="submitted" className="rounded-pill text-xs font-bold data-[state=active]:bg-[#F4A573] data-[state=active]:text-white data-[state=active]:shadow-warm">Submitted</TabsTrigger>
-              <TabsTrigger value="won" className="rounded-pill text-xs font-bold data-[state=active]:bg-[#F4A573] data-[state=active]:text-white data-[state=active]:shadow-warm">Won 🏆</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto lg:ml-auto">
-            <div className="relative flex-1 w-full">
-              <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#8C9BA8]" />
-              <Input
-                placeholder="Search hackathons..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-10 w-full lg:w-64 rounded-pill bg-white border-[#F4A573]/30 text-[#1B3A47] placeholder:text-[#8C9BA8] focus-visible:ring-[#F4A573] shadow-warm-sm"
-              />
+      <section aria-labelledby="tracked-title">
+        <h2 id="tracked-title" className="mb-3 font-display text-xl">My hackathons</h2>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Filter hackathons" className="hidden flex-wrap gap-1 rounded-2xl border border-[#ebdaca] bg-white p-1 sm:flex">
+            {filters.map(([key, label]) => (
+              <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}
+                className="min-h-10 rounded-xl px-3 text-[13px] font-bold text-[#526672] hover:bg-orange-50 aria-pressed:bg-[#1b3a47] aria-pressed:text-white aria-pressed:hover:bg-[#305868]">
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:max-w-md sm:flex-[1_1_20rem]">
+            <div className="relative col-span-2 min-w-0 sm:flex-1">
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-[#526672]" />
+              <Input aria-label="Search tracked hackathons" placeholder="Search hackathons" value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="h-11 w-full rounded-xl border-[#ebdaca] bg-white pl-10 placeholder:text-[#526672]" />
             </div>
+            <select aria-label="Filter hackathons" value={filter} onChange={e => setFilter(e.target.value)}
+              className="h-11 rounded-xl border border-[#ebdaca] bg-white px-2 text-sm font-semibold sm:hidden">
+              {filters.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-full sm:w-[140px] h-10 rounded-pill bg-white border-[#F4A573]/30 text-[#1B3A47] font-semibold shadow-warm-sm">
-                <SelectValue placeholder="Sort by" />
+              <SelectTrigger aria-label="Sort hackathons" className="h-11 w-full rounded-xl border-[#ebdaca] bg-white text-sm font-semibold sm:w-36">
+                <SelectValue />
               </SelectTrigger>
-              <SelectContent className="rounded-2xl bg-white border border-[#F4A573]/30 shadow-warm">
+              <SelectContent className="rounded-2xl border-[#ebdaca] bg-white">
                 <SelectItem value="deadline">Deadline</SelectItem>
-                <SelectItem value="added">Date Added</SelectItem>
-                <SelectItem value="prize">Prize Pool</SelectItem>
+                <SelectItem value="added">Date added</SelectItem>
+                <SelectItem value="prize">Prize pool</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
 
-        {/* Hackathon Grid wrapper */}
-        <div>
-          <div className="flex items-center gap-2 pb-3 mb-5 border-b border-[#F4A573]/20">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F4A573]" />
-            <h2 className="text-xs font-extrabold tracking-wider text-[#5C6B7A] uppercase">
-              {filter === "all" ? "ACTIVE SPRINT" : filter === "participated" ? "PARTICIPATED" : filter.toUpperCase()} HACKATHONS
-            </h2>
+        {loading ? (
+          <div className={grid}>
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="bg-white/80 rounded-3xl h-72 animate-pulse border border-[#F4A573]/20" />
+            ))}
           </div>
-          
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="bg-white/80 rounded-3xl h-72 animate-pulse border border-[#F4A573]/20" />
-              ))}
+        ) : filtered.length === 0 ? (
+          <div className="text-center flex flex-col items-center justify-center my-8 bg-white/70 rounded-[20px] p-6 sm:p-10 border border-[#F4A573]/25 shadow-warm-sm">
+            <Mascot size={110} mood="calm" showSpeechBubble={false} className="mb-4" />
+            <h3 className="text-xl font-display font-bold text-[#1B3A47] mb-2">
+              {hackathons.length ? "No matching hackathons" : "No hackathons tracked yet"}
+            </h3>
+            <p className="text-sm text-[#5C6B7A] mb-6 max-w-sm">
+              {hackathons.length ? "Try a different filter or search." : "Track an event by URL or find one in Discover."}
+            </p>
+            <div className="flex flex-wrap gap-3 justify-center">
+              {hackathons.length > 0 && <Button onClick={() => { setFilter("all"); setSearch(""); }}
+                className="rounded-xl bg-[#1B3A47] text-white">Clear filters</Button>}
+              <Link href="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-[#edc8ab] bg-white px-4 text-sm font-bold">Browse Discover</Link>
             </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center flex flex-col items-center justify-center my-8 bg-white/70 rounded-[32px] p-12 border border-[#F4A573]/25 shadow-warm-sm">
-              <Mascot size={110} mood="calm" showSpeechBubble={false} className="mb-4" />
-              <h3 className="text-xl font-display font-bold text-[#1B3A47] mb-2">
-                {filter === "participated" ? "No completed hackathons yet" : "No hackathons tracked yet"}
-              </h3>
-              <p className="text-sm text-[#5C6B7A] mb-6 max-w-sm">
-                {filter === "participated"
-                  ? "Hackathons with past deadlines or completed status will appear here."
-                  : "Paste any hackathon URL to get started, or explore the live discovery radar."}
-              </p>
-              <div className="flex flex-wrap gap-3 justify-center">
-                <Link href="/hackathon/new">
-                  <Button className="rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-white font-bold text-sm shadow-warm">
-                    Track a Hackathon
-                  </Button>
-                </Link>
-                <Link href="/discover">
-                  <Button variant="outline" className="rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-sm bg-white">
-                    Browse Discover
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-[40px]">
-              {filtered.map((hack, i) => {
-                const daysLeft = daysUntil(hack.submission_deadline);
-                const isUrgent = daysLeft !== null && daysLeft > 0 && daysLeft <= 14;
-                
-                return (
-                  <motion.div
-                    key={hack.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                  >
-                    <Link href={`/hackathon/${hack.id}`}>
-                      <div className={`rounded-[24px] bg-white border border-[#F4A573]/25 shadow-warm-sm hover:shadow-warm hover:-translate-y-1 transition-all overflow-hidden cursor-pointer group ${hack.won ? 'ring-2 ring-[#F4A573]' : ''}`}>
-                        {/* Banner */}
-                        <div className="relative h-36 bg-gradient-to-r from-[#FFEDD5] to-[#FFE2C5] overflow-hidden">
-                          {hack.banner_url ? (
-                            <img
-                              src={hack.banner_url}
-                              alt={hack.name}
-                              loading="lazy"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <Trophy className="w-10 h-10 text-[#F4A573]/40" />
-                            </div>
-                          )}
-                          
-                          {/* Status Badge */}
-                          <div className={`absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${getStatusColor(hack.status)}`}>
-                            {hack.status === "active" && (
-                              <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
-                            )}
-                            {hack.status.charAt(0).toUpperCase() + hack.status.slice(1)}
-                          </div>
-                          
-                          {/* Platform */}
-                          {hack.platform && (
-                            <div className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-bold ${getPlatformColor(hack.platform)}`}>
-                              {hack.platform}
-                            </div>
-                          )}
-                          
-                          {/* Lightning Badge */}
-                          {isUrgent && (
-                            <div className="absolute bottom-3 right-3 bg-white/95 border border-[#F4A573] text-[#F4A573] px-2.5 py-1 rounded-pill text-[11px] font-bold shadow-warm flex items-center gap-1">
-                              🌱 {daysLeft} days left
-                            </div>
-                          )}
-                          
-                          {hack.is_shared && (
-                            <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-xs font-bold bg-[#B0A5D1]/20 text-[#1B3A47] border border-[#B0A5D1]/30">
-                              Shared
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Content */}
-                        <div className="p-5 space-y-4">
-                          <h3 className="font-display font-bold text-base text-[#1B3A47] truncate group-hover:text-[#F4A573] transition-colors">
-                            {hack.name}
-                          </h3>
-
-                          {/* Live Countdown Timers */}
-                          <div className="space-y-1.5 pt-1">
-                            {hack.registration_deadline && (
-                              <div className="flex items-center justify-between">
-                                <CountdownTimer
-                                  deadline={hack.registration_deadline}
-                                  label="Reg closes"
-                                />
-                              </div>
-                            )}
-                            {hack.submission_deadline && (
-                              <div className="flex items-center justify-between">
-                                <CountdownTimer
-                                  deadline={hack.submission_deadline}
-                                  label="Sub closes"
-                                />
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Pipeline Indicator */}
-                          <div className="pt-2">
-                            <div className="flex items-center justify-between relative px-1">
-                              {/* Progress Line Background */}
-                              <div className="absolute top-1/2 -translate-y-1/2 left-2 right-2 h-[2px] bg-[#F4A573]/20 z-0" />
-                              
-                              {/* Progress Line Foreground */}
-                              <div 
-                                className="absolute top-1/2 -translate-y-1/2 left-2 h-[2px] bg-[#9DB67A] z-[1] transition-all duration-500"
-                                style={{ 
-                                  width: hack.won ? '100%' : hack.status === 'submitted' ? '66%' : hack.status === 'building' ? '33%' : '0%'
-                                }} 
-                              />
-                              
-                              {/* Stages */}
-                              <div className={`relative z-10 w-2.5 h-2.5 rounded-full ${['active', 'building', 'submitted'].includes(hack.status) || hack.won ? 'bg-[#9DB67A]' : 'bg-white border-2 border-[#8C9BA8]'}`} />
-                              <div className={`relative z-10 w-2.5 h-2.5 rounded-full ${['building', 'submitted'].includes(hack.status) || hack.won ? 'bg-[#9DB67A]' : 'bg-white border-2 border-[#8C9BA8]'}`} />
-                              <div className={`relative z-10 w-2.5 h-2.5 rounded-full ${['submitted'].includes(hack.status) || hack.won ? 'bg-[#9DB67A]' : 'bg-white border-2 border-[#8C9BA8]'}`} />
-                              <div className={`relative z-10 w-2.5 h-2.5 rounded-full ${hack.won ? 'bg-[#F4A573]' : 'bg-white border-2 border-[#8C9BA8]'}`} />
-                            </div>
-                            <div className="flex items-center justify-between text-[10px] font-bold text-[#8C9BA8] mt-2 uppercase tracking-wide">
-                              <span className={['active', 'building', 'submitted'].includes(hack.status) || hack.won ? "text-[#1B3A47]" : ""}>Set Up</span>
-                              <span className={['building', 'submitted'].includes(hack.status) || hack.won ? "text-[#1B3A47]" : ""}>Build</span>
-                              <span className={['submitted'].includes(hack.status) || hack.won ? "text-[#1B3A47]" : ""}>Submit</span>
-                              <span className={hack.won ? "text-[#F4A573]" : ""}>Won</span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-4 text-xs text-[#5C6B7A] pt-1">
-                            {hack.prize_pool && (
-                              <span className="flex items-center gap-1 font-mono">
-                                <Trophy className="w-3.5 h-3.5" />
-                                {hack.prize_pool}
-                              </span>
-                            )}
-                            {hack.url && (
-                              <ExternalLink className="w-3.5 h-3.5 ml-auto text-[#8C9BA8]" />
-                            )}
-                          </div>
-
-                          {/* Team Avatars */}
-                          {hack.team_members && hack.team_members.length > 0 && (
-                            <div className="flex items-center gap-2 pt-1 border-t border-[#F4A573]/15 mt-2">
-                              <Users className="w-3.5 h-3.5 text-[#5C6B7A]" />
-                              <div className="flex -space-x-2">
-                                {hack.team_members.slice(0, 4).map((m) => (
-                                  <div
-                                    key={m.id}
-                                    className="w-6 h-6 rounded-full bg-[#F4A573]/15 flex items-center justify-center text-[10px] font-bold text-[#1B3A47] border-2 border-white"
-                                    title={m.name}
-                                  >
-                                    {m.name.charAt(0).toUpperCase()}
-                                  </div>
-                                ))}
-                                {hack.team_members.length > 4 && (
-                                  <div className="w-6 h-6 rounded-full bg-[#FFEDD5] flex items-center justify-center text-[10px] font-semibold text-[#5C6B7A] border-2 border-white">
-                                    +{hack.team_members.length - 4}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </Link>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+          </div>
+        ) : (
+          <div className={grid}>
+            {filtered.map(hack => <TrackedEvent key={hack.id} event={hack} />)}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
