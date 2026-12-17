@@ -37,6 +37,12 @@ export function publicLink(raw: unknown): string | undefined {
     if (url.protocol !== "https:" || url.port || url.password || url.username ||
         !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(url.hostname) ||
         /\.(?:internal|localhost|local|invalid|test)$/.test(url.hostname)) return;
+    // Internshala indexes both URL forms for one competition. Use the
+    // same key for search, page verification and pasted directory links.
+    if (/^(?:www\.)?internshala\.com$/.test(url.hostname) && /^\/competitions\/[\w-]+\/?$/i.test(url.pathname)) {
+      url.hostname = "internshala.com";
+      url.pathname = url.pathname.replace(/\/?$/, "/");
+    }
     url.search = "";
     url.hash = "";
     return url.href;

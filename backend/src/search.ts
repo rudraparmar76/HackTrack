@@ -186,12 +186,11 @@ export async function indexedListings(provider: Provider, db: SupabaseClient, no
     const year = now.getUTCFullYear() + (now.getUTCMonth() >= 10 ? 1 : 0);
     const query = "hackathon registration deadline " + year;
     const domain = provider === "tinyfish" ? domains(target).join(",") : target.site;
-    const stats = { hits: 0, valid_links: 0, accepted: 0 };
-    found[target.platform] = stats;
+    const stats = found[target.platform] ??= { hits: 0, valid_links: 0, accepted: 0 };
     try {
       report.requests++;
       const hits = await search(provider, key, query, domain);
-      stats.hits = hits.length;
+      stats.hits += hits.length;
       const pages: Listing[] = [];
       for (const hit of hits) {
         const row = hit && candidate(hit, target);

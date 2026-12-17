@@ -200,7 +200,9 @@ test("manual discovery keeps the seven-search cap, exact university hosts and so
     if (domain === "internshala.com") return Response.json({ results: [
       { ...event, url: "https://internshala.com/competitions/autumn-hack/" },
       { ...event, url: "https://internshala.com/blog/recap" },
+      { ...event, url: "https://www.internshala.com/competitions/autumn-hack?tag=test" },
     ] });
+    if (domain === "hackthebox.com" || domain === "hackathon.com") return Response.json({ results: [{ ...event, url: "https://" + domain + "/" }] });
     if (domain.includes("hackmit.org")) return Response.json({ results: [
       { ...event, url: "https://hackprinceton.com/" }, { ...event, url:"https://wrong.hackmit.org/" },
     ] });
@@ -208,8 +210,10 @@ test("manual discovery keeps the seven-search cap, exact university hosts and so
   });
   const report = await indexedListings("tinyfish", db, now, true);
   assert.equal(report.requests,7);
-  assert.equal(report.skipped.invalid_event,2);
+  assert.equal(report.skipped.invalid_event,4);
+  assert.equal(report.skipped.duplicate,1);
+  assert.equal(report.found.Independent.hits,2);
   assert.equal(report.listings.length,2);
-  assert.deepEqual(report.found.Internshala,{ hits:2, valid_links:1, accepted:1 });
+  assert.deepEqual(report.found.Internshala,{ hits:3, valid_links:2, accepted:1 });
   assert.equal(report.found.University.accepted,1);
 });
