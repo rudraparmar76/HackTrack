@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Clock, CheckCircle2, Plus, Trash2, Mail } from "lucide-react";
@@ -176,7 +178,7 @@ export default function RemindersPage() {
     <DashboardPage title="Reminders" subtitle="Only you receive these reminders. HackTrack checks for due reminders every 15 minutes."
       action={now && !failed ? events.length ? add : <Link href="/hackathon/new" className={styles.primary}>Track a hackathon</Link> : null}>
       {failed ? <div role="alert" className={styles.panel}>Couldn’t load reminders. <button onClick={refresh} className={styles.secondary}>Retry</button></div>
-        : !now ? <p role="status">Loading reminders…</p> : <>
+        : !now ? <LoadingState label="Loading reminders" /> : <>
           <section className={styles.panel}>
             <WorkspaceHeader title={`Upcoming (${pending.length})`} icon={Clock} subtitle={`Times shown in ${zone}.`} />
             {pending.length ? rows(pending) : <div className="mt-5"><EmptyPanel icon={Bell} title="No upcoming reminders">

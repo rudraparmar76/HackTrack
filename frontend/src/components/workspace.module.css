@@ -109,3 +109,27 @@
 @container (min-width: 52rem) {
   .overview { grid-template-columns: minmax(0, 1fr) minmax(19rem, 31%); }
 }
+
+.suggestions {
+  position: absolute;
+  z-index: 30;
+  inset-inline: 0;
+  max-height: min(210px, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: white;
+  border: 1px solid #c9d2d4;
+  border-radius: 12px;
+  box-shadow: 0 8px 22px rgb(27 58 71 / 14%);
+  padding: 4px;
+  font-size: .9375rem;
+  list-style: none;
+}
+.suggestions li {
+  padding: .5rem .75rem;
+  line-height: 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.suggestions li:hover { background: #fff2e3; }
+.suggestions li[aria-selected="true"] { background: #1b3a47; color: white; }

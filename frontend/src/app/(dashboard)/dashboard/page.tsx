@@ -399,9 +399,10 @@ export default function DashboardPage() {
         </div>
 
         {loading ? (
-          <div className={grid}>
+          <div className={grid} role="status">
+            <span className="sr-only">Loading your hackathons…</span>
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="bg-white/80 rounded-3xl h-72 animate-pulse border border-[#F4A573]/20" />
+              <div key={i} className="bg-white/80 rounded-3xl h-72 motion-safe:animate-pulse border border-[#F4A573]/20" />
             ))}
           </div>
         ) : filtered.length === 0 ? (

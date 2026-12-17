@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -165,7 +167,7 @@ export default function SettingsPage() {
   return (
     <DashboardPage title="Settings" subtitle="Manage your account and choose what others can see."
       action={<Link href="/profile" className={styles.secondary}><Eye size={17} />My Profile</Link>}>
-      {loading ? <p role="status">Loading settings…</p> : failed ?
+      {loading ? <LoadingState label="Loading settings" /> : failed ?
         <div role="alert" className={styles.panel}>Couldn’t load your settings. <button className={styles.secondary} onClick={() => location.reload()}>Retry</button></div> :
         <div className={styles.overview}>
           <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleSaveProfile(); }}>

@@ -689,11 +689,28 @@ app.post("/api/hackathons/:id/invites", async (req, res) => {
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
   const hackathonId = req.params.id;
-  const emailRaw = String(req.body?.email || "").trim().toLowerCase();
-  const role = String(req.body?.role || "Member").trim();
-  const name = req.body?.name ? String(req.body.name).trim() : null;
+  const postId = req.body?.post_id;
+  let emailRaw = String(req.body?.email || "").trim().toLowerCase();
+  const role = String(req.body?.role || "Member").trim() || "Member";
+  let name = req.body?.name ? String(req.body.name).trim() : null;
 
   if (!user.email_confirmed_at) return res.status(403).json({ error: "Verify your email to invite teammates." });
+  if (postId !== undefined) {
+    if (typeof postId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(postId) || emailRaw || name) {
+      return res.status(400).json({ error: "Select a teammate post without entering an address or name." });
+    }
+    const { data: post, error } = await supabase.rpc("teammate_posts", {
+      workspace: hackathonId, viewer: user.id, target_post: postId,
+    }).maybeSingle<{ card: { invite_status: string; display_name: string }; recipient: string | null }>();
+    if (error) throw error;
+    if (!post) return res.status(404).json({ error: "This post is no longer available for this event." });
+    if (post.card.invite_status === "pending") return res.json({ status: "pending", already_invited: true });
+    if (post.card.invite_status !== "available" || !post.recipient) {
+      return res.status(409).json({ error: "This teammate cannot be invited. Refresh the posts and try again." });
+    }
+    emailRaw = post.recipient.trim().toLowerCase();
+    name = post.card.display_name;
+  }
   if (role.length > 80 || (name && name.length > 120)) return res.status(400).json({ error: "Shorten the name or role." });
   if (emailRaw.length > 254 || !isValidEmail(emailRaw)) {
     return res.status(400).json({ error: "Valid email is required" });
@@ -716,13 +733,14 @@ app.post("/api/hackathons/:id/invites", async (req, res) => {
     return res.status(404).json({ error: "Hackathon not found" });
   }
 
-  const { data: existingMember } = await supabase
+  const { data: existingMember, error: memberError } = await supabase
     .from("team_members")
     .select("id")
     .eq("hackathon_id", hackathonId)
     .eq("email", emailRaw)
     .maybeSingle();
 
+  if (memberError) throw memberError;
   if (existingMember) {
     return res.status(409).json({ error: "This email is already a team member" });
   }
@@ -740,10 +758,11 @@ app.post("/api/hackathons/:id/invites", async (req, res) => {
   }
   if (!data) {
     const result = await supabase.from("team_invites").insert({
-      hackathon_id: hackathonId, email: emailRaw, name, role, invited_by: user.id,
+      hackathon_id: hackathonId, email: emailRaw, name, role, invited_by: user.id, via_post: postId !== undefined,
       token: crypto.randomBytes(24).toString("hex"), status: "pending",
       expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
     }).select().single();
+    if (result.error?.code === "23505") return res.status(409).json({ error: "An invitation is already in progress." });
     if (result.error) throw result.error;
     data = result.data;
   }
@@ -975,71 +994,9 @@ app.get("/api/hackathons/:id/lft", async (req, res) => {
   const user = (res.locals.workspaceUser as Awaited<ReturnType<typeof getUserFromToken>>) ?? await getUserFromToken(req.headers.authorization);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
-  // 1. Get current hackathon to find its global identifier (url or name)
-  const { data: currentHackathon } = await supabase
-    .from("hackathons")
-    .select("url, name")
-    .eq("id", req.params.id)
-    .single();
-
-  if (!currentHackathon) return res.status(404).json({ error: "Hackathon not found" });
-
-  // 2. Find all local hackathon IDs that represent this same global hackathon
-  let matchingIds = [req.params.id];
-  
-  if (currentHackathon.name) {
-    // Match by exact name first, as URLs might have trailing slash differences
-    const { data: matches } = await supabase
-      .from("hackathons")
-      .select("id")
-      .eq("name", currentHackathon.name);
-      
-    if (matches && matches.length > 0) {
-      matchingIds = matches.map((m: any) => m.id);
-    }
-  } else if (currentHackathon.url) {
-    // Fallback to URL if name is somehow missing
-    const { data: matches } = await supabase
-      .from("hackathons")
-      .select("id")
-      .eq("url", currentHackathon.url);
-    if (matches) matchingIds = matches.map((m: any) => m.id);
-  }
-
-  // 3. Get all active LFT posts across all matching hackathon instances
-  const { data, error } = await supabase
-    .from("lft_posts")
-    .select("*")
-    .in("hackathon_id", matchingIds)
-    .eq("is_active", true)
-    .order("created_at", { ascending: false });
-
+  const { data, error } = await supabase.rpc("teammate_posts", { workspace: req.params.id, viewer: user.id });
   if (error) throw error;
-
-  // Attach display name for each post's user
-  const posts = data || [];
-  const userIds = [...new Set(posts.map((p: any) => p.user_id))];
-  const nameMap = new Map<string, { name: string; avatar_url: string | null }>();
-  for (const uid of userIds) {
-    const { data: userData } = await supabase.auth.admin.getUserById(uid);
-    if (userData?.user) {
-      const meta = userData.user.user_metadata || {};
-      nameMap.set(uid, {
-        name: (meta.full_name as string) || (meta.name as string) || "User",
-        avatar_url: (meta.avatar_url as string) || null,
-      });
-    }
-  }
-
-  const enriched = posts.map((p: any) => ({
-    id: p.id, skills: p.skills, looking_for: p.looking_for, message: p.message,
-    discord_handle: p.discord_handle, twitter_handle: p.twitter_handle, created_at: p.created_at, is_active: p.is_active,
-    display_name: nameMap.get(p.user_id)?.name || "User",
-    avatar_url: nameMap.get(p.user_id)?.avatar_url || null,
-    is_own: p.user_id === user.id,
-  }));
-
-  res.json(enriched);
+  res.json((data || []).map(({ card }: { card: unknown }) => card));
 });
 
 app.post("/api/hackathons/:id/lft", async (req, res) => {

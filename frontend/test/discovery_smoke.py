@@ -38,6 +38,7 @@ async def main():
         async with async_playwright() as pw:
             browser = await pw.chromium.launch()
             page = await browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+            auth_ready = asyncio.Event()
             attempts = 0
             events = []
             user = {"id": "fixture-user", "email": "builder@example.test", "user_metadata": {}}
@@ -51,6 +52,7 @@ async def main():
                         json={"hackathons": events, "pagination": {"page": 1, "total": len(events), "totalPages": 1, "limit": 20}},
                         headers={"Access-Control-Allow-Origin": "*"})
                 elif "/auth/v1/user" in request.request.url:
+                    await auth_ready.wait()
                     await request.fulfill(json=user, headers=cors)
                 elif "/rest/v1/profiles" in request.request.url:
                     await request.fulfill(json={"is_public": False}, headers=cors)
@@ -97,7 +99,12 @@ async def main():
                        "expires_at": int(time.time()) + 3600, "user": user}
             value = base64.urlsafe_b64encode(json.dumps(fixture).encode()).decode().rstrip("=")
             await page.context.add_cookies([{"url": origin, "name": f"sb-{project}-auth-token", "value": "base64-" + value}])
-            await page.reload()
+            await page.reload(wait_until="domcontentloaded")
+            await page.get_by_text("Loading Discover", exact=False).wait_for()
+            await cards.first.wait_for(state="detached")
+            assert await page.get_by_role("link", name="Sign In").count() == 0
+            assert await page.locator("#workspace-content").count() == 0
+            auth_ready.set()
             collapse = page.get_by_role("button", name="Collapse sidebar")
             await collapse.wait_for(timeout=8000)
             await collapse.focus()

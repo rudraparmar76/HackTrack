@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import EventMark from "@/components/event-mark";
 import EventDescription from "@/components/event-description";
 import styles from "@/components/workspace.module.css";
@@ -71,7 +73,8 @@ interface TeamMember {
 
 interface TeamInvite {
   id: string;
-  email: string;
+  email: string | null;
+  name: string | null;
   role: string;
   status: string;
   created_at?: string;
@@ -223,7 +226,7 @@ export default function HackathonDetailPage() {
       supabase.from("problem_statements").select("*").eq("hackathon_id", hackathonId),
       supabase.from("notes").select("*").eq("hackathon_id", hackathonId).order("updated_at", { ascending: false }).limit(1),
       ownerAccess
-        ? supabase.from("team_invites").select("id, email, role, status, created_at").eq("hackathon_id", hackathonId).eq("status", "pending")
+        ? supabase.rpc("pending_team_invites", { workspace: hackathonId })
         : Promise.resolve({ data: [], error: null } as any),
     ]);
 
@@ -506,13 +509,7 @@ export default function HackathonDetailPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[var(--purple-primary)]" />
-      </div>
-    );
-  }
+  if (loading) return <LoadingState label="Loading hackathon" />;
 
   if (!hackathon) {
     return <div className="text-center py-20 text-[#7A8099]">Hackathon not found.</div>;
@@ -943,7 +940,11 @@ export default function HackathonDetailPage() {
 
         {/* Find Teammates Tab */}
         <TabsContent value="teammates" className="mt-5">
-          <FindTeammates hackathonId={hackathonId} />
+          <FindTeammates hackathonId={hackathonId} isOwner={isOwner} roles={ROLES}
+            onInvited={async () => {
+              const { data, error } = await supabase.rpc("pending_team_invites", { workspace: hackathonId });
+              if (!error) setInvites(data || []);
+            }} />
         </TabsContent>
 
         <TabsContent value="team" className="mt-5">
@@ -1035,7 +1036,7 @@ export default function HackathonDetailPage() {
                   {invites.map(invite => (
                     <li key={invite.id} className={`${styles.tile} flex items-center gap-3`}>
                       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff2e6] text-[#854519]"><Send size={17} /></span>
-                      <div className="min-w-0"><p className="text-sm font-bold">{invite.email}</p>
+                      <div className="min-w-0"><p className="text-sm font-bold">{invite.email || invite.name || "Teammate"}</p>
                         <p className="text-sm text-[#526672]">{invite.role || "Member"} · Pending</p>
                       </div>
                     </li>

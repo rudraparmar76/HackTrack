@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import LoadingState from "@/components/loading-state";
+
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { useId, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { EmptyPanel, WorkspaceHeader } from "./workspace-ui";
 import styles from "./workspace.module.css";
@@ -46,8 +49,7 @@ const PRESET_ROLES = [
 
 interface LftPost {
   id: string;
-  hackathon_id: string;
-  user_id: string;
+  invite_status: "available" | "own" | "member" | "pending" | "full" | "owner_only" | "unavailable";
   skills: string[];
   looking_for: string[];
   message: string;
@@ -61,6 +63,9 @@ interface LftPost {
 
 interface FindTeammatesProps {
   hackathonId: string;
+  isOwner: boolean;
+  roles: string[];
+  onInvited: () => void;
 }
 
 // ─── Tag Input Component ───────────────────────────────────────────────────
@@ -74,8 +79,23 @@ function TagInput({ label, value, onChange, presets, placeholder }: {
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [active, setActive] = useState(-1);
+  const [above, setAbove] = useState(false);
   const selected = (name: string) => value.some(tag => tag.toLowerCase() === name.toLowerCase());
   const matches = presets.filter(option => !selected(option) && option.toLowerCase().includes(input.trim().toLowerCase()));
+  const expanded = open && matches.length > 0;
+
+  function show() {
+    const rect = field.current?.getBoundingClientRect();
+    if (rect) setAbove(window.innerHeight - rect.bottom < 235 && rect.top > 235);
+    setActive(-1);
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    if (expanded && active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [listId, active, expanded]);
 
   function add(tag: string) {
     const text = tag.trim();
@@ -87,29 +107,48 @@ function TagInput({ label, value, onChange, presets, placeholder }: {
   }
 
   return (
-    <div className="min-w-0 space-y-2" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="min-w-0 space-y-2">
       <div className="flex items-end gap-2">
-        <label className="flex-1">{label}
-          <input className={styles.field} ref={field} placeholder={placeholder} value={input}
-            onChange={e => { setInput(e.target.value); setOpen(true); }}
-            onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-            onKeyDown={e => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(input); }
-              if (e.key === "Escape") setOpen(false);
-            }} />
-        </label>
+        <div className="relative min-w-0 flex-1">
+          <label>{label}
+            <input className={styles.field} ref={field} placeholder={placeholder} value={input}
+              role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded={expanded}
+              aria-controls={expanded ? listId : undefined}
+              aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
+              onChange={e => { setInput(e.target.value); show(); }}
+              onFocus={show} onClick={show} onBlur={() => setOpen(false)}
+              onKeyDown={e => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add(expanded && active >= 0 ? matches[active] : input);
+                } else if (e.key === "Escape" && open) {
+                  e.preventDefault();
+                  setOpen(false);
+                } else if (matches.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                  e.preventDefault();
+                  if (!expanded) show();
+                  const step = e.key === "ArrowDown" ? 1 : -1;
+                  const start = expanded && active >= 0 ? active : step === 1 ? -1 : 0;
+                  setActive((start + step + matches.length) % matches.length);
+                }
+              }} />
+          </label>
+          {expanded && (
+            <ul id={listId} role="listbox" aria-label={label} className={styles.suggestions}
+              style={above ? { bottom: "calc(100% + 4px)" } : { top: "calc(100% + 8px)" }}
+              onMouseDown={e => e.preventDefault()}>
+              {matches.map((option, i) => (
+                <li key={option} role="option" id={`${listId}-${i}`} aria-selected={i === active}
+                  onClick={() => add(option)}>{option}</li>
+              ))}
+            </ul>
+          )}
+        </div>
         <button type="button" className={styles.secondary} aria-label={`Add to ${label}`} disabled={!input.trim()} onClick={() => add(input)}>
           <Plus size={16} />
         </button>
       </div>
-      {open && matches.length > 0 && (
-        <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[#e8dfd7] bg-[#fffbf7] p-2">
-          {matches.map(option => (
-            <button type="button" key={option} className="min-h-9 rounded-lg border border-[#eadfd6] bg-white px-2.5 text-sm hover:bg-orange-50"
-              onMouseDown={e => e.preventDefault()} onClick={() => add(option)}>{option}</button>
-          ))}
-        </div>
-      )}
       <div className="flex flex-wrap gap-2">
         {value.map(tag => (
           <button type="button" key={tag} onClick={() => onChange(value.filter(v => v !== tag))}
@@ -135,9 +174,68 @@ function timeAgo(dateStr: string): string {
 }
 
 // ─── Post Card ──────────────────────────────────────────────────────────────
-function LftPostCard({ post, onDelete }: {
+function PostInvite({ post, roles, send }: {
+  post: LftPost;
+  roles: string[];
+  send: (id: string, role: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [role, setRole] = useState("Member");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (post.invite_status !== "available") {
+    const labels = { pending: "Invite pending", member: "On your team", full: "Team full",
+      unavailable: "Invitations unavailable", own: "", owner_only: "" };
+    return <span role="status" className={`${styles.tag} bg-[#eaf5ed] text-[#286342]`}>{labels[post.invite_status]}</span>;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={next => { if (!busy) { setError(""); setOpen(next); } }}>
+      <DialogTrigger asChild>
+        <button type="button" className={styles.secondary}><Send size={16} />Invite to team</button>
+      </DialogTrigger>
+      <DialogContent className={`${styles.dialog} bg-white text-[#1b3a47]`}>
+        <DialogHeader>
+          <DialogTitle>Invite {post.display_name} to your team?</DialogTitle>
+          <DialogDescription>We’ll email an invitation that expires in 7 days. Their email stays private until they accept.</DialogDescription>
+        </DialogHeader>
+        <form className={styles.form} onSubmit={async e => {
+          e.preventDefault();
+          if (busy) return;
+          setBusy(true);
+          setError("");
+          try {
+            await send(post.id, role);
+            setOpen(false);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn’t send the invitation. Try again.");
+          } finally {
+            setBusy(false);
+          }
+        }}>
+          <label>Team role
+            <select className={styles.field} value={role} disabled={busy} onChange={e => setRole(e.target.value)}>
+              {roles.map(option => <option key={option}>{option}</option>)}
+            </select>
+          </label>
+          {error && <p role="alert" className="text-sm text-[#96332b]">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+            <button type="submit" className={styles.primary} disabled={busy}>
+              {busy && <Loader2 className="motion-safe:animate-spin" size={16} />}{busy ? "Sending…" : "Send invite"}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LftPostCard({ post, onDelete, invite }: {
   post: LftPost;
   onDelete: (id: string) => void;
+  invite: React.ReactNode;
 }) {
   const handle = post.twitter_handle?.replace(/^@/, "");
   return (
@@ -152,6 +250,7 @@ function LftPostCard({ post, onDelete }: {
           <button className={`${styles.action} ${styles.danger}`} aria-label="Remove post" onClick={() => onDelete(post.id)}><Trash2 size={16} /></button>
         )}
       </div>
+      {invite && <div>{invite}</div>}
       <p className="whitespace-pre-line text-[15px] leading-6 text-[#405968]">{post.message}</p>
       <dl className="space-y-3">
         {[{ label: "Skills", items: post.skills, tone: "bg-[#eaf5ed] text-[#286342]" },
@@ -175,7 +274,7 @@ function LftPostCard({ post, onDelete }: {
   );
 }
 
-export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
+export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }: FindTeammatesProps) {
   const supabase = createClient();
   const { toast } = useToast();
   const [posts, setPosts] = useState<LftPost[]>([]);
@@ -199,6 +298,21 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
     const { data } = await supabase.auth.getSession();
     return data.session?.access_token || "";
   }, [supabase]);
+
+  async function invite(id: string, role: string) {
+    const token = await getToken();
+    if (!token) throw new Error("Sign in again to invite a teammate.");
+    const response = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/invites`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ post_id: id, role }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Couldn’t send the invitation. Try again.");
+    setPosts(current => current.map(post => post.id === id ? { ...post, invite_status: "pending" } : post));
+    toast({ title: result.already_invited ? "Invite already pending" : "Invitation sent" });
+    onInvited();
+  }
 
   // Fetch posts
   const fetchPosts = useCallback(async () => {
@@ -331,7 +445,7 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
     }
   };
 
-  if (loading) return <p className={styles.panel} role="status">Loading teammate posts…</p>;
+  if (loading) return <LoadingState label="Loading teammate posts" />;
 
   return (
     <section className={`${styles.panel} space-y-5`}>
@@ -342,6 +456,7 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
             {ownPost ? <><Pencil size={16} />Edit my post</> : <><Plus size={17} />Create post</>}
           </button>
         )} />
+      {!isOwner && <p className="text-sm text-[#526672]">Only the workspace owner can invite people to this team.</p>}
       {loadError ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
           <p>Couldn’t load teammate posts.</p>
@@ -383,7 +498,8 @@ export default function FindTeammates({ hackathonId }: FindTeammatesProps) {
           </div>
           {filteredPosts.length ? (
             <div className={styles.cards}>
-              {filteredPosts.map(post => <LftPostCard key={post.id} post={post} onDelete={deletePost} />)}
+              {filteredPosts.map(post => <LftPostCard key={post.id} post={post} onDelete={deletePost}
+                invite={isOwner && !post.is_own && <PostInvite post={post} roles={roles} send={invite} />} />)}
             </div>
           ) : (
             <div role="status" className="text-center">

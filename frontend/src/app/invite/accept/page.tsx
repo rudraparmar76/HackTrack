@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -117,7 +119,7 @@ function InviteContent() {
   };
 
   if (loading && token) {
-    return <div className="max-w-xl mx-auto py-20 text-center text-[#7A8099]">Loading invite...</div>;
+    return <LoadingState fullPage label="Loading invitation" />;
   }
 
   if (!token || !invite) {
@@ -146,5 +148,5 @@ function InviteContent() {
 }
 
 export default function AcceptInvitePage() {
-  return <Suspense fallback={<p role="status">Loading invitation…</p>}><InviteContent /></Suspense>;
+  return <Suspense fallback={<LoadingState fullPage label="Loading invitation" />}><InviteContent /></Suspense>;
 }

@@ -110,6 +110,44 @@ test("migration supports repeat installs, private workspaces and atomic reminder
     const jobs = await db.query("select command from cron.jobs");
     assert.equal(jobs.rows.length, 3);
     for (const job of jobs.rows) assert.equal(Number((await db.query(job.command)).rows[0].enqueue_job), 1);
+    const teammateSql = readFileSync(resolve(__dirname, "../supabase/migrations/006_teammate_invites.sql"), "utf8");
+    await db.exec(teammateSql);
+    await db.exec(teammateSql);
+    await db.query("update hackathons set url='https://example.test/demo' where id=$1", [workspace.id]);
+    const { rows: [copy] } = await db.query("insert into hackathons(name,url,user_id) values('Other title','https://example.test/demo/',$1) returning id", [ids.visitor]);
+    const { rows: [post] } = await db.query("insert into lft_posts(hackathon_id,user_id) values($1,$2) returning id", [copy.id, ids.visitor]);
+    const posts = async (viewer, target = null) => (await db.query(
+      "select * from teammate_posts($1,$2,$3)", [workspace.id, viewer, target])).rows;
+    assert.equal((await posts(ids.owner))[0].card.invite_status, "member");
+    await db.query("delete from team_members where member_user_id=$1", [ids.visitor]);
+    const [visible] = await posts(ids.owner);
+    assert.equal(visible.card.invite_status, "available");
+    assert.equal(visible.recipient, null);
+    assert.ok(!JSON.stringify(visible).includes("visitor@example.test"));
+    assert.equal((await posts(ids.owner, post.id))[0].recipient, "visitor@example.test");
+    assert.equal((await posts(ids.member))[0].card.invite_status, "owner_only");
+    assert.deepEqual(await posts(ids.member, post.id), []);
+    assert.deepEqual(await posts(ids.visitor), []);
+    const { rows: [pending] } = await db.query(`insert into team_invites(hackathon_id,invited_by,via_post,email,token,name,expires_at)
+      values($1,$2,true,'visitor@example.test','pending-post','Visitor',now()+interval '1 day') returning id`, [workspace.id, ids.owner]);
+    assert.equal((await posts(ids.owner))[0].card.invite_status, "available");
+    const key = require("node:crypto").createHash("sha256").update("invite/" + pending.id + "/visitor@example.test").digest("hex");
+    await db.query("insert into email_deliveries(delivery_key) values($1)", [key]);
+    assert.equal((await posts(ids.owner))[0].card.invite_status, "pending");
+    await db.exec("set role authenticated");
+    await db.query("select set_config('test.uid',$1,false)", [ids.owner]);
+    await assert.rejects(posts(ids.owner, post.id), /permission denied/);
+    assert.deepEqual((await db.query("select email from team_invites where id=$1", [pending.id])).rows, []);
+    const list = async () => (await db.query("select name,email from pending_team_invites($1) where id=$2", [workspace.id,pending.id])).rows;
+    assert.deepEqual(await list(), [{ name: "Visitor", email: null }]);
+    await db.query("select set_config('test.uid',$1,false)", [ids.member]);
+    assert.deepEqual(await list(), []);
+    await db.exec("reset role");
+    await db.query("update hackathons set url='https://example.test/other',name='Demo' where id=$1", [copy.id]);
+    assert.deepEqual(await posts(ids.owner, post.id), []);
+    await db.query("update lft_posts set is_active=false where id=$1", [post.id]);
+    await db.query("update hackathons set url=null where id=$1", [copy.id]);
+    assert.deepEqual(await posts(ids.owner, post.id), []);
   } finally {
     await db.close();
   }

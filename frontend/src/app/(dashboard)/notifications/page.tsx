@@ -1,10 +1,12 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
-import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface Notification {
@@ -71,9 +73,7 @@ export default function NotificationsPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-[#F4A573]" />
-        </div>
+        <LoadingState label="Loading notifications" />
       ) : notifications.length === 0 ? (
         <div className="text-center py-20 bg-white rounded-3xl border border-[#F0D5BA] p-8">
           <div className="w-16 h-16 rounded-full bg-[#FFE8D6] flex items-center justify-center mx-auto mb-4 border border-[#F0D5BA]">

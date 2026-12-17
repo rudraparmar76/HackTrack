@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { WorkspaceHeader, Completion, EmptyPanel } from "./workspace-ui";
@@ -260,7 +262,7 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
     [items, apiUrl, hackathonId, getToken, fetchChecklist, toast]
   );
 
-  if (loading) return <p className={styles.panel} role="status">Loading checklist…</p>;
+  if (loading) return <LoadingState label="Loading checklist" />;
 
   return (
     <section className={`${styles.panel} space-y-5`}>

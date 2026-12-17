@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/loading-state";
+
 import { discoveryPlatforms } from "@/lib/platforms";
 
 import { safeWebUrl } from "@/lib/urls";
@@ -226,7 +228,7 @@ function DiscoverContent() {
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [detectingLocation, setDetectingLocation] = useState(false);
 
-  const [authUser, setAuthUser] = useState(false);
+  const [authUser, setAuthUser] = useState<boolean | null>(null);
 
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -244,10 +246,19 @@ function DiscoverContent() {
   );
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setAuthUser(Boolean(data.user));
-
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
+      if (event === "SIGNED_OUT" && active) setAuthUser(false);
     });
+    supabase.auth.getUser().then(({ data }) => {
+      if (active) setAuthUser(Boolean(data.user));
+    }).catch(() => {
+      if (active) setAuthUser(false);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [supabase.auth]);
 
   /* ──── Sync state → URL params ──── */
@@ -587,7 +598,8 @@ function DiscoverContent() {
         {loadError ? (
           <div role="alert" className="py-12 text-center"><h2 className="font-bold">Couldn’t load hackathons</h2><p className="my-3">Your filters have been kept.</p><Button onClick={() => setRetry(n => n + 1)}>Try again</Button></div>
         ) : loading ? (
-          <div className={cardGrid}>
+          <div className={cardGrid} role="status">
+            <span className="sr-only">Loading hackathons…</span>
             {Array.from({ length: 8 }).map((_, i) => (
               <SkeletonCard key={i} />
             ))}
@@ -692,6 +704,7 @@ function DiscoverContent() {
     </>
   );
 
+  if (authUser === null) return <LoadingState fullPage label="Loading Discover" />;
   if (authUser) {
     return <DashboardShell><h1 className="text-3xl font-bold mb-6">Discover hackathons</h1>{PageContent}</DashboardShell>;
   }
@@ -789,13 +802,7 @@ function DiscoverContent() {
 
 export default function DiscoverPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "var(--bg-void)" }}>
-          <Loader2 className="w-8 h-8 animate-spin" style={{ color: "var(--purple-primary)" }} />
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingState fullPage label="Loading Discover" />}>
       <DiscoverContent />
     </Suspense>
   );
