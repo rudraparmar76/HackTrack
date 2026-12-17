@@ -22,6 +22,7 @@ test("refresh updates an existing listing and preserves sources after an incompl
       });
     }
     assert.equal(url.hostname, "db.example.test");
+    if (req.method === "GET" && url.pathname.endsWith("/public_hackathons")) return Response.json([...rows.values()]);
     assert.equal(req.method, "POST", "An incomplete provider inventory must not trigger stale closure");
     assert.equal(url.searchParams.get("on_conflict"), "source_url");
     for (const row of await req.json()) rows.set(row.source_url, row);

@@ -6,6 +6,7 @@ import { Resend } from "resend";
 import crypto from "crypto";
 import Groq from "groq-sdk";
 import { directListings, publicLink } from "./feeds";
+import { canonicalEvent, enrichListings, providerDetails } from "./overviews";
 import { indexedListings } from "./search";
 import { generateIdeas } from "./ideas";
 
@@ -353,19 +354,37 @@ app.post("/api/scrape", async (req, res) => {
     if (typeof url !== "string" || !url || url.length > 2048) return res.status(400).json({ error: "Enter an event URL" });
     if (!await withinBudget(user.id, "import")) return res.status(429).json({ error: "Import limit reached. Try again in ten minutes." });
 
-    // A pasted organizer URL can match a verified directory record. Never
-    // forward an arbitrary organizer domain to the browser or a search API.
-    const link = publicLink(url);
-    if (link && !/(^|\.)(devfolio\.co|devpost\.com|unstop\.com|dorahacks\.io)$/.test(new URL(link).hostname)) {
-      const data = await directoryEvent(link);
-      if (data) return res.json({ ...data, scrape_success: true });
-      return res.status(422).json({ error: "No matching event in Discover. Enter the details below or use a supported platform link." });
+    const raw = url.trim();
+    const link = canonicalEvent(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
+    if (!link) return res.status(422).json({ error: "Enter a public HTTPS event URL." });
+    const host = new URL(link).hostname;
+    const devfolio = /^https:\/\/[a-z0-9-]+\.devfolio\.co\/$/.test(link);
+    const devpost = /^https:\/\/[a-z0-9-]+\.devpost\.com\/$/.test(link);
+    const unstop = host === "unstop.com";
+    const browserSource = /(^|\.)(devfolio\.co|devpost\.com|unstop\.com|dorahacks\.io)$/.test(host);
+
+    // Organizer links are directory lookups only. New imports are limited to
+    // recognized provider event routes, never a general URL fetch.
+    if (!browserSource || devpost) {
+      const saved = await directoryEvent(link);
+      const canReadPage = devpost || ["internshala.com", "hack2skill.com", "ethglobal.com"].includes(host);
+      if (saved?.description && (saved.description.length > 60 || !canReadPage)) {
+        return res.json({ ...saved, scrape_success: true });
+      }
+      const details = await providerDetails(link).catch(() => undefined);
+      const related = details?.platform === "MLH" && details.source_url
+        ? await directoryEvent(details.source_url) : null;
+      const event = related || saved;
+      if (event || details?.name) {
+        const description = (event?.description?.length || 0) > (details?.description?.length || 0)
+          ? event?.description : details?.description;
+        return res.json({ ...details, ...event, description, scrape_success: true });
+      }
+      if (!browserSource) return res.status(422).json({ error: "No matching event found. Paste an event page from a supported platform or enter details below." });
     }
 
     const scraperUrl = process.env.SCRAPER_URL || "http://127.0.0.1:8000";
-    // Keep live imports for team sizes, resources and prizes. Some Devfolio
-    // pages are unavailable from the hosted browser even when their feed is up.
-    const devfolio = link && /^https:\/\/[a-z0-9-]+\.devfolio\.co\/(?:overview\/?)?$/.test(link);
+    const canUseDirectory = devfolio || devpost || unstop || host.endsWith("dorahacks.io");
     let response: Response | undefined;
     let data: { scrape_success?: boolean; description?: string } | undefined;
     try {
@@ -373,19 +392,23 @@ app.post("/api/scrape", async (req, res) => {
         method: "POST",
         redirect: "error",
         headers: scraperHeaders(),
-        body: JSON.stringify({ url }),
-        signal: AbortSignal.timeout(devfolio ? 25000 : 55000),
+        body: JSON.stringify({ url: link }),
+        signal: AbortSignal.timeout(canUseDirectory ? 28000 : 55000),
       });
       data = await response.json() as typeof data;
     } catch (error) {
-      if (!devfolio) throw error;
+      if (!canUseDirectory) throw error;
+    }
+    if (canUseDirectory && (!response?.ok || !data?.scrape_success || !data.description?.trim())) {
+      const event = await directoryEvent(link);
+      if (event?.description) return res.json({ ...event, scrape_success: true });
+      if (unstop) {
+        const details = await providerDetails(link).catch(() => undefined);
+        if (details?.name && details.description) return res.json({ ...details, scrape_success: true });
+      }
     }
     if (response?.status === 422) {
-      return res.status(422).json({ error: "Use an HTTPS event link from Devfolio, Devpost, Unstop or DoraHacks." });
-    }
-    if (devfolio && (!response?.ok || !data?.scrape_success || !data.description?.trim())) {
-      const event = await directoryEvent(new URL("/", link).href);
-      if (event?.platform === "Devfolio" && event.description) return res.json({ ...event, scrape_success: true });
+      return res.status(422).json({ error: "Paste a supported HTTPS hackathon page or enter the details below." });
     }
     if (response?.ok && data) return res.json(data);
     res.status(502).json({ error: "Import unavailable. You can enter the details manually." });
@@ -1313,6 +1336,13 @@ async function persistListings(hackathons: any[], completePlatforms: string[], b
   const refreshedPlatforms = new Set<string>();
 
   const rows = new Map<string, Record<string, any>>();
+  const platforms = [...new Set(hackathons.map(h => h.platform).filter(Boolean))];
+  if (platforms.length) {
+    const { data, error } = await supabase.from("public_hackathons")
+      .select("source_url,description").in("platform", platforms).eq("status", "open").eq("is_public", true);
+    if (error) throw error;
+    await enrichListings(hackathons, new Map((data || []).map(h => [h.source_url, h.description || ""])));
+  }
   for (const h of hackathons) {
     const registrationDeadline = h.registration_deadline || null;
     const endDate = h.end_date || null;

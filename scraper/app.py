@@ -387,6 +387,12 @@ EXTRACT_SCRIPT = """() => {
         } catch {}
     }
 
+    if (location.hostname.endsWith('.devpost.com')) {
+        const sections = ['challenge-description', 'challenge-requirements']
+            .map(id => document.getElementById(id)?.innerText.trim()).filter(Boolean);
+        if (sections.length) details.description = sections.join('\\n');
+    }
+
     // For Devpost: extract themes from tag links
     const themes = [];
     document.querySelectorAll('a[href*="themes"]').forEach(a => {
@@ -431,7 +437,7 @@ EXTRACT_SCRIPT = """() => {
         ...details,
         name: String(details.name || event.name || name).slice(0, 200),
         startDate: details.startDate || event.startDate, endDate: details.endDate || event.endDate,
-        description: String(details.description || event.description || description).slice(0, 2000),
+        description: String(details.description || event.description || description).slice(0, 50000),
         banner_url: typeof details.banner === 'string' ? details.banner : banner,
         bodyText: bodyText.substring(0, 30000),
         themes: themes,
@@ -536,6 +542,8 @@ async def scrape_with_playwright(url: str, platform: str) -> dict:
             if data.get("prize"):
                 extracted["prize_pool"] = data["prize"]
             if len(body_text.strip()) < 25:
+                return {"scrape_success": False}
+            if re.search(r"performing security verification|verify you are human|checking your browser", body_text[:500], re.I):
                 return {"scrape_success": False}
             if name.strip().lower() in {"just a moment...", "access denied", "page not found", "403 forbidden", "404 not found"}:
                 return {"scrape_success": False}
@@ -895,6 +903,17 @@ def devfolio_description(row):
     return body
 
 
+def devpost_details(row):
+    # The listing feed usually contains only facts, not the organizer's prose.
+    # Never present the location alone as a complete description.
+    overview = plain_text(row.get("description") or row.get("overview"))
+    themes = ", ".join(t["name"] for t in row.get("themes", []) if t.get("name"))
+    facts = [("Organized by", row.get("organization_name")), ("Themes", themes),
+             ("Location", (row.get("displayed_location") or {}).get("location")),
+             ("Submission period", row.get("submission_period_dates"))]
+    return "\n".join(([overview] if overview else []) + [f"{label}: {value}" for label, value in facts if value])
+
+
 def feed_event(platform, row):
     item = {}
     if platform == "Devfolio":
@@ -908,7 +927,7 @@ def feed_event(platform, row):
         dates = (row.get("submission_period_dates") or "").split(" - ")
         item.update(name=row.get("title"), source_url=row.get("url"), banner_url=row.get("thumbnail_url"),
                     end_date=parse_any_date(dates[-1]), submission_deadline=parse_any_date(dates[-1]), prize_pool=plain_text(row.get("prize_amount")),
-                    description=(row.get("displayed_location") or {}).get("location"),
+                    description=devpost_details(row),
                     tags=[theme["name"] for theme in row.get("themes", []) if theme.get("name")])
     else:
         settings = row.get("regnRequirements") or {}
@@ -920,15 +939,23 @@ def feed_event(platform, row):
     for field in ("start_date", "end_date", "registration_deadline", "submission_deadline"):
         item[field] = parse_any_date((item.get(field) or "")[:10])
     item["banner_url"] = urljoin(item["source_url"], item["banner_url"]) if item.get("banner_url") else ""
-    if platform != "Devfolio":
-        item["description"] = (item.get("description") or "").strip()[:1500]
+    item["description"] = (item.get("description") or "").strip()[:50000]
     return CrawledHackathon(platform=platform, **item).model_dump()
 
 
 async def source_details(context, url, platform):
     parsed = urlparse(url)
     if platform == "Unstop":
-        match = re.search(r"-(\d+)/?$", parsed.path)
+        if parsed.hostname in {"www.unstop.com", "unstop.com"} and re.fullmatch(r"/o/[\w-]+/?", parsed.path):
+            response = await context.request.get(url, max_redirects=0, timeout=5000)
+            try:
+                final = urljoin(url, response.headers.get("location", ""))
+                if detect_platform(final) != "Unstop":
+                    return {}
+                parsed = urlparse(final)
+            finally:
+                await response.dispose()
+        match = re.search(r"[-/](\d+)/?$", parsed.path)
         if not match:
             return {}
         response = await context.request.get("https://unstop.com/api/public/competition/" + match[1],

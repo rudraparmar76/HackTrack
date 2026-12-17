@@ -47,6 +47,18 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(app.devfolio_description({"desc": "[Contact](mailto:hello@example.test) [Demo](url)"}),
                          "Contact Demo")
 
+    def test_other_feed_overviews(self):
+        body = "Long organizer details. " * 170 + "Final eligibility requirements."
+        event = app.feed_event("Unstop", {"title": "Demo", "details": "<p>" + body + "</p>",
+                                         "public_url": "hackathons/demo-42"})
+        self.assertEqual(event["description"], body)
+        event = app.feed_event("DevPost", {"title": "Demo", "url": "https://demo.devpost.com/",
+            "displayed_location": {"location": "Online"}, "themes": [{"name": "Education"}],
+            "organization_name": "Example", "description": body})
+        self.assertIn("Final eligibility requirements.", event["description"])
+        self.assertIn("Themes: Education", event["description"])
+        self.assertIn("Organized by: Example", event["description"])
+
     def test_devfolio_dates(self):
         row = app.feed_event("Devfolio", {"_source": {"name": "Demo", "slug": "demo",
             "starts_at": "2027-01-02T04:30:00Z", "hackathon_setting": {"reg_ends_at": "2026-12-05T18:29:00Z"}}})

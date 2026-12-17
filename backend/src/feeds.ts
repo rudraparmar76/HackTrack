@@ -95,7 +95,9 @@ export function parseEth(html: string): Listing[] {
       return list.filter(h => h.type === "hackathon" && h.status === "future" && /^[\w-]+$/.test(h.slug))
         .map(h => event("ETHGlobal", h.name, "https://ethglobal.com/events/" + h.slug, {
           start_date: h.startTime, end_date: h.endTime, registration_deadline: h.signupDeadline || undefined,
-          description: [h.city?.name, h.city?.country?.name, h.tagline].filter(Boolean).join(" · "),
+          description: [h.tagline, [h.city?.name, h.city?.country?.name, h.medium === "physical" ? "In person" : h.medium]
+            .filter(Boolean).join(" · "), h.startTime && h.endTime && `Event dates: ${h.startTime.slice(0, 10)} – ${h.endTime.slice(0, 10)}`]
+            .filter(Boolean).join("\n"),
           tags: ["Web3", h.medium === "physical" ? "In person" : "Online"],
         }));
     }
@@ -116,6 +118,8 @@ export function parseHack2Skill(json: string): Listing[] {
     .map((h: any) => event("Hack2Skill", h.title, "https://hack2skill.com/event/" + h.eventUrl + "/", {
       banner_url: publicLink(h.thumbnail), registration_deadline: h.registrationEnd,
       submission_deadline: h.submissionEnd && h.submissionEnd >= h.registrationEnd ? h.submissionEnd : undefined,
+      description: [h.ticket, h.mode, h.participation].filter(Boolean).join(" · ") +
+        (h.registrationStart && h.registrationEnd ? `\nRegistration: ${h.registrationStart.slice(0, 10)} – ${h.registrationEnd.slice(0, 10)}` : ""),
       tags: [h.ticket, h.mode, h.participation].filter(Boolean),
     }));
 }

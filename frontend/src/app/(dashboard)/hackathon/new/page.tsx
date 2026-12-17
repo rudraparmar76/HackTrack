@@ -71,7 +71,7 @@ export default function NewHackathonPage() {
       const res = await fetch(`${apiUrl}/api/scrape`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url: url.trim() }),
       });
       const data: ScrapedData & { error?: string } = await res.json();
       if (!res.ok || !data.scrape_success) throw new Error(data.error || "Could not read this event. You can enter its details below.");
@@ -211,7 +211,16 @@ export default function NewHackathonPage() {
       <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleScrape(); }}>
         <WorkspaceHeader icon={Link2} title="Import from a link" subtitle="Paste the event page to fill in the details below." />
         <div className="flex flex-wrap gap-3">
-          <input aria-label="Hackathon URL" type="url" className={`${styles.field} flex-[1_1_18rem]`} placeholder="https://…" value={url}
+          <input aria-label="Hackathon URL" type="text" inputMode="url" autoComplete="url"
+            onPaste={event => {
+              const pasted = event.clipboardData.getData("text").trim();
+              if (pasted && !/\s/.test(pasted) && (event.currentTarget.selectionEnd ?? 0) - (event.currentTarget.selectionStart ?? 0) === url.length) {
+                event.preventDefault();
+                setUrl(pasted.replace(/^(?:https?:\/\/)?(?=[\w.-]+\.)/i, "https://"));
+                setScraped(false);
+                setImportError("");
+              }
+            }} className={`${styles.field} flex-[1_1_18rem]`} placeholder="https://…" value={url}
             disabled={scraping} onChange={e => { setUrl(e.target.value); setScraped(false); setImportError(""); }} />
           <button className={styles.secondary} disabled={!safeWebUrl(url) || scraping || saving}>{scraping ? "Importing…" : "Import details"}</button>
         </div>
