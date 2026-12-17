@@ -68,6 +68,28 @@ async def main():
             await page.keyboard.press("Enter")
             await page.get_by_text("No hackathons found").wait_for()
             assert await page.get_by_role("textbox", name="Search hackathons").count() == 1
+            # Exercise the browser permission gate with synthetic coordinates only.
+            near = page.get_by_role("button", name="Near me")
+            city = page.get_by_role("combobox", name="City", exact=True)
+            assert await page.evaluate("document.featurePolicy.allowsFeature('geolocation')")
+            assert not await page.evaluate("document.featurePolicy.allowsFeature('camera')")
+            await page.context.grant_permissions([], origin=origin)
+            await near.click()
+            await page.get_by_text("Location is blocked.", exact=False).wait_for(timeout=5000)
+            assert await city.input_value() == ""
+            await page.context.grant_permissions(["geolocation"], origin=origin)
+            await page.context.set_geolocation({"latitude": 23.02253, "longitude": 72.57136})
+            async with page.expect_request(lambda req: "/api/public/hackathons?" in req.url and "search=Ahmedabad" in req.url):
+                await near.click()
+            assert await city.input_value() == "Ahmedabad"
+            await page.wait_for_url("**/discover?city=Ahmedabad")
+            await page.context.set_geolocation({"latitude": 0, "longitude": 0})
+            await near.click()
+            await page.get_by_text("No listed city", exact=False).wait_for(timeout=5000)
+            assert await city.input_value() == "Ahmedabad"
+            await city.select_option("")
+            await page.wait_for_url("**/discover")
+            await page.context.clear_permissions()
             menu = page.get_by_role("button", name="Navigation menu")
             await menu.click()
             assert await menu.get_attribute("aria-expanded") == "true"
@@ -134,8 +156,10 @@ async def main():
             assert "no-store" in response.headers["cache-control"]
             second = await page.request.get(origin)
             assert second.headers["content-security-policy"] != policy
+            skip = page.get_by_role("link", name="Skip to main content")
+            await skip.wait_for()
             await page.keyboard.press("Tab")
-            assert await page.locator(":focus").inner_text() == "Skip to main content"
+            assert await skip.evaluate("el => document.activeElement === el")
             footer = page.get_by_role("navigation", name="Footer")
             links = footer.get_by_role("link")
             assert await links.count() == 4
@@ -149,7 +173,7 @@ async def main():
             await page.keyboard.press("Tab")
             assert await links.nth(1).evaluate("a => document.activeElement === a")
             await browser.close()
-            print("Passed mobile discovery, keyboard retry, menu, viewport and skip-link checks.")
+            print("Passed location permissions, city detection, mobile discovery, keyboard retry, menu, viewport and skip-link checks.")
     finally:
         server.terminate()
         server.wait(timeout=15)

@@ -2,6 +2,7 @@
 
 import LoadingState from "@/components/loading-state";
 
+import { CITY_GROUPS, nearestCity } from "@/lib/discovery-cities";
 import { discoveryPlatforms } from "@/lib/platforms";
 
 import { safeWebUrl } from "@/lib/urls";
@@ -76,20 +77,6 @@ const SORT_OPTIONS = [
   { value: "newest", label: "Newest First" },
   { value: "deadline", label: "Deadline (Soonest)" },
   { value: "prize", label: "Prize Pool" },
-];
-
-/* ──── Grouped city list ──── */
-const CITY_GROUPS: { label: string; cities: string[] }[] = [
-  { label: "Maharashtra", cities: ["Mumbai", "Pune", "Nagpur", "Nashik"] },
-  { label: "Karnataka", cities: ["Bangalore", "Mysuru", "Hubli", "Mangalore"] },
-  { label: "Delhi NCR", cities: ["Delhi", "Noida", "Gurugram", "Faridabad"] },
-  { label: "Tamil Nadu", cities: ["Chennai", "Coimbatore", "Madurai", "Trichy"] },
-  { label: "Telangana", cities: ["Hyderabad", "Warangal"] },
-  { label: "West Bengal", cities: ["Kolkata"] },
-  { label: "Gujarat", cities: ["Ahmedabad", "Surat", "Vadodara", "Rajkot"] },
-  { label: "Rajasthan", cities: ["Jaipur", "Udaipur", "Jodhpur"] },
-  { label: "Other Cities", cities: ["Lucknow", "Chandigarh", "Bhopal", "Indore", "Kochi", "Goa", "Patna", "Bhubaneswar", "Guwahati", "Dehradun"] },
-  { label: "International", cities: ["San Francisco", "New York", "London", "Singapore", "Dubai", "Berlin", "Toronto", "Tokyo", "Sydney"] },
 ];
 
 const cardGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-5";
@@ -226,6 +213,7 @@ function DiscoverContent() {
   });
   const [loading, setLoading] = useState(true);
   const [trackingId, setTrackingId] = useState<string | null>(null);
+  const [locationMessage, setLocationMessage] = useState("");
   const [detectingLocation, setDetectingLocation] = useState(false);
 
   const [authUser, setAuthUser] = useState<boolean | null>(null);
@@ -333,50 +321,40 @@ function DiscoverContent() {
   }, [fetchHackathons, retry]);
 
   /* ──── Near Me geolocation ──── */
-  const detectLocation = async () => {
+  function detectLocation() {
     if (!navigator.geolocation) {
-      toast({ title: "Location unavailable", description: "Your browser doesn't support geolocation.", variant: "destructive" });
+      setLocationMessage("Location isn’t available in this browser. Choose a city from the list.");
       return;
     }
 
+    setLocationMessage("");
     setDetectingLocation(true);
     navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`,
-            { headers: { "Accept-Language": "en" } }
-          );
-          const data = await res.json();
-          const detectedCity =
-            data.address?.city ||
-            data.address?.town ||
-            data.address?.county ||
-            data.address?.state_district ||
-            "";
-
-          if (detectedCity) {
-            setCity(detectedCity);
-            setPage(1);
-            syncUrl({ city: detectedCity, page: 1 });
-            toast({ title: `📍 Location detected`, description: `Showing hackathons near ${detectedCity}` });
-          } else {
-            toast({ title: "Location unavailable", description: "Couldn't determine your city.", variant: "destructive" });
-          }
-        } catch {
-          toast({ title: "Location unavailable", description: "Reverse geocoding failed.", variant: "destructive" });
-        } finally {
-          setDetectingLocation(false);
+      ({ coords }) => {
+        setDetectingLocation(false);
+        const detectedCity = nearestCity(coords);
+        if (!detectedCity) {
+          setLocationMessage("No listed city is within 50 km. Choose a city or search by place name.");
+          return;
+        }
+        setCity(detectedCity);
+        setPage(1);
+        syncUrl({ city: detectedCity, page: 1 });
+        setLocationMessage(`Nearest listed city: ${detectedCity}. Showing events that mention this city.`);
+      },
+      error => {
+        setDetectingLocation(false);
+        if (error.code === 1) {
+          setLocationMessage("Location is blocked. Allow Location in your browser’s site settings and try again, or choose a city.");
+        } else if (error.code === 3) {
+          setLocationMessage("Location timed out. Try again or choose a city.");
+        } else {
+          setLocationMessage("Couldn’t find your location. Check your device’s location services or choose a city.");
         }
       },
-      () => {
-        toast({ title: "Location unavailable", description: "Permission denied or location error.", variant: "destructive" });
-        setDetectingLocation(false);
-      },
-      { timeout: 10000 }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
     );
-  };
+  }
 
   const handleTrack = async (hackathon: PublicHackathon) => {
     const {
@@ -447,9 +425,10 @@ function DiscoverContent() {
             <div className="flex w-full flex-wrap gap-3 sm:w-auto sm:items-center">
               {/* City filter */}
               <div className="w-full sm:w-auto">
-                <select aria-label="City"
+                <select aria-label="City" disabled={detectingLocation}
                   value={city}
                   onChange={(e) => {
+                    setLocationMessage("");
                     setCity(e.target.value);
                     setPage(1);
                     syncUrl({ city: e.target.value, page: 1 });
@@ -459,7 +438,7 @@ function DiscoverContent() {
                   <option value="">All Cities</option>
                   {CITY_GROUPS.map((group) => (
                     <optgroup key={group.label} label={group.label} className="bg-white text-[#1B3A47]">
-                      {group.cities.map((c) => (
+                      {group.cities.map(([c]) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
@@ -471,9 +450,10 @@ function DiscoverContent() {
 
               {/* Near Me button */}
               <button
+                title="Find the nearest listed city within 50 km. Your coordinates stay on this device."
                 onClick={detectLocation}
                 disabled={detectingLocation}
-                className="w-full sm:w-auto h-11 px-5 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-sans font-bold text-sm shadow-warm-sm inline-flex items-center justify-center gap-2 transition-all focus:outline-none"
+                className="w-full sm:w-auto h-11 px-5 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-sans font-bold text-sm shadow-warm-sm inline-flex items-center justify-center gap-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165e70]"
               >
                 {detectingLocation ? (
                   <>
@@ -543,6 +523,9 @@ function DiscoverContent() {
             </div>
           </div>
 
+          {locationMessage && (
+            <p role="status" className="text-sm font-medium text-[#1B3A47]">{locationMessage}</p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Active filter pills */}
             {(city || (platform !== "all")) && (
@@ -552,8 +535,9 @@ function DiscoverContent() {
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#9DB67A]/15 border border-[#9DB67A]/30 text-[#1B3A47] text-xs font-bold">
                     <MapPin className="w-3 h-3 text-[#9DB67A]" />
                     {city}
-                    <button aria-label="Remove city filter"
+                    <button aria-label="Remove city filter" disabled={detectingLocation}
                       onClick={() => {
+                        setLocationMessage("");
                         setCity("");
                         setPage(1);
                         syncUrl({ city: "", page: 1 });
