@@ -4,7 +4,7 @@ const { PGlite } = require("@electric-sql/pglite");
 const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { directListings, publicLink, validDate, current } = require("../dist/feeds.js");
-const { indexedListings, tagChanges } = require("../dist/search.js");
+const { indexedListings, tagChanges, deadline } = require("../dist/search.js");
 const now = new Date("2026-12-17T00:00:00Z");
 
 test("direct feeds reject unsafe links, deduplicate, exclude conferences and tolerate missing sources", async t => {
@@ -47,6 +47,14 @@ test("free integrations default off, require a DB reservation and stay inside ba
   t.mock.method(global, "fetch", async (url, opts) => {
     const host = new URL(url).hostname;
     if (url.endsWith("/credit-usage")) return Response.json({ success: true, data: { remainingCredits: credits, planCredits: 1000 } });
+    if (host === "api.fetch.tinyfish.ai") {
+      const { urls } = JSON.parse(opts.body);
+      assert.deepEqual(urls, ["https://dorahacks.io/hackathon/conf/detail"]);
+      return Response.json({ results: [
+        { url: urls[0], final_url: "https://example.org", text: "Register by 2027-03-01" },
+        { url: "https://untrusted.org/", final_url: "https://untrusted.org/", text: "Register by 2027-04-01" },
+      ] });
+    }
     searches++;
     if (host === "api.firecrawl.dev") {
       const body = JSON.parse(opts.body);
@@ -55,6 +63,7 @@ test("free integrations default off, require a DB reservation and stay inside ba
       return Response.json({ success: true, data: { web: [] } });
     }
     assert.equal(host,"api.search.tinyfish.ai");
+    assert.ok(new URL(url).searchParams.get("include_domains"));
     return Response.json({ results: [
       hit, hit, { ...hit, url: "https://dorahacks.io.evil.org/hackathon/demo" },
       { ...hit, url: "https://dorahacks.io/hackathon/past", snippet:"Apply by December 10, 2026" },
@@ -73,6 +82,10 @@ test("free integrations default off, require a DB reservation and stay inside ba
   assert.equal((await indexedListings("firecrawl", db, now)).requests, 2);
   const tiny = await indexedListings("tinyfish", db, now);
   assert.equal(searches, 9);
+  assert.equal(tiny.pages_requested, 1);
+  assert.equal(tiny.pages_unavailable, 1);
+  assert.equal(tiny.skipped.missing_deadline, 1);
+  assert.equal(tiny.skipped.expired, 1);
   assert.equal(tiny.listings.length, 1);
   assert.equal(tiny.listings[0].registration_deadline, "2027-01-08");
   process.env.DISCOVERY_GROQ_FREE_ONLY = "true";
@@ -128,4 +141,43 @@ test("hybrid migration is repeatable, locks quotas to service role and closes ex
     assert.equal(await scalar("select claim_discovery_interval('tinyfish')"),true);
     assert.equal(await scalar("select claim_discovery_interval('unknown')"),false);
   } finally { await db.close(); }
+});
+
+test("dates must be explicit, possible and unambiguous", () => {
+  for (const text of ["Registration ends on 8th January, 2027", "Last date to register: 08-Jan-2027",
+    "**Application deadline** | Jan 8th, 2027", "Applications close on 2027-01-08"]) {
+    assert.equal(deadline(text), "2027-01-08");
+  }
+  for (const text of ["Register by Feb 29, 2027", "Apply by Janfoo 8, 2027",
+    "Published 2027-01-08", "Register by Jan 8", "Applications open Jan 8, 2027",
+    "Register by 2027-01-08. Apply by 2027-01-09."]) assert.equal(deadline(text), undefined);
+});
+
+test("TinyFetch reads at most one canonical URL per site and uses only matching pages", async t => {
+  process.env.TINYFISH_API_KEY = "unit-test";
+  process.env.TINYFISH_FREE_ONLY = "true";
+  delete process.env.DISCOVERY_GROQ_FREE_ONLY;
+  const db = { rpc: async () => ({ data: true }) };
+  let batches = 0;
+  t.mock.method(global, "fetch", async (url, opts) => {
+    if (new URL(url).hostname === "api.search.tinyfish.ai") {
+      if (new URL(url).searchParams.get("include_domains") !== "hackerearth.com") return Response.json({ results: [] });
+      return Response.json({ results: ["spring", "summer"].map(name => ({
+        title: name + " Hackathon", snippet: "Applications welcome",
+        url: "https://www.hackerearth.com/challenges/hackathon/" + name + "/?tracking=ref",
+      })) });
+    }
+    assert.equal(url, "https://api.fetch.tinyfish.ai");
+    batches++;
+    const { urls } = JSON.parse(opts.body);
+    assert.deepEqual(urls, ["https://www.hackerearth.com/challenges/hackathon/spring/"]);
+    return Response.json({ results: [{ url: urls[0], final_url: urls[0], text: "Registration deadline: 25th March 2027" }] });
+  });
+  const result = await indexedListings("tinyfish", db, now);
+  assert.equal(batches, 1);
+  assert.equal(result.requests, 7);
+  assert.equal(result.pages_requested, 1);
+  assert.equal(result.listings.length, 1);
+  assert.equal(result.listings[0].registration_deadline, "2027-03-25");
+  assert.equal(result.skipped.missing_deadline, 1);
 });
