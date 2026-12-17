@@ -27,7 +27,7 @@ export default function Footer() {
         <div className="footer-col">
           <h2 className="footer-col-header">Event sources</h2>
           <ul className="footer-stats">
-            {["Devfolio", "Devpost", "Unstop"].map(source => (
+            {["Devfolio", "DevPost", "Unstop", "MLH", "Hack Club", "ETHGlobal", "Hack2Skill"].map(source => (
               <li key={source} className="footer-stat-line">{source}</li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import { discoveryPlatforms } from "@/lib/platforms";
 import { safeWebUrl } from "@/lib/urls";
 
 import { useState } from "react";
@@ -228,7 +229,7 @@ export default function NewHackathonPage() {
                   <label>Platform
                     <select className={styles.field} value={platform} onChange={e => setPlatform(e.target.value)}>
                       <option value="">Choose a platform</option>
-                      {["Devfolio", "Unstop", "Devpost", "DoraHacks", "Other"].map(p => <option key={p}>{p}</option>)}
+                      {[...discoveryPlatforms.map(p => p === "DevPost" ? "Devpost" : p), "Other"].map(p => <option key={p}>{p}</option>)}
                     </select>
                   </label>
                   <label>Status

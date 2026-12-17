@@ -1,5 +1,7 @@
 "use client";
 
+import { discoveryPlatforms } from "@/lib/platforms";
+
 import { safeWebUrl } from "@/lib/urls";
 
 import { useEffect, useState, useCallback, Suspense } from "react";
@@ -65,10 +67,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 const PLATFORM_OPTIONS = [
   { value: "all", label: "All Platforms" },
-  { value: "devfolio", label: "Devfolio" },
-  { value: "devpost", label: "DevPost" },
-  { value: "unstop", label: "Unstop" },
-  { value: "dorahacks", label: "DoraHacks" },
+  ...discoveryPlatforms.map(label => ({ label, value: label.toLowerCase() })),
 ];
 
 const SORT_OPTIONS = [
@@ -489,7 +488,7 @@ function DiscoverContent() {
                   }}
                 >
                   <SelectTrigger aria-label="Filter by platform"
-                    className="w-full sm:w-[160px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
+                    className="w-full sm:w-[174px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
                   >
                     <div className="flex items-center gap-2">
                       <Filter className="w-3.5 h-3.5 text-[#915325] hidden sm:block" />

@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import crypto from "crypto";
 import Groq from "groq-sdk";
+import { directListings, publicLink } from "./feeds";
+import { indexedListings } from "./search";
 import { generateIdeas } from "./ideas";
 
 dotenv.config();
@@ -342,6 +344,18 @@ app.post("/api/scrape", async (req, res) => {
     const { url } = req.body;
     if (typeof url !== "string" || !url || url.length > 2048) return res.status(400).json({ error: "Enter an event URL" });
     if (!await withinBudget(user.id, "import")) return res.status(429).json({ error: "Import limit reached. Try again in ten minutes." });
+
+    // A pasted organizer URL can match a verified directory record. Never
+    // forward an arbitrary organizer domain to the browser or a search API.
+    const link = publicLink(url);
+    if (link && !/(^|\.)(devfolio\.co|devpost\.com|unstop\.com|dorahacks\.io)$/.test(new URL(link).hostname)) {
+      const { data, error } = await supabase.from("public_hackathons")
+        .select("name,platform,banner_url,description,start_date,end_date,registration_deadline,submission_deadline,prize_pool")
+        .eq("is_public", true).eq("status", "open").eq("source_url", link).maybeSingle();
+      if (error) throw error;
+      if (data) return res.json({ ...data, scrape_success: true });
+      return res.status(422).json({ error: "No matching event in Discover. Enter the details below or use a supported platform link." });
+    }
 
     const scraperUrl = process.env.SCRAPER_URL || "http://127.0.0.1:8000";
     const response = await fetch(`${scraperUrl}/scrape`, {
@@ -1276,128 +1290,153 @@ app.all("/api/cron/scrape-hackathons", async (req, res) => {
     const crawlData: any = await response.json();
     const hackathons = crawlData.hackathons;
     if (!Array.isArray(hackathons) || !hackathons.length) throw new Error("No listings returned");
-    const staleDaysRaw = parseInt(process.env.PUBLIC_HACKATHON_STALE_DAYS || "3", 10);
-    const staleDays = Number.isFinite(staleDaysRaw) && staleDaysRaw > 0 ? staleDaysRaw : 3;
-    const staleBeforeIso = new Date(Date.now() - staleDays * 24 * 60 * 60 * 1000).toISOString();
-
-    let upserted = 0;
-    let failed = 0;
-    let cleanupCandidates = 0;
-    let cleanupClosed = 0;
-    let cleanupStatus: "completed" | "skipped" | "failed" = "completed";
-    let cleanupReason = "";
-    const refreshedSources = new Set<string>();
-    const refreshedPlatforms = new Set<string>();
-
-    const rows = new Map<string, Record<string, any>>();
-    for (const h of hackathons) {
-      const registrationDeadline = h.registration_deadline || null;
-      const endDate = h.end_date || null;
-
-      if (!h.name || !h.source_url || !h.platform) { failed++; continue; }
-
-      const row: Record<string, any> = {
-        name: h.name,
-        platform: h.platform || null,
-        banner_url: h.banner_url || null,
-        description: h.description || null,
-        start_date: h.start_date || null,
-        end_date: endDate,
-        registration_deadline: registrationDeadline,
-        submission_deadline: h.submission_deadline || null,
-        prize_pool: h.prize_pool || null,
-        tags: [...new Set(h.tags || [])].filter(Boolean),
-        source_url: h.source_url,
-        status: derivePublicHackathonStatus(h.status, registrationDeadline, endDate),
-        is_public: true,
-        scraped_at: new Date().toISOString(),
-      };
-
-      rows.set(h.source_url, row);
-    }
-    const events = [...rows.values()];
-    for (let i = 0; i < events.length; i += 100) {
-      const batch = events.slice(i, i + 100);
-      const { error } = await supabase.from("public_hackathons").upsert(batch, { onConflict: "source_url" });
-      if (error) {
-        failed += batch.length;
-        console.error("Discovery write failed", error.code);
-        continue;
-      }
-      for (const row of batch) {
-        refreshedSources.add(row.source_url);
-        if (crawlData.complete_platforms?.includes(row.platform)) refreshedPlatforms.add(row.platform);
-      }
-      upserted += batch.length;
-    }
-
-    // Close stale rows that are still marked open but were not seen in recent successful crawls.
-    if (failed || refreshedSources.size === 0 || refreshedPlatforms.size === 0) {
-      cleanupStatus = "skipped";
-      cleanupReason = "incomplete-refresh";
-    } else {
-      const { data: staleOpenRows, error: staleFetchError } = await supabase
-        .from("public_hackathons")
-        .select("id, source_url")
-        .eq("is_public", true)
-        .eq("status", "open")
-        .in("platform", [...refreshedPlatforms])
-        .lt("scraped_at", staleBeforeIso)
-        .limit(5000);
-
-      if (staleFetchError) {
-        cleanupStatus = "failed";
-        cleanupReason = staleFetchError.message;
-        console.error("Cleanup fetch failed:", staleFetchError.message);
-      } else {
-        const staleIds = (staleOpenRows || [])
-          .filter((row: any) => row.source_url && !refreshedSources.has(row.source_url))
-          .map((row: any) => row.id as string);
-
-        cleanupCandidates = staleIds.length;
-
-        if (staleIds.length > 0) {
-          const { error: closeError } = await supabase
-            .from("public_hackathons")
-            .update({ status: "closed" })
-            .lt("scraped_at", staleBeforeIso)
-            .in("id", staleIds);
-
-          if (closeError) {
-            cleanupStatus = "failed";
-            cleanupReason = closeError.message;
-            console.error("Cleanup close failed:", closeError.message);
-          } else {
-            cleanupClosed = staleIds.length;
-          }
-        }
-      }
-    }
-
-    const ok = !failed && cleanupStatus !== "failed" && !Object.values(crawlData.by_platform || {}).includes(0);
-    res.status(ok ? 200 : 503).json({
-      ok,
-      job: "scrape-hackathons",
-      result: {
-        crawled: hackathons.length,
-        upserted,
-        failed,
-        by_platform: crawlData.by_platform || {},
-        cleanup: {
-          status: cleanupStatus,
-          reason: cleanupReason || null,
-          stale_days: staleDays,
-          candidates: cleanupCandidates,
-          closed: cleanupClosed,
-        },
-      },
-      timestamp: new Date().toISOString(),
-    });
+    const output = await persistListings(hackathons, crawlData.complete_platforms || [], crawlData.by_platform || {});
+    res.status(output.ok ? 200 : 503).json({ job: "scrape-hackathons", ...output });
   } catch (error: any) {
     console.error("Cron scrape-hackathons failed");
     res.status(500).json({ ok: false, job: "scrape-hackathons", error: "Unknown error" });
   }
 });
+
+// Direct and optional indexed jobs run separately. A search failure never
+// prevents trusted feeds from refreshing or triggers stale-listing cleanup.
+for (const source of ["direct", "firecrawl", "tinyfish"] as const) {
+  const job = "discover-" + source;
+  app.post("/api/cron/" + job, async (req, res) => {
+    if (!isCronAuthorized(req)) return res.status(401).json({ error: "Unauthorized cron request" });
+    try {
+      const result = source === "direct" ? await directListings() : await indexedListings(source, supabase);
+      const { listings, ...report } = result;
+      const failures = "failures" in result ? result.failures.length : result.failed;
+      const byPlatform: Record<string, number> = {};
+      for (const h of listings) byPlatform[h.platform] = (byPlatform[h.platform] || 0) + 1;
+      const output = await persistListings(listings, [], byPlatform);
+      const ok = output.ok && !failures;
+      return res.status(ok ? 200 : 503).json({ job, ...output, ok, report });
+    } catch {
+      return res.status(503).json({ job, ok: false, error: "Discovery unavailable" });
+    }
+  });
+}
+
+async function persistListings(hackathons: any[], completePlatforms: string[], byPlatform: Record<string, number>) {
+  const staleDaysRaw = parseInt(process.env.PUBLIC_HACKATHON_STALE_DAYS || "3", 10);
+  const staleDays = Number.isFinite(staleDaysRaw) && staleDaysRaw > 0 ? staleDaysRaw : 3;
+  const staleBeforeIso = new Date(Date.now() - staleDays * 24 * 60 * 60 * 1000).toISOString();
+
+  let upserted = 0;
+  let failed = 0;
+  let cleanupCandidates = 0;
+  let cleanupClosed = 0;
+  let cleanupStatus: "completed" | "skipped" | "failed" = "completed";
+  let cleanupReason = "";
+  const refreshedSources = new Set<string>();
+  const refreshedPlatforms = new Set<string>();
+
+  const rows = new Map<string, Record<string, any>>();
+  for (const h of hackathons) {
+    const registrationDeadline = h.registration_deadline || null;
+    const endDate = h.end_date || null;
+
+    if (!h.name || !h.source_url || !h.platform) { failed++; continue; }
+
+    const row: Record<string, any> = {
+      name: h.name,
+      platform: h.platform || null,
+      banner_url: h.banner_url || null,
+      description: h.description || null,
+      start_date: h.start_date || null,
+      end_date: endDate,
+      registration_deadline: registrationDeadline,
+      submission_deadline: h.submission_deadline || null,
+      prize_pool: h.prize_pool || null,
+      tags: [...new Set(h.tags || [])].filter(Boolean),
+      source_url: h.source_url,
+      status: derivePublicHackathonStatus(h.status, registrationDeadline, endDate),
+      is_public: true,
+      scraped_at: new Date().toISOString(),
+    };
+
+    rows.set(h.source_url, row);
+  }
+  const events = [...rows.values()];
+  for (let i = 0; i < events.length; i += 100) {
+    const batch = events.slice(i, i + 100);
+    const { error } = await supabase.from("public_hackathons").upsert(batch, { onConflict: "source_url" });
+    if (error) {
+      failed += batch.length;
+      console.error("Discovery write failed", error.code);
+      continue;
+    }
+    for (const row of batch) {
+      refreshedSources.add(row.source_url);
+      if (completePlatforms.includes(row.platform)) refreshedPlatforms.add(row.platform);
+    }
+    upserted += batch.length;
+  }
+
+  // Close stale rows that are still marked open but were not seen in recent successful crawls.
+  if (failed || refreshedSources.size === 0 || refreshedPlatforms.size === 0) {
+    cleanupStatus = "skipped";
+    cleanupReason = "incomplete-refresh";
+  } else {
+    const { data: staleOpenRows, error: staleFetchError } = await supabase
+      .from("public_hackathons")
+      .select("id, source_url")
+      .eq("is_public", true)
+      .eq("status", "open")
+      .in("platform", [...refreshedPlatforms])
+      .lt("scraped_at", staleBeforeIso)
+      .limit(5000);
+
+    if (staleFetchError) {
+      cleanupStatus = "failed";
+      cleanupReason = staleFetchError.message;
+      console.error("Cleanup fetch failed:", staleFetchError.message);
+    } else {
+      const staleIds = (staleOpenRows || [])
+        .filter((row: any) => row.source_url && !refreshedSources.has(row.source_url))
+        .map((row: any) => row.id as string);
+
+      cleanupCandidates = staleIds.length;
+
+      if (staleIds.length > 0) {
+        const { error: closeError } = await supabase
+          .from("public_hackathons")
+          .update({ status: "closed" })
+          .lt("scraped_at", staleBeforeIso)
+          .in("id", staleIds);
+
+        if (closeError) {
+          cleanupStatus = "failed";
+          cleanupReason = closeError.message;
+          console.error("Cleanup close failed:", closeError.message);
+        } else {
+          cleanupClosed = staleIds.length;
+        }
+      }
+    }
+  }
+
+  const ok = !failed && cleanupStatus !== "failed" && !Object.values(byPlatform).includes(0);
+  return {
+    ok,
+    result: {
+      crawled: hackathons.length,
+      upserted,
+      failed,
+      by_platform: byPlatform,
+      cleanup: {
+        status: cleanupStatus,
+        reason: cleanupReason || null,
+        stale_days: staleDays,
+        candidates: cleanupCandidates,
+        closed: cleanupClosed,
+      },
+    },
+    timestamp: new Date().toISOString(),
+  };
+}
 
 // ============ PROFILE ============
 app.get("/api/profile/me", async (req, res) => {

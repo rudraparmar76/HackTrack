@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 const faqs = [
   {
     q: "What platforms does the scraper support?",
-    a: "Currently Devfolio, Unstop, and Devpost. Dorahacks and MLH support are actively being developed.",
+    a: "Discover checks Devfolio, Unstop, DevPost, MLH, Hack Club, ETHGlobal and Hack2Skill every three hours. Use Track on a listing to save it to your dashboard.",
   },
   {
     q: "Is HackTrack free to use?",

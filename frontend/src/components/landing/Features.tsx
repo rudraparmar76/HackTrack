@@ -29,7 +29,7 @@ const cards = [
       </svg>
     ),
     title: "Live Hackathon Radar",
-    stat: "3 platforms",
+    stat: "7 direct sources",
     desc: "A constantly refreshed, calm directory of worldwide competitions. Find the right challenge without endless browsing.",
     badge: "✦ Most Loved",
     badgeColor: "#9DB67A",

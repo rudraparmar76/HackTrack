@@ -82,10 +82,10 @@ export default function Hero() {
         <motion.div variants={fadeUp} className="hero-stats">
           <span className="inline-flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#9DB67A] animate-pulse" />
-            Updated every <span className="stat-number">6 hours</span>
+            Updated every <span className="stat-number">3 hours</span>
           </span>
           <span className="stat-separator">•</span>
-          <span>🌱 <span className="stat-number">3</span> platforms unified</span>
+          <span>🌱 <span className="stat-number">7</span> direct sources</span>
           <span className="stat-separator">•</span>
           <span>✨ <span className="stat-number">100%</span> peaceful focus</span>
         </motion.div>

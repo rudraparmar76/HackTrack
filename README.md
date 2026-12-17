@@ -314,7 +314,29 @@ Authorization: Bearer your-supabase-jwt
 4. Deploy the frontend with `frontend` as the root. Set `NEXT_PUBLIC_API_URL` to the backend origin **before building**, and configure the Supabase auth site URL and allowed callback URL for the frontend domain.
 5. In Supabase Vault, create secrets named `hacktrack_api_origin` (the backend HTTPS origin) and `hacktrack_cron_secret` (the backend's `CRON_SECRET`). Apply [the schedule migration](backend/supabase/migrations/002_schedule.sql). It uses Supabase Cron and pg_net. After the staging check passes and the production sender is verified, set `SCHEDULED_EMAILS_ENABLED=true` on the production backend and redeploy to start scheduled deliveries.
 
-All schedules use UTC. Discovery runs every six hours at minute 15, reminders run every 15 minutes, and daily digests start at 07:00 with hourly retry opportunities through 10:00. Accepted deliveries are recorded per recipient and UTC date. Discovery can run immediately after setup with a POST to `/api/cron/scrape-hackathons` using the cron bearer token. Aggregate per-platform counts and write failures are included in the response. For scheduled runs check the **HTTP response** in pg_net as well as the Cron execution history. Email acceptance and inbox delivery are separate events in the Resend dashboard.
+### Discovery and schedule setup
+
+After deploying the current API, apply [003_hybrid_discovery.sql](backend/supabase/migrations/003_hybrid_discovery.sql) after 002. Reapply 003 if reinstalling 002. All jobs use UTC.
+
+| Job | Schedule | Purpose |
+| --- | --- | --- |
+| scrape-hackathons | `15 */3 * * *` | Devfolio, DevPost and Unstop via the existing scraper |
+| discover-direct | `20 */3 * * *` | MLH season schedules, Hack Club, ETHGlobal and Hack2Skill public listings |
+| discover-firecrawl | `25 */6 * * *` | Optional Firecrawl web search |
+| discover-tinyfish | `35 */12 * * *` | Optional TinySearch |
+| close-expired | `5 * * * *` | Close expired directory listings without deleting tracked events |
+| reminder-dispatch | `*/15 * * * *` | Personal reminders |
+| daily-deadlines | `0 7-10 * * *` | Daily digest with retries |
+
+The seven direct sources work with no search keys. The search adapters use a common validator for DoraHacks, HackerEarth, San Diego DEVx, university and independent events. Only approved HTTPS event links with explicit, future registration deadlines qualify. Indexed snippets may be incomplete. Missing or blocked sources never trigger stale cleanup. Track New recognizes matches from the directory without fetching arbitrary organizer URLs.
+
+Both search engines are optional. Start with one. Use dedicated, unbilled free accounts with paid upgrades and automatic recharge disabled. Confirm current plan limits before activation. Set only server-side production variables in Vercel and redeploy the backend. Keep these flags off on paid or shared accounts.
+
+* TinyFish uses `TINYFISH_API_KEY` and `TINYFISH_FREE_ONLY=true`. TinySearch runs up to seven queries per batch, 14 per day. No agent, browser, wallet purchase or paid fallback. See [TinyFish pricing](https://www.tinyfish.ai/pricing).
+* Firecrawl uses `FIRECRAWL_API_KEY` and `FIRECRAWL_FREE_ONLY=true`. Basic web search rotates through two sources per run. At two credits per ten results, the ceiling is 496 search credits per 31 days. Each batch checks for a positive plan allocation no larger than 1,000 and at least 20 remaining credits. Unknown balances stop search. See [Firecrawl pricing](https://www.firecrawl.dev/pricing).
+* Optional topic extraction uses `DISCOVERY_GROQ_FREE_ONLY=true` with a confirmed free `GROQ_API_KEY`. At most one batch of ten new or changed public snippets per reserved search run. No user data, model-generated dates or model-generated URLs. Direct feeds use structured fields.
+
+Database reservations prevent replay of a provider batch within the same UTC interval. No provider requests run when the key or its opt-in is missing. The flags are operator confirmations, not control over vendor billing. Search jobs report disabled, already_reserved, credit_guard, partial or completed, with counts. POST to `/api/cron/<job>` with the cron bearer token to check a deployment. Inspect the HTTP response in pg_net in addition to pg_cron execution history. Daily email acceptances are recorded per recipient and UTC date. Inbox delivery is tracked separately by Resend.
 
 ### Verification
 

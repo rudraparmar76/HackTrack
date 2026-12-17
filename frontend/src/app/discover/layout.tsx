@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Discover Hackathons | HackTrack",
   description:
-    "Browse 200+ live hackathons from Devfolio, Unstop, and Devpost. Filter by city, platform, prize pool, and mode.",
+    "Browse hackathons from MLH, Hack Club, Hack2Skill, ETHGlobal, Devfolio, Unstop and DevPost. Filter by city, platform, prize pool, and mode.",
 };
 
 export default function DiscoverLayout({
