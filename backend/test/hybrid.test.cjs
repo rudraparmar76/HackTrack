@@ -135,10 +135,17 @@ test("hybrid migration is repeatable, locks quotas to service role and closes ex
     assert.equal(await scalar("select count(*) from discovery_directory where name='Demo'"), 2);
     assert.equal(await scalar("select count(*) from discovery_directory where name='Demo' and platform='Devfolio'"), 1);
     assert.equal(await scalar("select has_table_privilege('anon','public.discovery_directory','select')"), false);
+    const manual = readFileSync(resolve(__dirname, "../supabase/migrations/005_manual_discovery.sql"), "utf8");
+    await db.exec(manual);
+    assert.equal(await scalar("select has_function_privilege('anon','public.claim_manual_tinyfish()','execute')"), false);
     await db.exec("set role service_role");
     assert.equal(await scalar("select claim_discovery_interval('firecrawl')"),true);
     assert.equal(await scalar("select claim_discovery_interval('firecrawl')"),false);
     assert.equal(await scalar("select claim_discovery_interval('tinyfish')"),true);
+    const morning = await scalar("select extract(hour from now() at time zone 'UTC') < 12");
+    assert.equal(await scalar("select claim_manual_tinyfish()"),morning);
+    assert.equal(await scalar("select claim_manual_tinyfish()"),false);
+    assert.equal(await scalar("select claim_discovery_interval('tinyfish')"),false);
     assert.equal(await scalar("select claim_discovery_interval('unknown')"),false);
   } finally { await db.close(); }
 });
@@ -153,7 +160,7 @@ test("dates must be explicit, possible and unambiguous", () => {
     "Register by 2027-01-08. Apply by 2027-01-09."]) assert.equal(deadline(text), undefined);
 });
 
-test("TinyFetch reads at most one canonical URL per site and uses only matching pages", async t => {
+test("TinyFetch shares a seven-URL cap across approved sites and uses only matching pages", async t => {
   process.env.TINYFISH_API_KEY = "unit-test";
   process.env.TINYFISH_FREE_ONLY = "true";
   delete process.env.DISCOVERY_GROQ_FREE_ONLY;
@@ -162,7 +169,7 @@ test("TinyFetch reads at most one canonical URL per site and uses only matching 
   t.mock.method(global, "fetch", async (url, opts) => {
     if (new URL(url).hostname === "api.search.tinyfish.ai") {
       if (new URL(url).searchParams.get("include_domains") !== "hackerearth.com") return Response.json({ results: [] });
-      return Response.json({ results: ["spring", "summer"].map(name => ({
+      return Response.json({ results: ["spring", "summer", "fall", "winter", "one", "two", "three", "four"].map(name => ({
         title: name + " Hackathon", snippet: "Applications welcome",
         url: "https://www.hackerearth.com/challenges/hackathon/" + name + "/?tracking=ref",
       })) });
@@ -170,14 +177,39 @@ test("TinyFetch reads at most one canonical URL per site and uses only matching 
     assert.equal(url, "https://api.fetch.tinyfish.ai");
     batches++;
     const { urls } = JSON.parse(opts.body);
-    assert.deepEqual(urls, ["https://www.hackerearth.com/challenges/hackathon/spring/"]);
+    assert.equal(urls.length, 7);
+    assert.equal(urls[0], "https://www.hackerearth.com/challenges/hackathon/spring/");
     return Response.json({ results: [{ url: urls[0], final_url: urls[0], text: "Registration deadline: 25th March 2027" }] });
   });
   const result = await indexedListings("tinyfish", db, now);
   assert.equal(batches, 1);
   assert.equal(result.requests, 7);
-  assert.equal(result.pages_requested, 1);
+  assert.equal(result.pages_requested, 7);
   assert.equal(result.listings.length, 1);
   assert.equal(result.listings[0].registration_deadline, "2027-03-25");
-  assert.equal(result.skipped.missing_deadline, 1);
+  assert.equal(result.skipped.missing_deadline, 7);
+});
+
+test("manual discovery keeps the seven-search cap, exact university hosts and source counts", async t => {
+  process.env.TINYFISH_API_KEY = "unit-test";
+  process.env.TINYFISH_FREE_ONLY = "true";
+  const db = { rpc: async name => { assert.equal(name,"claim_manual_tinyfish"); return { data:true }; } };
+  t.mock.method(global, "fetch", async url => {
+    const domain = new URL(url).searchParams.get("include_domains");
+    const event = { title: "Autumn Hackathon", snippet: "Apply by 10 January 2027" };
+    if (domain === "internshala.com") return Response.json({ results: [
+      { ...event, url: "https://internshala.com/competitions/autumn-hack/" },
+      { ...event, url: "https://internshala.com/blog/recap" },
+    ] });
+    if (domain.includes("hackmit.org")) return Response.json({ results: [
+      { ...event, url: "https://hackprinceton.com/" }, { ...event, url:"https://wrong.hackmit.org/" },
+    ] });
+    return Response.json({ results: [] });
+  });
+  const report = await indexedListings("tinyfish", db, now, true);
+  assert.equal(report.requests,7);
+  assert.equal(report.skipped.invalid_event,2);
+  assert.equal(report.listings.length,2);
+  assert.deepEqual(report.found.Internshala,{ hits:2, valid_links:1, accepted:1 });
+  assert.equal(report.found.University.accepted,1);
 });

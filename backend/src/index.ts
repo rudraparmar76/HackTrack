@@ -1305,7 +1305,8 @@ for (const source of ["direct", "firecrawl", "tinyfish"] as const) {
   app.post("/api/cron/" + job, async (req, res) => {
     if (!isCronAuthorized(req)) return res.status(401).json({ error: "Unauthorized cron request" });
     try {
-      const result = source === "direct" ? await directListings() : await indexedListings(source, supabase);
+      const manual = source === "tinyfish" && req.get("X-HackTrack-Manual") === "true";
+      const result = source === "direct" ? await directListings() : await indexedListings(source, supabase, new Date(), manual);
       const { listings, ...report } = result;
       const failures = "failures" in result ? result.failures.length : result.failed;
       const byPlatform: Record<string, number> = {};

@@ -5,17 +5,23 @@ import { current, publicLink, requestText, validDate, type Listing } from "./fee
 export type Provider = "firecrawl" | "tinyfish";
 
 // Search results can only become outbound event links on known organizer domains.
-// Never fetch a URL provided by an indexed page or a model.
+// Only validated event links are eligible for a bounded TinyFetch read.
 const targets = [
   { platform: "DoraHacks", site: "dorahacks.io", path: /^\/hackathon\/[\w-]+(?:\/(?:detail|overview))?\/?$/i },
   { platform: "HackerEarth", site: "hackerearth.com", path: /^\/(?:challenges\/hackathon|hackathon)\/[\w-]+\/?$/i },
   { platform: "University", site: "hackmit.org", path: /^\/$/ },
   { platform: "Independent", site: "hackthebox.com", path: /hackathon/i },
   { platform: "DevX", site: "devx.network", path: /^\/events\/[\w-]+\/?$/i },
-  { platform: "University", site: "hackprinceton.com", path: /^\/$/ },
+  { platform: "Internshala", site: "internshala.com", path: /^\/competitions\/[\w-]+\/?$/i },
   { platform: "Independent", site: "hackathon.com", path: /^\/event\/[\w-]+\/?$/i },
 ];
 type Target = typeof targets[number];
+// Combine single-event university hosts in one search. The same exact-host
+// policy is enforced on each result, independent of provider filtering.
+const universitySites = ["hackmit.org", "hackprinceton.com", "webathon.mhsscoe.acm.org", "hft.excelmec.org"];
+function domains(target: Target) {
+  return target.platform === "University" ? universitySites : [target.site];
+}
 type Hit = { url?: string; title?: string; description?: string; snippet?: string };
 
 function clean(value: unknown) {
@@ -53,7 +59,7 @@ export function candidate(hit: Hit, target: Target): Listing | undefined {
   const link = publicLink(hit.url);
   if (!link) return;
   const url = new URL(link);
-  if (url.hostname.replace(/^www\./, "") !== target.site || !target.path.test(url.pathname)) return;
+  if (!domains(target).includes(url.hostname.replace(/^www\./, "")) || !target.path.test(url.pathname)) return;
   const title = clean(hit.title);
   const description = clean(hit.description || hit.snippet).slice(0, 700);
   if (!title || !/hackathon|hackmit|hackprinceton|buildathon/i.test(title + " " + description) ||
@@ -78,6 +84,8 @@ async function search(provider: Provider, key: string, query: string, domain: st
   const url = new URL("https://api.search.tinyfish.ai");
   url.searchParams.set("query", query);
   url.searchParams.set("include_domains", domain);
+  url.searchParams.set("purpose", "Find individual hackathon registration pages with explicit future registration deadlines. Exclude recap articles, past editions, project submissions and profiles.");
+  if (domain === "internshala.com") url.searchParams.set("location", "IN");
   const response = JSON.parse(await requestText(url.href, { headers: { "X-API-Key": key } }));
   if (!Array.isArray(response.results)) throw new Error("Search failed");
   return response.results.slice(0, 10);
@@ -133,26 +141,29 @@ export async function tagChanges(db: SupabaseClient, rows: Listing[]) {
   return changed.length;
 }
 
-export async function indexedListings(provider: Provider, db: SupabaseClient, now = new Date()) {
+export async function indexedListings(provider: Provider, db: SupabaseClient, now = new Date(), manual = false) {
   const prefix = provider.toUpperCase();
   const key = process.env[prefix + "_API_KEY"]?.trim();
   const rows = new Map<string, Listing>();
   const pending = new Map<string, Listing>();
+  const found: Record<string, { hits: number; valid_links: number; accepted: number }> = {};
   const skipped = { invalid_event: 0, missing_deadline: 0, expired: 0, duplicate: 0 };
   const report = {
     provider, state: "disabled", requests: 0, failed: 0, rejected: 0, tagged: 0,
-    skipped, pages_requested: 0, pages_unavailable: 0, listings: [] as Listing[],
+    found, skipped, pages_requested: 0, pages_unavailable: 0, listings: [] as Listing[],
   };
   function accept(row: Listing) {
     if (!row.registration_deadline) skipped.missing_deadline++;
     else if (!current(row, now)) skipped.expired++;
     else if (rows.has(row.source_url)) skipped.duplicate++;
-    else rows.set(row.source_url, row);
+    else { rows.set(row.source_url, row); found[row.platform].accepted++; }
   }
   if (!key || process.env[prefix + "_FREE_ONLY"] !== "true") return report;
   // Reserve the entire batch atomically BEFORE any API call. Retries, cold starts
   // and overlapping workers cannot spend a second allowance in the same interval.
-  const { data, error } = await db.rpc("claim_discovery_interval", { provider });
+  const { data, error } = manual && provider === "tinyfish"
+    ? await db.rpc("claim_manual_tinyfish")
+    : await db.rpc("claim_discovery_interval", { provider });
   if (error) throw new Error("Cannot reserve free quota");
   if (data !== true) return { ...report, state: "already_reserved" };
   if (provider === "firecrawl") {
@@ -170,26 +181,46 @@ export async function indexedListings(provider: Provider, db: SupabaseClient, no
   const slot = Math.floor(now.getTime() / 21600000);
   const selected = provider === "tinyfish" ? targets : [targets[slot % 2], targets[2 + slot % (targets.length - 2)]];
   report.state = "completed";
+  const candidates: Listing[][] = [];
   for (const target of selected) {
-    const year = now.getUTCFullYear();
-    const query = "hackathon registration deadline " + (now.getUTCMonth() >= 9 ? "(" + year + " OR " + (year + 1) + ")" : year);
+    const year = now.getUTCFullYear() + (now.getUTCMonth() >= 10 ? 1 : 0);
+    const query = "hackathon registration deadline " + year;
+    const domain = provider === "tinyfish" ? domains(target).join(",") : target.site;
+    const stats = { hits: 0, valid_links: 0, accepted: 0 };
+    found[target.platform] = stats;
     try {
       report.requests++;
-      const hits = await search(provider, key, query, target.site);
-      let pageSelected = false;
+      const hits = await search(provider, key, query, domain);
+      stats.hits = hits.length;
+      const pages: Listing[] = [];
       for (const hit of hits) {
         const row = hit && candidate(hit, target);
         if (!row) { skipped.invalid_event++; continue; }
-        if (provider === "tinyfish" && !row.registration_deadline && !pageSelected &&
-            !pending.has(row.source_url) && !rows.has(row.source_url)) {
-          pending.set(row.source_url, row);
-          pageSelected = true;
-        } else accept(row);
+        stats.valid_links++;
+        if (provider === "tinyfish" && !row.registration_deadline) pages.push(row);
+        else accept(row);
       }
+      // Prefer the next edition over an older page ranked first by the index.
+      const score = (row: Listing) => {
+        const years = (row.name + " " + row.description).match(/\b20\d{2}\b/g);
+        return years ? Math.max(...years.map(Number)) : now.getUTCFullYear();
+      };
+      candidates.push(pages.sort((a, b) => score(b) - score(a)));
     } catch {
       report.failed++;
       report.state = "partial";
       break; // no retries or paid fallbacks on throttling or errors
+    }
+  }
+  // Give each source a turn before using unclaimed reads for other events.
+  // A batch can never exceed seven URLs across all sources combined.
+  for (let i = 0; i < 10; i++) {
+    for (const group of candidates) {
+      const row = group[i];
+      if (!row) continue;
+      if (rows.has(row.source_url) || pending.has(row.source_url)) skipped.duplicate++;
+      else if (pending.size === 7) skipped.missing_deadline++;
+      else pending.set(row.source_url, row);
     }
   }
   if (pending.size && report.failed === 0) {
