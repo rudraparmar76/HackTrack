@@ -337,6 +337,14 @@ async function withinBudget(account: string, operation: "import" | "invite") {
   return data === true;
 }
 
+async function directoryEvent(link: string) {
+  const { data, error } = await supabase.from("public_hackathons")
+    .select("name,platform,banner_url,description,start_date,end_date,registration_deadline,submission_deadline,prize_pool")
+    .eq("is_public", true).eq("status", "open").eq("source_url", link).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 app.post("/api/scrape", async (req, res) => {
   try {
     const user = await getUserFromToken(req.headers.authorization);
@@ -349,25 +357,38 @@ app.post("/api/scrape", async (req, res) => {
     // forward an arbitrary organizer domain to the browser or a search API.
     const link = publicLink(url);
     if (link && !/(^|\.)(devfolio\.co|devpost\.com|unstop\.com|dorahacks\.io)$/.test(new URL(link).hostname)) {
-      const { data, error } = await supabase.from("public_hackathons")
-        .select("name,platform,banner_url,description,start_date,end_date,registration_deadline,submission_deadline,prize_pool")
-        .eq("is_public", true).eq("status", "open").eq("source_url", link).maybeSingle();
-      if (error) throw error;
+      const data = await directoryEvent(link);
       if (data) return res.json({ ...data, scrape_success: true });
       return res.status(422).json({ error: "No matching event in Discover. Enter the details below or use a supported platform link." });
     }
 
     const scraperUrl = process.env.SCRAPER_URL || "http://127.0.0.1:8000";
-    const response = await fetch(`${scraperUrl}/scrape`, {
-      method: "POST",
-      redirect: "error",
-      headers: scraperHeaders(),
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(55000),
-    });
-
-    const data = await response.json();
-    res.status(response.ok ? 200 : response.status === 422 ? 422 : 502).json(response.ok ? data : { error: response.status === 422 ? "Use an HTTPS event link from Devfolio, Devpost, Unstop or DoraHacks." : "Import unavailable. You can enter the details manually." });
+    // Keep live imports for team sizes, resources and prizes. Some Devfolio
+    // pages are unavailable from the hosted browser even when their feed is up.
+    const devfolio = link && /^https:\/\/[a-z0-9-]+\.devfolio\.co\/(?:overview\/?)?$/.test(link);
+    let response: Response | undefined;
+    let data: { scrape_success?: boolean; description?: string } | undefined;
+    try {
+      response = await fetch(`${scraperUrl}/scrape`, {
+        method: "POST",
+        redirect: "error",
+        headers: scraperHeaders(),
+        body: JSON.stringify({ url }),
+        signal: AbortSignal.timeout(devfolio ? 25000 : 55000),
+      });
+      data = await response.json() as typeof data;
+    } catch (error) {
+      if (!devfolio) throw error;
+    }
+    if (response?.status === 422) {
+      return res.status(422).json({ error: "Use an HTTPS event link from Devfolio, Devpost, Unstop or DoraHacks." });
+    }
+    if (devfolio && (!response?.ok || !data?.scrape_success || !data.description?.trim())) {
+      const event = await directoryEvent(new URL("/", link).href);
+      if (event?.platform === "Devfolio" && event.description) return res.json({ ...event, scrape_success: true });
+    }
+    if (response?.ok && data) return res.json(data);
+    res.status(502).json({ error: "Import unavailable. You can enter the details manually." });
   } catch (error: any) {
     console.error("Scraper error:", error.message);
     res.status(503).json({
