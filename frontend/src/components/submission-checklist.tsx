@@ -2,9 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
+import { WorkspaceHeader, Completion, EmptyPanel } from "./workspace-ui";
+import styles from "./workspace.module.css";
 import { useToast } from "@/hooks/use-toast";
 import {
   DndContext,
@@ -28,13 +27,9 @@ import {
   Plus,
   Trash2,
   Trophy,
-  CheckCircle2,
-  Circle,
+  ClipboardCheck,
   Loader2,
-  Sparkles,
-  PartyPopper,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
 interface ChecklistItem {
   id: string;
@@ -76,67 +71,25 @@ function SortableChecklistItem({
   };
 
   return (
-    <motion.div
-      ref={setNodeRef}
-      style={style}
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -20, height: 0, marginBottom: 0, overflow: "hidden" }}
-      transition={{ duration: 0.2 }}
-      className={`group flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all duration-200 ${
-        item.checked
-          ? "bg-[#9DB67A]/10 border-[#9DB67A]/30"
-          : "bg-white border-[#F4A573]/25 hover:border-[#F4A573] shadow-warm-sm hover:shadow-warm"
-      } ${isDragging ? "shadow-warm-lg ring-1 ring-[#F4A573]/30" : ""}`}
-    >
-      {/* Drag handle */}
-      <button
-        {...attributes}
-        {...listeners}
-        className="text-[#8C9BA8] hover:text-[#F4A573] cursor-grab active:cursor-grabbing transition-colors shrink-0 touch-none"
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="w-4 h-4" />
+    <li ref={setNodeRef} style={style}
+      className={`relative flex items-center gap-1 rounded-[14px] border px-1 py-1.5 sm:gap-2 sm:px-3 ${item.checked
+        ? "border-[#d0e5da] bg-[#f1f8f4]" : "border-[#e8e1db] bg-white hover:border-[#ddb99a]"}`}>
+      <button {...attributes} {...listeners} className={`${styles.action} cursor-grab touch-none active:cursor-grabbing`}
+        aria-label={`Reorder ${item.label}`}>
+        <GripVertical size={18} />
       </button>
-
-      {/* Checkbox */}
-      <button
-        onClick={() => onToggle(item.id, !item.checked)}
-        className="shrink-0 transition-transform duration-200 hover:scale-110"
-        aria-label={item.checked ? "Uncheck item" : "Check item"}
-      >
-        {item.checked ? (
-          <CheckCircle2 className="w-5 h-5 text-[#9DB67A]" />
-        ) : (
-          <Circle className="w-5 h-5 text-[#F4A573]/50 hover:text-[#F4A573] transition-colors" />
-        )}
+      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 py-1">
+        <input type="checkbox" checked={item.checked} onChange={e => onToggle(item.id, e.target.checked)}
+          className="size-5 shrink-0 cursor-pointer accent-[#28684e]" />
+        <span className={`text-[15px] font-semibold ${item.checked ? "text-[#426653] line-through" : ""}`}>{item.label}</span>
+      </label>
+      <button onClick={() => onDelete(item.id)} className={`${styles.action} ${styles.danger}`} aria-label={`Delete ${item.label}`}>
+        <Trash2 size={16} />
       </button>
-
-      {/* Label */}
-      <span
-        className={`flex-1 text-sm font-sans font-semibold transition-all duration-200 select-none ${
-          item.checked
-            ? "line-through text-[#9DB67A]/70"
-            : "text-[#1B3A47]"
-        }`}
-      >
-        {item.label}
-      </span>
-
-      {/* Delete */}
-      <button
-        onClick={() => onDelete(item.id)}
-        className="opacity-0 group-hover:opacity-100 text-[#8C9BA8] hover:text-[#F5867B] transition-all duration-200 shrink-0 p-1"
-        aria-label="Delete item"
-      >
-        <Trash2 className="w-3.5 h-3.5" />
-      </button>
-    </motion.div>
+    </li>
   );
 }
 
-// ─── Main Component ─────────────────────────────────────────────────────────
 export default function SubmissionChecklist({ hackathonId }: SubmissionChecklistProps) {
   const supabase = createClient();
   const { toast } = useToast();
@@ -144,9 +97,8 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
   const [loading, setLoading] = useState(true);
   const [newLabel, setNewLabel] = useState("");
   const [adding, setAdding] = useState(false);
-  const [showConfetti, setShowConfetti] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const prevCompleted = useRef(0);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -159,16 +111,16 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
   const fetchChecklist = useCallback(async () => {
     try {
       const token = await getToken();
-      if (!token) return;
+      if (!token) throw new Error();
       const res = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/checklist`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      if (Array.isArray(data)) {
-        setItems(data);
-      }
+      if (!res.ok || !Array.isArray(data)) throw new Error();
+      setItems(data);
+      setLoadError(false);
     } catch {
-      // silently fail
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -182,18 +134,7 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
   // Computed values
   const checkedCount = items.filter((i) => i.checked).length;
   const totalCount = items.length;
-  const progressPercent = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
   const allComplete = totalCount > 0 && checkedCount === totalCount;
-
-  // Show confetti when reaching 100%
-  useEffect(() => {
-    if (allComplete && prevCompleted.current < totalCount && totalCount > 0) {
-      setShowConfetti(true);
-      const timer = setTimeout(() => setShowConfetti(false), 4000);
-      return () => clearTimeout(timer);
-    }
-    prevCompleted.current = checkedCount;
-  }, [allComplete, checkedCount, totalCount]);
 
   // Toggle checked — optimistic update
   const toggleItem = useCallback(
@@ -203,8 +144,8 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
         prev.map((i) => (i.id === itemId ? { ...i, checked } : i))
       );
 
-      const token = await getToken();
       try {
+        const token = await getToken();
         const res = await fetch(`${apiUrl}/api/checklist/${itemId}`, {
           method: "PATCH",
           headers: {
@@ -230,8 +171,8 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
     const label = newLabel.trim();
     if (!label) return;
     setAdding(true);
-    const token = await getToken();
     try {
+      const token = await getToken();
       const res = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/checklist`, {
         method: "POST",
         headers: {
@@ -261,8 +202,8 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
     async (itemId: string) => {
       const prev = items;
       setItems((p) => p.filter((i) => i.id !== itemId));
-      const token = await getToken();
       try {
+        const token = await getToken();
         const res = await fetch(`${apiUrl}/api/checklist/${itemId}`, {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
@@ -298,9 +239,9 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
       setItems(reordered);
 
       // Persist reorder
-      const token = await getToken();
       try {
-        await fetch(`${apiUrl}/api/hackathons/${hackathonId}/checklist/reorder`, {
+        const token = await getToken();
+        const response = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/checklist/reorder`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -310,164 +251,52 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
             items: reordered.map((i) => ({ id: i.id, order_index: i.order_index })),
           }),
         });
+        if (!response.ok) throw new Error();
       } catch {
-        fetchChecklist(); // revert by refetching
+        toast({ title: "Could not save order", variant: "destructive" });
+        fetchChecklist();
       }
     },
-    [items, apiUrl, hackathonId, getToken, fetchChecklist]
+    [items, apiUrl, hackathonId, getToken, fetchChecklist, toast]
   );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-[#F4A573]" />
-      </div>
-    );
-  }
+  if (loading) return <p className={styles.panel} role="status">Loading checklist…</p>;
 
   return (
-    <div className="space-y-5">
-      {/* Header + Progress */}
-      <div className="bg-white rounded-[24px] p-5 border border-[#F4A573]/25 shadow-warm-sm">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-500 border ${
-              allComplete
-                ? "bg-[#9DB67A]/20 border-[#9DB67A]/40"
-                : "bg-[#F4A573]/15 border-[#F4A573]/30"
-            }`}>
-              {allComplete ? (
-                <Trophy className="w-5 h-5 text-[#F4A573]" />
-              ) : (
-                <CheckCircle2 className="w-5 h-5 text-[#9DB67A]" />
-              )}
-            </div>
-            <div>
-              <h3 className="text-sm font-display font-bold text-[#1B3A47] flex items-center gap-2">
-                Submission Checklist
-              </h3>
-              <p className="text-xs text-[#5C6B7A]">Track your hackathon progress</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className={`text-xl font-display font-bold transition-colors duration-300 ${
-              allComplete ? "text-[#9DB67A]" : progressPercent > 50 ? "text-[#F4A573]" : "text-[#1B3A47]"
-            }`}>
-              {checkedCount}/{totalCount}
-            </p>
-            <p className="text-[10px] font-semibold text-[#8C9BA8] uppercase tracking-wider">completed</p>
-          </div>
+    <section className={`${styles.panel} space-y-5`}>
+      <WorkspaceHeader icon={allComplete ? Trophy : ClipboardCheck} title="Submission checklist"
+        subtitle={loadError ? "Checklist unavailable" : allComplete ? "All items complete" : `${checkedCount} of ${totalCount} items complete`} />
+      {loadError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
+          <p>Couldn’t load your checklist.</p>
+          <button className={styles.secondary} onClick={fetchChecklist}>Try again</button>
         </div>
-
-        {/* Progress bar */}
-        <div className="relative">
-          <div className="h-2.5 bg-[#FFEDD5] rounded-pill overflow-hidden border border-[#F4A573]/20">
-            <motion.div
-              className={`h-full rounded-pill ${
-                allComplete
-                  ? "bg-gradient-to-r from-[#9DB67A] to-[#F4A573]"
-                  : "bg-[#F4A573]"
-              }`}
-              initial={{ width: 0 }}
-              animate={{ width: `${progressPercent}%` }}
-              transition={{ duration: 0.6, ease: "easeOut" }}
-            />
-          </div>
-          <p className="text-[10px] text-[#8C9BA8] text-right mt-1.5 font-semibold uppercase tracking-wider">
-            {progressPercent}% complete
-          </p>
-        </div>
-
-        {/* All complete celebration */}
-        <AnimatePresence>
-          {allComplete && (
-            <motion.div
-              initial={{ opacity: 0, y: 10, height: 0 }}
-              animate={{ opacity: 1, y: 0, height: "auto" }}
-              exit={{ opacity: 0, y: -10, height: 0 }}
-              transition={{ duration: 0.4 }}
-              className="mt-4 bg-gradient-to-r from-[#9DB67A]/15 via-[#F4A573]/10 to-[#9DB67A]/15 border border-[#9DB67A]/30 rounded-2xl px-5 py-4 text-center"
-            >
-              <div className="flex items-center justify-center gap-2 mb-1">
-                <PartyPopper className="w-5 h-5 text-[#F4A573]" />
-                <Trophy className="w-5 h-5 text-[#F4A573]" />
-                <Sparkles className="w-5 h-5 text-[#9DB67A]" />
-              </div>
-              <p className="text-sm font-bold text-[#1B3A47]">Ready to submit! 🚀</p>
-              <p className="text-[11px] text-[#5C6B7A] mt-0.5">
-                All checklist items completed. You&apos;re good to go!
-              </p>
-            </motion.div>
+      ) : (
+        <>
+          <Completion completed={checkedCount} total={totalCount} label="Checklist completion" />
+          <form onSubmit={e => { e.preventDefault(); if (!adding) addItem(); }} className="flex flex-wrap items-center gap-2">
+            <input className={`${styles.field} flex-[1_1_12rem]`} aria-label="New checklist item"
+              placeholder="Add a checklist item" ref={inputRef} value={newLabel} readOnly={adding}
+              onChange={e => setNewLabel(e.target.value)} />
+            <button className={`${styles.primary} grow sm:grow-0`} disabled={adding || !newLabel.trim()}>
+              {adding ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}Add item
+            </button>
+          </form>
+          {items.length ? (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
+                <ul className="space-y-2">
+                  {items.map(item => (
+                    <SortableChecklistItem key={item.id} item={item} onToggle={toggleItem} onDelete={deleteItem} />
+                  ))}
+                </ul>
+              </SortableContext>
+            </DndContext>
+          ) : (
+            <EmptyPanel icon={ClipboardCheck} title="No items yet">Add the first step you need to complete before submission.</EmptyPanel>
           )}
-        </AnimatePresence>
-      </div>
-
-      {/* Checklist Items */}
-      <div className="space-y-2">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={items.map((i) => i.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <AnimatePresence mode="popLayout">
-              {items.map((item) => (
-                <SortableChecklistItem
-                  key={item.id}
-                  item={item}
-                  onToggle={toggleItem}
-                  onDelete={deleteItem}
-                />
-              ))}
-            </AnimatePresence>
-          </SortableContext>
-        </DndContext>
-
-        {items.length === 0 && (
-          <div className="text-center py-12">
-            <CheckCircle2 className="w-10 h-10 text-[#8C9BA8] mx-auto mb-3 opacity-50" />
-            <p className="text-xs font-semibold text-[#5C6B7A] mb-1">No checklist items yet</p>
-            <p className="text-[11px] text-[#8C9BA8]">
-              Add your first item or create a new hackathon to get default items
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Add custom item */}
-      <div className="bg-white rounded-2xl p-4 border border-[#F4A573]/25 shadow-warm-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-5 h-5 rounded-lg border border-dashed border-[#F4A573]/40 flex items-center justify-center shrink-0">
-            <Plus className="w-3 h-3 text-[#8C9BA8]" />
-          </div>
-          <Input
-            ref={inputRef}
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !adding) addItem();
-            }}
-            placeholder="Add a custom checklist item..."
-            className="flex-1 bg-transparent border-none shadow-none focus-visible:ring-0 text-sm font-sans text-[#1B3A47] placeholder:text-[#8C9BA8] h-8 px-0"
-          />
-          <Button
-            size="sm"
-            onClick={addItem}
-            disabled={adding || !newLabel.trim()}
-            className="gap-1.5 h-8 text-xs font-bold bg-[#F4A573]/15 text-[#F4A573] hover:bg-[#F4A573]/25 border border-[#F4A573]/30 rounded-pill disabled:opacity-30 uppercase tracking-wider"
-          >
-            {adding ? (
-              <Loader2 className="w-3 h-3 animate-spin" />
-            ) : (
-              <Plus className="w-3 h-3" />
-            )}
-            ADD
-          </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </section>
   );
 }

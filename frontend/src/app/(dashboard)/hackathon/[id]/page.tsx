@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Progress } from "@/components/ui/progress";
+import { Completion, EmptyPanel, WorkspaceHeader } from "@/components/workspace-ui";
 import CountdownTimer from "@/components/countdown-timer";
 import {
   Dialog,
@@ -22,25 +22,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { formatDate, getPriorityColor } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import {
   ArrowLeft,
-  Calendar,
+  LayoutDashboard,
   Trophy,
   Users,
   Clock,
   ExternalLink,
   Trash2,
   Plus,
-  GripVertical,
   FileText,
   Loader2,
   Edit,
@@ -118,14 +110,21 @@ interface IdeaGeneration {
 }
 
 const KANBAN_COLUMNS = [
-  { key: "idea", label: "💡 Idea" },
-  { key: "design", label: "🎨 Design" },
-  { key: "building", label: "🔨 Building" },
-  { key: "testing", label: "🧪 Testing" },
-  { key: "submitted", label: "🚀 Submitted" },
+  { key: "idea", label: "Idea", color: "bg-[#98613e]" },
+  { key: "design", label: "Design", color: "bg-[#7859a1]" },
+  { key: "building", label: "Building", color: "bg-[#28617a]" },
+  { key: "testing", label: "Testing", color: "bg-[#d48645]" },
+  { key: "submitted", label: "Submitted", color: "bg-[#398065]" },
 ];
 
-const ROLES = ["Leader", "Developer", "Designer", "ML Engineer", "Data Scientist", "DevOps", "Presenter"];
+const priorities: Record<string, string> = {
+  low: "bg-[#eaf5ed] text-[#286342]",
+  medium: "bg-[#e9f1fc] text-[#315783]",
+  high: "bg-[#fff0dd] text-[#8d4318]",
+  urgent: "bg-[#ffe9e5] text-[#96332b]",
+};
+
+const ROLES = ["Member", "Leader", "Developer", "Designer", "ML Engineer", "Data Scientist", "DevOps", "Presenter"];
 
 export default function HackathonDetailPage() {
   const params = useParams();
@@ -164,7 +163,12 @@ export default function HackathonDetailPage() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState("medium");
   const [newTaskStatus, setNewTaskStatus] = useState("idea");
-  const [noteContent, setNoteContent] = useState("");
+  const [addingMember, setAddingMember] = useState(false);
+  const [addingTask, setAddingTask] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const noteContent = draft ?? note?.content ?? "";
+  const dirty = noteContent !== (note?.content ?? "");
+  const words = noteContent.trim() ? noteContent.trim().split(/\s+/).length : 0;
   const [savingNote, setSavingNote] = useState(false);
 
   // Edit States
@@ -217,7 +221,7 @@ export default function HackathonDetailPage() {
       supabase.from("team_members").select("*").eq("hackathon_id", hackathonId),
       supabase.from("tasks").select("*").eq("hackathon_id", hackathonId).order("position"),
       supabase.from("problem_statements").select("*").eq("hackathon_id", hackathonId),
-      supabase.from("notes").select("*").eq("hackathon_id", hackathonId).limit(1),
+      supabase.from("notes").select("*").eq("hackathon_id", hackathonId).order("updated_at", { ascending: false }).limit(1),
       ownerAccess
         ? supabase.from("team_invites").select("id, email, role, status, created_at").eq("hackathon_id", hackathonId).eq("status", "pending")
         : Promise.resolve({ data: [], error: null } as any),
@@ -230,7 +234,6 @@ export default function HackathonDetailPage() {
     setInvites((inviteRes.data || []) as TeamInvite[]);
     if (noteRes.data && noteRes.data.length > 0) {
       setNote(noteRes.data[0]);
-      setNoteContent(noteRes.data[0].content);
     }
     setLoading(false);
   }, [hackathonId, router, toast]);
@@ -308,12 +311,13 @@ export default function HackathonDetailPage() {
 
       toast({ title: "Invite sent", description: `Invite email sent to ${trimmedEmail}.` });
     } else {
-      await supabase.from("team_members").insert({
+      const { error } = await supabase.from("team_members").insert({
         hackathon_id: hackathonId,
         name: newMemberName,
         email: null,
         role: newMemberRole,
       });
+      if (error) { toast({ title: "Could not add member", variant: "destructive" }); return; }
       toast({ title: "Member added" });
     }
 
@@ -324,7 +328,8 @@ export default function HackathonDetailPage() {
 
   const removeMember = async (id: string) => {
     if (!isOwner) return;
-    await supabase.from("team_members").delete().eq("id", id);
+    const { error } = await supabase.from("team_members").delete().eq("id", id);
+    if (error) { toast({ title: "Could not remove member", variant: "destructive" }); return; }
     fetchAll();
   };
 
@@ -345,12 +350,14 @@ export default function HackathonDetailPage() {
   };
 
   const moveTask = async (taskId: string, newStatus: string) => {
-    await supabase.from("tasks").update({ status: newStatus }).eq("id", taskId);
+    const { error } = await supabase.from("tasks").update({ status: newStatus }).eq("id", taskId);
+    if (error) { toast({ title: "Could not move task", variant: "destructive" }); return; }
     fetchAll();
   };
 
   const deleteTask = async (taskId: string) => {
-    await supabase.from("tasks").delete().eq("id", taskId);
+    const { error } = await supabase.from("tasks").delete().eq("id", taskId);
+    if (error) { toast({ title: "Could not delete task", variant: "destructive" }); return; }
     fetchAll();
   };
 
@@ -388,21 +395,24 @@ export default function HackathonDetailPage() {
     fetchAll();
   };
 
-  const saveNote = async () => {
+  const saveNote = async (content = noteContent, title = "Note saved") => {
+    if (savingNote) return;
     setSavingNote(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSavingNote(false); return; }
-    const result = note
-      ? await supabase.from("notes").update({ content: noteContent, updated_at: new Date().toISOString() }).eq("id", note.id).select().single()
-      : await supabase.from("notes").insert({ hackathon_id: hackathonId, user_id: user.id, content: noteContent }).select().single();
-    if (result.error) {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error();
+      const result = note
+        ? await supabase.from("notes").update({ content, updated_at: new Date().toISOString() }).eq("id", note.id).select().single()
+        : await supabase.from("notes").insert({ hackathon_id: hackathonId, user_id: user.id, content }).select().single();
+      if (result.error) throw result.error;
+      setNote(result.data);
+      setDraft(current => current === content ? null : current);
+      toast({ title });
+    } catch {
+      toast({ title: "Could not save notes. Your draft is still here.", variant: "destructive" });
+    } finally {
       setSavingNote(false);
-      toast({ title: "Could not save note", variant: "destructive" });
-      return;
     }
-    setNote(result.data);
-    setSavingNote(false);
-    toast({ title: "Note saved" });
   };
 
   // AI Ideas
@@ -463,19 +473,9 @@ export default function HackathonDetailPage() {
     setSavingIdeaIdx(idx);
     const ideaText = `\n\n--- AI Idea: ${idea.title} ---\n${idea.tagline}\nTrack: ${idea.track}\nTech: ${idea.tech_stack.join(", ")}\nWow Factor: ${idea.wow_factor}\nDifficulty: ${idea.difficulty} | ~${idea.feasibility_hours}h to build\n`;
     const newContent = (noteContent || "") + ideaText;
-    setNoteContent(newContent);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSavingIdeaIdx(null); return; }
-    if (note) {
-      await supabase.from("notes").update({ content: newContent, updated_at: new Date().toISOString() }).eq("id", note.id);
-    } else {
-      const { data } = await supabase.from("notes").insert({
-        hackathon_id: hackathonId, user_id: user.id, content: newContent,
-      }).select().single();
-      if (data) setNote(data);
-    }
+    setDraft(newContent);
+    await saveNote(newContent, "Idea saved to notes");
     setSavingIdeaIdx(null);
-    toast({ title: "Idea saved to notes!", description: `"${idea.title}" added to your notes.` });
   };
 
   const updateHackathonStatus = async (statusData: { status: PipelineStatus; won?: boolean; placement?: string }) => {
@@ -533,9 +533,7 @@ export default function HackathonDetailPage() {
   const { team_size_min: min, team_size_max: max } = hackathon;
   const teamSize = max === 1 ? "Solo" : max && min === max ? `${max} members`
     : max ? `${min ?? 1}\u2013${max} members` : min ? `At least ${min}` : "Not specified";
-  const taskProgress = tasks.length > 0
-    ? Math.round((tasks.filter((t) => t.status === "submitted").length / tasks.length) * 100)
-    : 0;
+  const submitted = tasks.filter(task => task.status === "submitted").length;
 
   return (
     <div className={`${styles.workspace} space-y-5`}>
@@ -908,7 +906,7 @@ export default function HackathonDetailPage() {
                               size="sm"
                               variant="ghost"
                               onClick={() => saveIdeaToNotes(idea, idx)}
-                              disabled={savingIdeaIdx === idx}
+                              disabled={savingNote}
                               className="h-8 text-xs gap-1.5 text-[#5C6B7A] hover:text-[#F4A573] hover:bg-[#FFE8D6] rounded-full px-3"
                             >
                               {savingIdeaIdx === idx ? (
@@ -939,279 +937,208 @@ export default function HackathonDetailPage() {
         </TabsContent>
 
         {/* Checklist Tab */}
-        <TabsContent value="checklist" className="mt-6">
+        <TabsContent value="checklist" className="mt-5">
           <SubmissionChecklist hackathonId={hackathonId} />
         </TabsContent>
 
         {/* Find Teammates Tab */}
-        <TabsContent value="teammates" className="mt-6">
+        <TabsContent value="teammates" className="mt-5">
           <FindTeammates hackathonId={hackathonId} />
         </TabsContent>
 
-        {/* Team Tab */}
-        <TabsContent value="team" className="space-y-4 mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <h3 className="text-sm font-bold text-[#1B3A47]">
-                Team Members
-              </h3>
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold border ${
-                team.length >= (hackathon?.team_size_max || 4)
-                  ? 'bg-[#FDE8E7] text-[#C23B22] border-[#F5867B]/30'
-                  : 'bg-[#FFE8D6] text-[#E07A3E] border-[#F0D5BA]'
-              }`}>
-                {team.length}/{hackathon?.team_size_max || 4}
-              </span>
-            </div>
-            <Dialog open={showAddMember} onOpenChange={setShowAddMember}>
-              <DialogTrigger asChild>
-                <Button
-                  size="sm"
-                  className="gap-1.5 text-xs h-9 rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium shadow-sm px-4"
-                  disabled={!isOwner || team.length >= (hackathon?.team_size_max || 4)}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  {!isOwner ? 'Owner Only' : team.length >= (hackathon?.team_size_max || 4) ? 'Team Full' : 'Add Member'}
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="bg-white border-[#F0D5BA] rounded-3xl p-6 sm:p-8 shadow-xl">
-                <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Add Team Member</DialogTitle></DialogHeader>
-                <div className="space-y-4 pt-2 text-xs">
-                  <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Name *</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={newMemberName} onChange={(e) => setNewMemberName(e.target.value)} placeholder="Member name" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Email</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={newMemberEmail} onChange={(e) => setNewMemberEmail(e.target.value)} placeholder="member@email.com (sends invite)" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Role</Label>
-                    <Select value={newMemberRole} onValueChange={setNewMemberRole}>
-                      <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl"><SelectValue /></SelectTrigger>
-                      <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
-                        {ROLES.map((r) => <SelectItem key={r} value={r} className="hover:bg-[#FFF5EA] text-[#1B3A47]">{r}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={addTeamMember} className="w-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-semibold rounded-full h-10 shadow-sm mt-2">Save Member</Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
-
-          {team.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-3xl border border-[#F0D5BA] p-8">
-              <Users className="w-12 h-12 text-[#D5C2AF] mx-auto mb-3" />
-              <p className="text-sm font-semibold text-[#1B3A47] mb-1">No team members yet</p>
-              <p className="text-xs text-[#5C6B7A]">Add your collaborators or send invitations to join your workspace.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {team.map((m) => (
-                <div key={m.id} className="rounded-2xl p-4 flex items-center gap-3.5 border border-[#F0D5BA] bg-white shadow-sm hover:border-[#F4A573] transition-all">
-                  <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center text-sm font-bold text-[#F4A573] shrink-0 border border-[#F0D5BA]">
-                    {m.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-sm text-[#1B3A47] truncate">{m.name}</p>
-                    <p className="text-xs font-medium text-[#5C6B7A]">{m.role}</p>
-                  </div>
-                  {isOwner && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Dialog open={showEditMember && editMemberData?.id === m.id} onOpenChange={(open) => {
-                        if (open) {
-                          setEditMemberData({ id: m.id, name: m.name, role: m.role || "Member" });
-                          setShowEditMember(true);
-                        } else {
-                          setShowEditMember(false);
-                          setEditMemberData(null);
-                        }
-                      }}>
-                        <DialogTrigger asChild>
-                          <button className="text-[#8C9BA8] hover:text-[#1B3A47] hover:bg-[#FFF5EA] transition-colors p-2 rounded-full">
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        </DialogTrigger>
-                        <DialogContent className="bg-white border-[#F0D5BA] rounded-3xl p-6 sm:p-8 shadow-xl">
-                          <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Edit Member</DialogTitle></DialogHeader>
-                          <div className="space-y-4 pt-2 text-xs">
-                            <div className="space-y-1.5">
-                              <Label className="text-[#1B3A47] text-xs font-semibold">Name *</Label>
-                              <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editMemberData?.name || ""} onChange={(e) => setEditMemberData(prev => prev ? {...prev, name: e.target.value} : null)} placeholder="Name" />
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label className="text-[#1B3A47] text-xs font-semibold">Role</Label>
-                              <Select value={editMemberData?.role || ""} onValueChange={(val) => setEditMemberData(prev => prev ? {...prev, role: val} : null)}>
-                                <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl"><SelectValue /></SelectTrigger>
-                                <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
-                                  {ROLES.map((r) => <SelectItem key={r} value={r} className="hover:bg-[#FFF5EA] text-[#1B3A47]">{r}</SelectItem>)}
-                                  <SelectItem value="Member" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Member</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <Button onClick={saveMemberEdit} className="w-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-semibold rounded-full h-10 shadow-sm mt-2">Save Changes</Button>
-                          </div>
-                        </DialogContent>
-                      </Dialog>
-                      <button onClick={() => removeMember(m.id)} className="text-[#8C9BA8] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-colors p-2 rounded-full">
-                        <Trash2 className="w-4 h-4" />
+        <TabsContent value="team" className="mt-5">
+          <section className={`${styles.panel} space-y-5`}>
+            <WorkspaceHeader icon={Users} title="Team members"
+              subtitle={`${team.length}${max ? " of " + max : ""} member${(max || team.length) === 1 ? "" : "s"}${invites.length ? " · " + invites.length + " pending" : ""}`}
+              action={isOwner && (
+                <Dialog open={showAddMember} onOpenChange={setShowAddMember}>
+                  <DialogTrigger asChild>
+                    <button className={styles.primary} disabled={Boolean(max && team.length >= max)}>
+                      <Plus size={17} />{max && team.length >= max ? "Team full" : "Add member"}
+                    </button>
+                  </DialogTrigger>
+                  <DialogContent aria-describedby={undefined} className={`${styles.dialog} ${styles.panel}`}>
+                    <DialogHeader><DialogTitle>Add team member</DialogTitle></DialogHeader>
+                    <form className={styles.form} onSubmit={async e => {
+                      e.preventDefault();
+                      if (addingMember) return;
+                      setAddingMember(true);
+                      try { await addTeamMember(); }
+                      catch { toast({ title: "Could not add member", variant: "destructive" }); }
+                      finally { setAddingMember(false); }
+                    }}>
+                      <label>Name<input required className={styles.field} value={newMemberName} onChange={e => setNewMemberName(e.target.value)} placeholder="Member name" /></label>
+                      <label>Role<select className={styles.field} value={newMemberRole} onChange={e => setNewMemberRole(e.target.value)}>
+                        {ROLES.map(role => <option key={role}>{role}</option>)}
+                      </select></label>
+                      <div>
+                        <label>Email (optional)<input type="email" className={styles.field} value={newMemberEmail} onChange={e => setNewMemberEmail(e.target.value)} placeholder="name@example.com" /></label>
+                        <p className="mt-2 text-sm text-[#526672]">Enter an email to send an invitation. Leave it blank to add a name to the roster only.</p>
+                      </div>
+                      <button className={styles.primary} disabled={addingMember || !newMemberName.trim()}>
+                        {addingMember ? "Saving…" : newMemberEmail.trim() ? "Send invitation" : "Save member"}
                       </button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              )}
+            />
+            {team.length === 0 ? (
+              <EmptyPanel icon={Users} title="No team members yet">
+                {isOwner ? "Add collaborators by name or invite them by email." : "The workspace owner can invite members here."}
+              </EmptyPanel>
+            ) : (
+              <ul className={styles.cards}>
+                {team.map(m => (
+                  <li key={m.id} className={`${styles.tile} flex flex-wrap items-center gap-3`}>
+                    <div className="flex min-w-0 flex-[1_1_9rem] items-center gap-3">
+                      <span className={styles.avatar} aria-hidden="true">{m.name.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0">
+                        <h3 className="font-bold">{m.name}</h3>
+                        <p className="text-sm text-[#526672]">{m.role || "Member"}</p>
+                      </div>
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {invites.length > 0 && (
-            <div className="mt-8 pt-6 border-t border-[#F0D5BA]">
-              <h4 className="text-sm font-bold text-[#1B3A47] mb-3">
-                Pending Invitations
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {invites.map((invite) => (
-                  <div key={invite.id} className="rounded-2xl p-3.5 border border-[#F0D5BA] bg-white flex items-center justify-between shadow-sm">
-                    <div className="min-w-0 pr-2">
-                      <p className="text-xs font-semibold text-[#1B3A47] truncate">{invite.email}</p>
-                      <p className="text-[11px] text-[#8C9BA8] mt-0.5">{invite.role || "Member"} · Pending</p>
-                    </div>
-                  </div>
+                    {isOwner && (
+                      <div className="ml-auto flex">
+                        <Dialog open={showEditMember && editMemberData?.id === m.id} onOpenChange={open => {
+                          setEditMemberData(open ? { id: m.id, name: m.name, role: m.role || "Member" } : null);
+                          setShowEditMember(open);
+                        }}>
+                          <DialogTrigger asChild>
+                            <button className={styles.action} aria-label={`Edit ${m.name}`}><Pencil size={16} /></button>
+                          </DialogTrigger>
+                          <DialogContent aria-describedby={undefined} className={`${styles.panel} ${styles.dialog}`}>
+                            <DialogHeader><DialogTitle>Edit team member</DialogTitle></DialogHeader>
+                            <form className={styles.form} onSubmit={e => { e.preventDefault(); saveMemberEdit(); }}>
+                              <label>Name<input required className={styles.field} value={editMemberData?.name || ""}
+                                onChange={e => setEditMemberData(prev => prev && { ...prev, name: e.target.value })} /></label>
+                              <label>Role<select className={styles.field} value={editMemberData?.role || ""}
+                                onChange={e => setEditMemberData(prev => prev && { ...prev, role: e.target.value })}>
+                                {Array.from(new Set([...ROLES, m.role || "Member"])).map(role => <option key={role}>{role}</option>)}
+                              </select></label>
+                              <button className={styles.primary} disabled={!editMemberData?.name.trim()}>Save changes</button>
+                            </form>
+                          </DialogContent>
+                        </Dialog>
+                        <button onClick={() => { if (confirm(`Remove ${m.name} from this team?`)) removeMember(m.id); }}
+                          className={`${styles.action} ${styles.danger}`} aria-label={`Remove ${m.name}`}><Trash2 size={17} /></button>
+                      </div>
+                    )}
+                  </li>
                 ))}
-              </div>
-            </div>
-          )}
+              </ul>
+            )}
+            {!!invites.length && (
+              <section className="border-t border-[#eee4db] pt-5">
+                <h3 className="mb-3 font-display text-lg">Pending invitations</h3>
+                <ul className={styles.cards}>
+                  {invites.map(invite => (
+                    <li key={invite.id} className={`${styles.tile} flex items-center gap-3`}>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff2e6] text-[#854519]"><Send size={17} /></span>
+                      <div className="min-w-0"><p className="text-sm font-bold">{invite.email}</p>
+                        <p className="text-sm text-[#526672]">{invite.role || "Member"} · Pending</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </section>
         </TabsContent>
 
-        {/* Progress Tab — Kanban */}
-        <TabsContent value="progress" className="space-y-4 mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-4">
-              <h3 className="text-sm font-bold text-[#1B3A47]">
-                Progress Tracker
-              </h3>
-              <div className="flex items-center gap-2 text-xs text-[#5C6B7A] bg-white px-3 py-1.5 rounded-full border border-[#F0D5BA] shadow-sm font-medium">
-                <Progress value={taskProgress} className="w-24 sm:w-32 h-2 bg-[#FFE8D6] [&>div]:bg-[#F4A573]" />
-                <span>{taskProgress}%</span>
-              </div>
-            </div>
-            <Dialog open={showAddTask} onOpenChange={setShowAddTask}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="gap-1.5 text-xs h-9 rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium shadow-sm px-4">
-                  <Plus className="w-3.5 h-3.5" /> Add Task
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="bg-white border-[#F0D5BA] rounded-3xl p-6 sm:p-8 shadow-xl">
-                <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Add Task</DialogTitle></DialogHeader>
-                <div className="space-y-4 pt-2 text-xs">
-                  <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Title *</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Column</Label>
-                    <Select value={newTaskStatus} onValueChange={setNewTaskStatus}>
-                      <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl"><SelectValue /></SelectTrigger>
-                      <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
-                        {KANBAN_COLUMNS.map((c) => <SelectItem key={c.key} value={c.key} className="hover:bg-[#FFF5EA] text-[#1B3A47]">{c.label}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Priority</Label>
-                    <Select value={newTaskPriority} onValueChange={setNewTaskPriority}>
-                      <SelectTrigger className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] rounded-xl"><SelectValue /></SelectTrigger>
-                      <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
-                        <SelectItem value="low" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Low</SelectItem>
-                        <SelectItem value="medium" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Medium</SelectItem>
-                        <SelectItem value="high" className="hover:bg-[#FFF5EA] text-[#1B3A47]">High</SelectItem>
-                        <SelectItem value="urgent" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Urgent</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={addTask} className="w-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-semibold rounded-full h-10 shadow-sm mt-2">Save Task</Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
+        <TabsContent value="progress" className="mt-5 space-y-4">
+          <section className={`${styles.panel} space-y-4`}>
+            <WorkspaceHeader icon={LayoutDashboard} title="Task board" subtitle={`${submitted} of ${tasks.length} tasks submitted`}
+              action={
+                <Dialog open={showAddTask} onOpenChange={setShowAddTask}>
+                  <DialogTrigger asChild>
+                    <button className={styles.primary}><Plus size={17} />Add task</button>
+                  </DialogTrigger>
+                  <DialogContent aria-describedby={undefined} className={`${styles.panel} ${styles.dialog}`}>
+                    <DialogHeader><DialogTitle>Add task</DialogTitle></DialogHeader>
+                    <form className={styles.form} onSubmit={async e => {
+                      e.preventDefault();
+                      if (addingTask) return;
+                      setAddingTask(true);
+                      try { await addTask(); } finally { setAddingTask(false); }
+                    }}>
+                      <label>Task title<input required className={styles.field} value={newTaskTitle}
+                        onChange={e => setNewTaskTitle(e.target.value)} placeholder="Prepare the demo" /></label>
+                      <label>Stage<select className={styles.field} value={newTaskStatus} onChange={e => setNewTaskStatus(e.target.value)}>
+                        {KANBAN_COLUMNS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+                      </select></label>
+                      <label>Priority<select className={styles.field} value={newTaskPriority} onChange={e => setNewTaskPriority(e.target.value)}>
+                        {Object.keys(priorities).map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+                      </select></label>
+                      <button className={styles.primary} disabled={addingTask || !newTaskTitle.trim()}>{addingTask ? "Adding…" : "Save task"}</button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              } />
+            <Completion label="Tasks submitted" completed={submitted} total={tasks.length} />
+          </section>
 
-          {/* Kanban Board */}
-          <div className="flex gap-4 overflow-x-auto pb-4">
-            {KANBAN_COLUMNS.map((col) => {
-              const colTasks = tasks.filter((t) => t.status === col.key);
+          <div className={styles.board}>
+            {KANBAN_COLUMNS.map(({ key, label, color }) => {
+              const column = tasks.filter(t => t.status === key);
               return (
-                <div key={col.key} className="flex-shrink-0 w-72 bg-[#FFF9F3] border border-[#F0D5BA] rounded-3xl p-3.5">
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F0D5BA]">
-                    <span className="text-xs font-bold text-[#1B3A47]">{col.label}</span>
-                    <span className="text-xs font-semibold text-[#E07A3E] bg-[#FFE8D6] px-2.5 py-0.5 rounded-full border border-[#F0D5BA]">{colTasks.length}</span>
-                  </div>
-                  <div className="space-y-3 min-h-[200px]">
-                    {colTasks.map((task) => (
-                      <motion.div
-                        key={task.id}
-                        layout
-                        className="rounded-2xl p-4 bg-white border border-[#F0D5BA] shadow-sm hover:border-[#F4A573] transition-all"
-                      >
-                        <div className="flex items-start justify-between gap-2 mb-3">
-                          <p className="text-sm font-semibold leading-snug text-[#1B3A47]">{task.title}</p>
-                          <button onClick={() => deleteTask(task.id)} className="text-[#8C9BA8] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-colors shrink-0 p-1.5 rounded-full">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                <section key={key} className={styles.column} aria-label={label}>
+                  <h3 className="mb-3 flex items-center gap-2 px-1 text-sm font-bold">
+                    <span className={`size-2 rounded-full ${color}`} />{label}
+                    <span className="ml-auto rounded-lg bg-[#f6ece3] px-2 py-1 text-xs">{column.length}</span>
+                  </h3>
+                  <ul className="space-y-2.5">
+                    {column.map(task => (
+                      <li key={task.id} className="space-y-2 rounded-[14px] border border-[#eadfd6] bg-white p-3 shadow-sm">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className={`${styles.tag} capitalize ${priorities[task.priority] || priorities.medium}`}>{task.priority || "medium"}</span>
+                          <button className={`${styles.action} ${styles.danger}`} aria-label={`Delete ${task.title}`}
+                            onClick={() => { if (confirm(`Delete task “${task.title}”?`)) deleteTask(task.id); }}><Trash2 size={16} /></button>
                         </div>
-                        <div className="flex items-center justify-between mt-auto">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${getPriorityColor(task.priority)}`}>
-                            {task.priority}
-                          </span>
-                          {/* Move buttons */}
-                          <div className="flex gap-1">
-                            {KANBAN_COLUMNS.map((target) => {
-                              if (target.key === col.key) return null;
-                              return (
-                                <button
-                                  key={target.key}
-                                  onClick={() => moveTask(task.id, target.key)}
-                                  className="text-[10px] px-2 py-0.5 rounded-full bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] hover:bg-[#FFE8D6] transition-colors border border-[#F0D5BA] font-medium"
-                                  title={`Move to ${target.label}`}
-                                >
-                                  {target.label.split(" ")[0]}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </motion.div>
+                        <p className="pb-1 text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{task.title}</p>
+                        <select className={styles.field} aria-label={`Move ${task.title} to stage`}
+                          value={task.status} onChange={e => moveTask(task.id, e.target.value)}>
+                          {KANBAN_COLUMNS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+                        </select>
+                      </li>
                     ))}
-                  </div>
-                </div>
+                  </ul>
+                  <button onClick={() => { setNewTaskStatus(key); setShowAddTask(true); }}
+                    className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[12px] border border-dashed border-[#cdb7a7] text-sm font-semibold text-[#526672] hover:bg-white"
+                    aria-label={`Add task to ${label}`}><Plus size={15} />Add task</button>
+                </section>
               );
             })}
           </div>
         </TabsContent>
 
-        {/* Notes Tab */}
-        <TabsContent value="notes" className="space-y-4 mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[#1B3A47]">
-              Notes & Scratchpad
-            </h3>
-            <Button size="sm" onClick={saveNote} disabled={savingNote} className="gap-1.5 text-xs rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium shadow-sm px-5 h-9 disabled:opacity-50">
-              {savingNote ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              Save Notes
-            </Button>
-          </div>
-          <div className="rounded-3xl border border-[#F0D5BA] bg-white p-3 shadow-sm">
-            <textarea
-              value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
-              placeholder="Write your notes here... Ideas, architecture decisions, API keys, mentor feedback, etc."
-              className="w-full min-h-[400px] bg-[#FFF9F3] border border-[#F0D5BA] rounded-2xl p-5 text-sm leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-[#F4A573] placeholder:text-[#8C9BA8] text-[#1B3A47]"
-            />
-          </div>
-          {note && (
-            <p className="text-xs text-[#8C9BA8] text-right font-medium">
-              Last saved: {formatDate(note.updated_at)}
-            </p>
-          )}
+        <TabsContent value="notes" className="mt-5">
+          <section className={`${styles.panel} space-y-5`}>
+            <WorkspaceHeader icon={FileText} title="Workspace notes" subtitle="Everyone in this workspace can read and edit these notes."
+              action={<button onClick={() => saveNote()} disabled={savingNote || !dirty} className={styles.primary}>
+                {savingNote ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                {savingNote ? "Saving…" : "Save notes"}
+              </button>} />
+            <div className="overflow-hidden rounded-[16px] border border-[#dcdedb] focus-within:border-[#205673] focus-within:ring-2 focus-within:ring-[#205673]">
+              <textarea value={noteContent} aria-label="Workspace notes" aria-describedby="note-status"
+                onChange={e => setDraft(e.target.value)}
+                onKeyDown={e => {
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                    e.preventDefault();
+                    if (!savingNote && dirty) saveNote();
+                  }
+                }}
+                placeholder="Capture decisions, useful links and next steps…"
+                className="block min-h-[19rem] w-full resize-y bg-[#fffdfa] p-4 text-base leading-7 text-[#1b3a47] placeholder:text-[#64757b] sm:p-6" />
+              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eee4db] px-4 py-3 text-sm text-[#526672]">
+                <span id="note-status" role="status" className={dirty ? "font-semibold text-[#924417]" : ""}>
+                  {savingNote ? "Saving…" : dirty ? "Unsaved changes" : note ? `Saved ${new Date(note.updated_at).toLocaleString()}` : "No notes saved yet"}
+                </span>
+                <span>{words} {words === 1 ? "word" : "words"}</span>
+              </footer>
+            </div>
+            <p className="text-sm text-[#526672]">Press Ctrl+S or ⌘S to save. Keep passwords and API keys out of shared notes.</p>
+          </section>
         </TabsContent>
       </Tabs>
     </div>
