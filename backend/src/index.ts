@@ -1212,7 +1212,7 @@ app.get("/api/public/hackathons", async (req, res) => {
     const todayIsoDate = new Date().toISOString().slice(0, 10);
 
     let query = supabase
-      .from("public_hackathons")
+      .from(platform ? "public_hackathons" : "discovery_directory")
       .select("id, name, platform, banner_url, description, start_date, end_date, registration_deadline, submission_deadline, prize_pool, tags, source_url, status", { count: "exact" })
       .eq("is_public", true);
 

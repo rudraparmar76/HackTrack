@@ -316,7 +316,7 @@ Authorization: Bearer your-supabase-jwt
 
 ### Discovery and schedule setup
 
-After deploying the current API, apply [003_hybrid_discovery.sql](backend/supabase/migrations/003_hybrid_discovery.sql) after 002. Reapply 003 if reinstalling 002. All jobs use UTC.
+After deploying the current API, apply [003_hybrid_discovery.sql](backend/supabase/migrations/003_hybrid_discovery.sql) after 002. Install [004_directory.sql](backend/supabase/migrations/004_directory.sql) before starting the new directory API. The combined results prefer an exact name and date match with a registration deadline over an undated MLH or Hack Club registration. Platform filters retain the source records. Reapply 003 if reinstalling 002. All jobs use UTC.
 
 | Job | Schedule | Purpose |
 | --- | --- | --- |

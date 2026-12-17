@@ -107,6 +107,21 @@ test("hybrid migration is repeatable, locks quotas to service role and closes ex
     assert.equal(await scalar("select hacktrack_private.close_expired_events()"),1);
     assert.equal(await scalar("select hacktrack_private.close_expired_events()"),0);
     assert.equal(await scalar("select has_function_privilege('authenticated','public.claim_discovery_interval(text)','execute')"),false);
+    await db.exec(`
+      alter table public_hackathons add id serial, add name text, add banner_url text,
+        add description text, add submission_deadline date, add prize_pool text,
+        add tags text[], add source_url text, add scraped_at timestamptz;
+      insert into public_hackathons (name,platform,is_public,status,start_date,end_date,registration_deadline)
+      values ('Demo','MLH',true,'open',current_date+4,current_date+5,null),
+             ('Demo','Devfolio',true,'open',current_date+4,current_date+5,current_date+3),
+             ('Demo','MLH',true,'open',current_date+8,current_date+9,null),
+             ('Demo','Unstop',false,'open',current_date+8,current_date+9,current_date+7);
+    `);
+    const view = readFileSync(resolve(__dirname, "../supabase/migrations/004_directory.sql"), "utf8");
+    await db.exec(view);
+    assert.equal(await scalar("select count(*) from discovery_directory where name='Demo'"), 2);
+    assert.equal(await scalar("select count(*) from discovery_directory where name='Demo' and platform='Devfolio'"), 1);
+    assert.equal(await scalar("select has_table_privilege('anon','public.discovery_directory','select')"), false);
     await db.exec("set role service_role");
     assert.equal(await scalar("select claim_discovery_interval('firecrawl')"),true);
     assert.equal(await scalar("select claim_discovery_interval('firecrawl')"),false);
