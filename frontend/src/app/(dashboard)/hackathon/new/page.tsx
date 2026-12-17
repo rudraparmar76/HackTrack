@@ -5,29 +5,11 @@ import { safeWebUrl } from "@/lib/urls";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { DashboardPage } from "@/components/dashboard-page";
+import { WorkspaceHeader } from "@/components/workspace-ui";
+import styles from "@/components/workspace.module.css";
+import { Link2, Calendar, FileText, Users, Plus, Trash2, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Link2,
-  Loader2,
-  CheckCircle2,
-  FileText,
-  ArrowLeft,
-  Sparkles,
-  Trash2,
-  Calendar,
-  Users,
-} from "lucide-react";
 import Link from "next/link";
 
 interface ScrapedData {
@@ -93,43 +75,24 @@ export default function NewHackathonPage() {
       const data: ScrapedData & { error?: string } = await res.json();
       if (!res.ok || !data.scrape_success) throw new Error(data.error || "Could not read this event. You can enter its details below.");
 
-      if (data.scrape_success || data.name) {
-        setName(data.name || "");
-        setPlatform(data.platform === "DevPost" ? "Devpost" : data.platform || "");
-        setBannerUrl(data.banner_url || "");
-        setDescription(data.description || "");
-        setRegistrationDeadline(data.registration_deadline?.split("T")[0] || "");
-        setSubmissionDeadline(data.submission_deadline?.split("T")[0] || "");
-        setResultDate(data.result_date?.split("T")[0] || "");
-        setStartDate(data.start_date?.split("T")[0] || "");
-        setEndDate(data.end_date?.split("T")[0] || "");
-        setPrizePool(data.prize_pool || "");
-        setTeamMin(String(data.team_size?.min ?? ""));
-        setTeamMax(String(data.team_size?.max ?? ""));
-        setProblemStatements(data.problem_statements || []);
-        setResourceLinks(data.resource_links || []);
-        setScraped(true);
+      setName(data.name || "");
+      setPlatform(data.platform === "DevPost" ? "Devpost" : data.platform || "");
+      setBannerUrl(data.banner_url || "");
+      setDescription(data.description || "");
+      setRegistrationDeadline(data.registration_deadline?.split("T")[0] || "");
+      setSubmissionDeadline(data.submission_deadline?.split("T")[0] || "");
+      setResultDate(data.result_date?.split("T")[0] || "");
+      setStartDate(data.start_date?.split("T")[0] || "");
+      setEndDate(data.end_date?.split("T")[0] || "");
+      setPrizePool(data.prize_pool || "");
+      setTeamMin(String(data.team_size?.min ?? ""));
+      setTeamMax(String(data.team_size?.max ?? ""));
+      setProblemStatements(data.problem_statements || []);
+      setResourceLinks((data.resource_links || []).filter(link => safeWebUrl(link.url)));
+      setScraped(true);
 
-        toast({
-          title: data.scrape_success ? "Scraped successfully!" : "Partial data extracted",
-          description: data.scrape_success
-            ? "Review the imported fields and add any missing details."
-            : "Some fields were extracted. Fill in the rest manually.",
-        });
-      } else {
-        toast({
-          title: "Scraping failed",
-          description: "Could not extract data. Please fill in the fields manually.",
-          variant: "destructive",
-        });
-      }
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Import failed. Enter the details below.");
-      toast({
-        title: "Scraping failed",
-        description: "Server error. Please fill in details manually.",
-        variant: "destructive",
-      });
     } finally {
       setScraping(false);
     }
@@ -155,7 +118,7 @@ export default function NewHackathonPage() {
 
       const { data: hack, error } = await supabase.from("hackathons").insert({
         user_id: user.id,
-        name,
+        name: name.trim(),
         url: url || null,
         platform: platform || null,
         banner_url: bannerUrl || null,
@@ -234,372 +197,95 @@ export default function NewHackathonPage() {
     }
   };
 
+  const dates = [
+    ["Registration deadline", registrationDeadline, setRegistrationDeadline],
+    ["Start date", startDate, setStartDate],
+    ["End date", endDate, setEndDate],
+    ["Submission deadline", submissionDeadline, setSubmissionDeadline],
+    ["Result date", resultDate, setResultDate],
+  ] as const;
+
   return (
-    <div className="max-w-3xl mx-auto space-y-8 pb-12">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link
-          href="/dashboard"
-          aria-label="Back to dashboard"
-          className="p-2.5 rounded-full border border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-all shadow-sm"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display">
-            Add Hackathon
-          </h1>
-          <p className="text-xs sm:text-sm text-[#5C6B7A] mt-0.5">
-            Paste a link to auto-fill details or enter them manually.
-          </p>
+    <DashboardPage title="Track New" subtitle="Import an event or start with just the hackathon name.">
+      <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleScrape(); }}>
+        <WorkspaceHeader icon={Link2} title="Import from a link" subtitle="Paste the event page to fill in the details below." />
+        <div className="flex flex-wrap gap-3">
+          <input aria-label="Hackathon URL" type="url" className={`${styles.field} flex-[1_1_18rem]`} placeholder="https://…" value={url}
+            disabled={scraping} onChange={e => { setUrl(e.target.value); setScraped(false); setImportError(""); }} />
+          <button className={styles.secondary} disabled={!safeWebUrl(url) || scraping || saving}>{scraping ? "Importing…" : "Import details"}</button>
         </div>
-      </div>
-
-      {/* URL Scraper */}
-      <div className="rounded-3xl p-6 sm:p-7 space-y-4 border border-[#F0D5BA] bg-white shadow-sm relative overflow-hidden">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] border border-[#F0D5BA] flex items-center justify-center text-[#915325]">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="font-bold text-sm sm:text-base text-[#1B3A47]">
-              Smart Link Scraper
-            </h2>
-            <p className="text-xs text-[#5C6B7A] mt-0.5">
-              Supports Devfolio, Unstop, Devpost, and DoraHacks
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 w-full">
-            <Link2 className="absolute left-3.5 top-3 h-4 w-4 text-[#586976]" />
-            <Input
-              aria-label="Hackathon event URL" type="url" disabled={scraping} placeholder="https://…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              className="pl-10 w-full bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] placeholder:text-[#586976] rounded-xl h-10"
-            />
-          </div>
-          <Button
-            onClick={handleScrape}
-            disabled={scraping || !url.trim()}
-            className="gap-2 w-full sm:w-auto text-xs font-semibold rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-[#1B3A47] shadow-sm h-10 px-5 disabled:opacity-50"
-          >
-            {scraping ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Extracting...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" /> Autofill
-              </>
-            )}
-          </Button>
-        </div>
-        {importError && <p role="alert" className="text-sm text-red-800">{importError}</p>}
-        {scraped && (
-          <div role="status" className="flex items-center gap-2 text-xs font-medium text-[#2D5A27] bg-[#EAF3DE] border border-[#9DB67A]/30 p-2.5 rounded-xl">
-            <CheckCircle2 className="w-4 h-4 text-[#9DB67A] shrink-0" />
-            Data extracted! Review and adjust the details below before saving.
-          </div>
-        )}
-      </div>
-
-      {/* Form */}
-      <div className="rounded-3xl p-6 sm:p-8 space-y-6 border border-[#F0D5BA] bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-[#F0D5BA] pb-4">
-          <div className="w-10 h-10 rounded-full bg-[#FFE8D6] border border-[#F0D5BA] flex items-center justify-center text-[#915325]">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="font-bold text-base text-[#1B3A47]">
-              Event Details
-            </h2>
-            <p className="text-xs text-[#5C6B7A]">Core information about the hackathon</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2 space-y-1.5">
-            <Label htmlFor="hackathon-name" className="text-xs font-semibold text-[#1B3A47]">Hackathon Name *</Label>
-            <Input id="hackathon-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. HackIndia 2025"
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="platform" className="text-xs font-semibold text-[#1B3A47]">Platform</Label>
-            <Select value={platform} onValueChange={setPlatform}>
-              <SelectTrigger id="platform" className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] focus:ring-[#F4A573] text-sm rounded-xl">
-                <SelectValue placeholder="Select platform" />
-              </SelectTrigger>
-              <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
-                <SelectItem value="Devfolio" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Devfolio</SelectItem>
-                <SelectItem value="Unstop" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Unstop</SelectItem>
-                <SelectItem value="Devpost" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Devpost</SelectItem>
-                <SelectItem value="DoraHacks" className="hover:bg-[#FFF5EA] text-[#1B3A47]">DoraHacks</SelectItem>
-                <SelectItem value="Other" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="status" className="text-xs font-semibold text-[#1B3A47]">Status</Label>
-            <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger id="status" className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] focus:ring-[#F4A573] text-sm rounded-xl">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-white border-[#F0D5BA] rounded-xl">
-                <SelectItem value="interested" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Interested</SelectItem>
-                <SelectItem value="registered" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Registered</SelectItem>
-                <SelectItem value="ideating" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Ideating</SelectItem>
-                <SelectItem value="building" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Building</SelectItem>
-                <SelectItem value="submitted" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Submitted</SelectItem>
-                <SelectItem value="won" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Won</SelectItem>
-                <SelectItem value="lost" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Lost</SelectItem>
-                <SelectItem value="withdrew" className="hover:bg-[#FFF5EA] text-[#1B3A47]">Withdrew</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="banner-image-url" className="text-xs font-semibold text-[#1B3A47]">Banner Image URL</Label>
-            <Input id="banner-image-url"
-              value={bannerUrl}
-              onChange={(e) => setBannerUrl(e.target.value)}
-              placeholder="https://..."
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#586976]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="prize-pool" className="text-xs font-semibold text-[#1B3A47]">Prize Pool</Label>
-            <Input id="prize-pool"
-              value={prizePool}
-              onChange={(e) => setPrizePool(e.target.value)}
-              placeholder="e.g. ₹5,00,000 or $10,000"
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#586976]"
-            />
-          </div>
-
-          <div className="sm:col-span-2 space-y-1.5">
-            <Label htmlFor="description" className="text-xs font-semibold text-[#1B3A47]">Description</Label>
-            <Textarea id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief description of the hackathon theme, goals, or prizes..."
-              rows={3}
-              className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl placeholder:text-[#586976] resize-none"
-            />
-          </div>
-        </div>
-
-        {/* Dates */}
-        <div className="pt-2 border-t border-[#F0D5BA]">
-          <h3 className="font-bold text-sm mb-3 flex items-center gap-2 text-[#1B3A47]">
-            <Calendar className="w-4 h-4 text-[#915325]" /> Important Dates
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="start-date" className="text-xs font-semibold text-[#5C6B7A]">Start Date</Label>
-              <Input id="start-date"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="end-date" className="text-xs font-semibold text-[#5C6B7A]">End Date</Label>
-              <Input id="end-date"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="registration-deadline" className="text-xs font-semibold text-[#5C6B7A]">Registration Deadline</Label>
-              <Input id="registration-deadline"
-                type="date"
-                value={registrationDeadline}
-                onChange={(e) => setRegistrationDeadline(e.target.value)}
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="submission-deadline" className="text-xs font-semibold text-[#5C6B7A]">Submission Deadline</Label>
-              <Input id="submission-deadline"
-                type="date"
-                value={submissionDeadline}
-                onChange={(e) => setSubmissionDeadline(e.target.value)}
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="result-date" className="text-xs font-semibold text-[#5C6B7A]">Result Date</Label>
-              <Input id="result-date"
-                type="date"
-                value={resultDate}
-                onChange={(e) => setResultDate(e.target.value)}
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Team Size */}
-        <div className="pt-2 border-t border-[#F0D5BA]">
-          <h3 className="font-bold text-sm mb-3 flex items-center gap-2 text-[#1B3A47]">
-            <Users className="w-4 h-4 text-[#915325]" /> Team Size
-          </h3>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="min-members" className="text-xs font-semibold text-[#5C6B7A]">Min Members</Label>
-              <Input id="min-members"
-                type="number"
-                value={teamMin}
-                onChange={(e) => setTeamMin(e.target.value)}
-                min="1"
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="max-members" className="text-xs font-semibold text-[#5C6B7A]">Max Members</Label>
-              <Input id="max-members"
-                type="number"
-                value={teamMax}
-                onChange={(e) => setTeamMax(e.target.value)}
-                min="1"
-                className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] rounded-xl"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="invite-teammates-by-email-optional" className="text-xs font-semibold text-[#1B3A47]">Invite Teammates by Email (optional)</Label>
-          <Textarea id="invite-teammates-by-email-optional"
-            value={inviteEmails}
-            onChange={(e) => setInviteEmails(e.target.value)}
-            placeholder="teammate1@email.com, teammate2@email.com"
-            rows={2}
-            className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-sm text-[#1B3A47] placeholder:text-[#586976] rounded-xl resize-none"
-          />
-          <p className="text-[11px] text-[#586976]">Comma or new line separated. Invitations are dispatched after saving.</p>
-        </div>
-
-        {/* Problem Statements */}
-        <div className="pt-4 border-t border-[#F0D5BA]">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-bold text-sm text-[#1B3A47]">
-              Tracks & Problem Statements
-            </h3>
-            <button
-              type="button"
-              onClick={() => setProblemStatements([...problemStatements, { track: "", title: "" }])}
-              className="text-xs text-[#915325] hover:text-[#E07A3E] font-semibold bg-[#FFE8D6] px-3 py-1.5 rounded-full border border-[#F0D5BA] transition-colors"
-            >
-              + Add Track
-            </button>
-          </div>
-          {problemStatements.length === 0 ? (
-            <p className="text-xs text-[#586976] italic">No problem statements added yet.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {problemStatements.map((ps, i) => (
-                <div key={i} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 bg-[#FFF9F3] rounded-2xl p-3 border border-[#F0D5BA]">
-                  <Input
-                    aria-label={`Track name ${i + 1}`}
-                    value={ps.track}
-                    onChange={(e) => {
-                      const updated = [...problemStatements];
-                      updated[i] = { ...updated[i], track: e.target.value };
-                      setProblemStatements(updated);
-                    }}
-                    placeholder="Track Name"
-                    className="w-full sm:w-36 h-9 text-xs font-semibold bg-white border-[#F0D5BA] text-[#1B3A47] rounded-xl focus-visible:ring-[#F4A573]"
-                  />
-                  <Input
-                    aria-label={`Problem statement ${i + 1}`}
-                    value={ps.title}
-                    onChange={(e) => {
-                      const updated = [...problemStatements];
-                      updated[i] = { ...updated[i], title: e.target.value };
-                      setProblemStatements(updated);
-                    }}
-                    placeholder="Problem statement detail..."
-                    className="w-full sm:flex-1 h-9 text-xs bg-white border-[#F0D5BA] text-[#1B3A47] rounded-xl focus-visible:ring-[#F4A573]"
-                  />
-                  <button
-                    onClick={() => setProblemStatements(problemStatements.filter((_, j) => j !== i))}
-                    className="text-[#586976] hover:text-[#F5867B] hover:bg-[#FDE8E7] transition-colors p-2 rounded-full self-end sm:self-auto"
-                    title="Remove"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+        {importError && <p role="alert" className="text-sm text-[#96332b]">{importError}</p>}
+        {scraped && <p role="status" className="text-sm text-[#24614e]">Details imported. Check the dates and fill in anything missing.</p>}
+      </form>
+      <form onSubmit={e => { e.preventDefault(); void handleSave(); }}>
+        <fieldset disabled={scraping || saving} className="min-w-0 space-y-5">
+          <div className={styles.overview}>
+            <div className="min-w-0 space-y-5">
+              <section className={`${styles.panel} ${styles.form}`}>
+                <WorkspaceHeader icon={FileText} title="Event details" subtitle="These details appear on your dashboard." />
+                <label>Hackathon name<input className={styles.field} required value={name} onChange={e => setName(e.target.value)} placeholder="Enter the event name" /></label>
+                <div className={styles.split}>
+                  <label>Platform
+                    <select className={styles.field} value={platform} onChange={e => setPlatform(e.target.value)}>
+                      <option value="">Choose a platform</option>
+                      {["Devfolio", "Unstop", "Devpost", "DoraHacks", "Other"].map(p => <option key={p}>{p}</option>)}
+                    </select>
+                  </label>
+                  <label>Status
+                    <select className={styles.field} value={status} onChange={e => setStatus(e.target.value)}>
+                      {["Interested", "Registered", "Ideating", "Building", "Submitted", "Won", "Lost", "Withdrew"].map(p => <option key={p} value={p.toLowerCase()}>{p}</option>)}
+                    </select>
+                  </label>
                 </div>
-              ))}
+                <label>Description<textarea className={styles.field} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="What are you building?" /></label>
+                <div className={styles.split}>
+                  <label>Prize pool<input className={styles.field} value={prizePool} onChange={e => setPrizePool(e.target.value)} /></label>
+                  <label>Banner URL<input className={styles.field} type="url" value={bannerUrl} onChange={e => setBannerUrl(e.target.value)} placeholder="https://…" /></label>
+                </div>
+                {!!resourceLinks.length && <div className="flex flex-wrap gap-3">
+                  {resourceLinks.map((link, i) => <a className="text-sm font-semibold underline" key={i} href={safeWebUrl(link.url)} target="_blank" rel="noopener noreferrer">{link.text || link.url}</a>)}
+                </div>}
+              </section>
+              <section className={`${styles.panel} ${styles.form}`}>
+                <WorkspaceHeader icon={Layers} title="Tracks" subtitle="Keep the challenges you’re considering in one place."
+                  action={<button type="button" className={styles.secondary} onClick={() => setProblemStatements([...problemStatements, { track: "", title: "" }])}><Plus size={16} />Add track</button>} />
+                {problemStatements.map((ps, i) => (
+                  <div key={i} className="flex items-end gap-2">
+                    <div className={`${styles.split} flex-1 min-w-0`}>
+                      {(["track", "title"] as const).map(key => (
+                        <label key={key}>{key === "track" ? "Track name" : "Problem statement"}
+                          <input required={key === "title"} className={styles.field} value={ps[key] || ""}
+                            onChange={e => setProblemStatements(problemStatements.map((row, index) => index === i ? { ...row, [key]: e.target.value } : row))} />
+                        </label>
+                      ))}
+                    </div>
+                    <button type="button" aria-label={`Remove track ${i + 1}`} className={`${styles.action} ${styles.danger}`} onClick={() => setProblemStatements(problemStatements.filter((_, index) => index !== i))}><Trash2 size={17} /></button>
+                  </div>
+                ))}
+              </section>
+              <section className={`${styles.panel} ${styles.form}`}>
+                <WorkspaceHeader icon={Users} title="Team" subtitle="Set your team size or invite people later." />
+                <div className={styles.split}>
+                  <label>Minimum<input className={styles.field} type="number" min={1} value={teamMin} onChange={e => setTeamMin(e.target.value)} /></label>
+                  <label>Maximum<input className={styles.field} type="number" min={teamMin || 1} value={teamMax} onChange={e => setTeamMax(e.target.value)} /></label>
+                </div>
+                <label>Invite teammates<textarea rows={2} className={styles.field} value={inviteEmails} onChange={e => setInviteEmails(e.target.value)} placeholder="Email addresses" /></label>
+                <p className="text-sm text-[#526672]">Separate addresses with commas or new lines. Saving sends the invitations.</p>
+              </section>
             </div>
-          )}
-        </div>
-
-        {/* Resource Links */}
-        {resourceLinks.length > 0 && (
-          <div className="pt-4 border-t border-[#F0D5BA]">
-            <h3 className="font-bold text-sm mb-3 text-[#1B3A47]">
-              Resource Links
-            </h3>
-            <div className="space-y-2">
-              {resourceLinks.map((link, i) => (
-                <a
-                  key={i}
-                  href={safeWebUrl(link.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 bg-[#FFF9F3] rounded-xl px-3.5 py-2.5 text-xs hover:bg-[#FFE8D6] transition-colors group border border-[#F0D5BA]"
-                >
-                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white border border-[#F0D5BA] text-[#1B3A47]">
-                    {link.type === 'google_drive' ? 'Drive' : link.type}
-                  </span>
-                  <span className="text-[#1B3A47] font-medium truncate flex-1">
-                    {link.text || link.url}
-                  </span>
-                  <Link2 className="w-3.5 h-3.5 text-[#586976] group-hover:text-[#915325] shrink-0" />
-                </a>
-              ))}
+            <div className="min-w-0 space-y-5">
+              <section className={`${styles.panel} ${styles.form}`}>
+                <WorkspaceHeader icon={Calendar} title="Key dates" subtitle="Use the organizer’s latest dates." />
+                {dates.map(([label, value, change]) => <label key={label}>{label}<input type="date" className={styles.field} value={value} onChange={e => change(e.target.value)} /></label>)}
+              </section>
+              <div className="flex flex-wrap justify-end gap-3">
+                <Link className={styles.secondary} href="/dashboard">Cancel</Link>
+                <button className={styles.primary} disabled={saving || scraping}>{saving ? "Saving…" : "Track hackathon"}</button>
+              </div>
             </div>
           </div>
-        )}
-
-        {/* Save Actions */}
-        <div className="flex justify-end gap-3 pt-6 border-t border-[#F0D5BA]">
-          <Link href="/dashboard">
-            <Button
-              variant="outline"
-              className="text-xs font-medium rounded-full border-[#F0D5BA] text-[#5C6B7A] hover:bg-[#FFF5EA] hover:text-[#1B3A47] px-5 h-10"
-            >
-              Cancel
-            </Button>
-          </Link>
-          <Button
-            onClick={handleSave}
-            disabled={saving || scraping}
-            className="gap-2 text-xs font-semibold rounded-full bg-[#F4A573] hover:bg-[#F2945B] text-[#1B3A47] shadow-sm px-6 h-10"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Saving...
-              </>
-            ) : (
-              "Save Hackathon"
-            )}
-          </Button>
-        </div>
-      </div>
-    </div>
+        </fieldset>
+      </form>
+    </DashboardPage>
   );
 }

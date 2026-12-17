@@ -46,9 +46,12 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true },
   },
   icons: {
-    icon: "/favicon_io/favicon.ico",
-    shortcut: "/favicon_io/favicon-16x16.png",
-    apple: "/favicon_io/apple-touch-icon.png",
+    icon: [
+      { url: "/favicon_io/favicon.ico?v=2", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon_io/hacktrack.svg", type: "image/svg+xml", sizes: "any" },
+    ],
+    shortcut: "/favicon_io/favicon-32x32.png?v=2",
+    apple: "/favicon_io/apple-touch-icon.png?v=2",
   },
   manifest: "/site.webmanifest",
 };

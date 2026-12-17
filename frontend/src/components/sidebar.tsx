@@ -59,7 +59,6 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
   const pathname = usePathname();
   const supabase = createClient();
   const [user, setUser] = useState<User | null>(null);
-  const [username, setUsername] = useState<string | null>(null);
 
   useEffect(() => {
     const getUser = async () => {
@@ -67,16 +66,6 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
         data: { user },
       } = await supabase.auth.getUser();
       setUser(user);
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("username,is_public")
-          .eq("id", user.id)
-          .single();
-        if (profile) {
-          setUsername(profile.is_public ? profile.username : null);
-        }
-      }
     };
     getUser();
 
@@ -121,15 +110,10 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
               </div>
               <div className="flex flex-col gap-1">
                 {section.items.map((item) => {
-                  let resolvedHref = item.href;
-                  if (item.label === "My Profile" && username) {
-                    resolvedHref = `/u/${username}`;
-                  }
-
-                  const active = isActive(resolvedHref);
+                  const active = isActive(item.href);
                   return (
                     <Link
-                      href={resolvedHref}
+                      href={item.href}
                       aria-current={active ? "page" : undefined}
                       title={collapsed ? item.label : undefined}
                       key={item.label}
@@ -155,11 +139,11 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
           <div className="mt-auto pt-4 px-3 border-t border-[#F4A573]/20">
             <div className={collapsed ? "hidden" : "flex items-center gap-3 px-2 mb-3"}>
               <div className="w-9 h-9 rounded-full bg-[#F4A573]/20 border border-[#F4A573]/40 flex items-center justify-center font-bold text-sm text-[#1B3A47] shrink-0">
-                {(user.user_metadata?.name || user.email || "U").charAt(0).toUpperCase()}
+                {(user.user_metadata?.full_name || user.user_metadata?.name || user.email || "U").charAt(0).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="truncate text-sm font-bold text-[#1B3A47] leading-tight">
-                  {user.user_metadata?.name || "Builder"}
+                  {user.user_metadata?.full_name || user.user_metadata?.name || "Builder"}
                 </p>
                 <p className="truncate text-xs text-[#5C6B7A] leading-tight mt-0.5">
                   {user.email}

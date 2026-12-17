@@ -8,8 +8,8 @@ interface Props {
 
 async function getProfile(username: string) {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-  const res = await fetch(`${apiUrl}/api/public/profile/${username}`, {
-    next: { revalidate: 60 },
+  const res = await fetch(`${apiUrl}/api/public/profile/${encodeURIComponent(username)}`, {
+    cache: "no-store",
   });
   if (!res.ok) return null;
   return res.json();
