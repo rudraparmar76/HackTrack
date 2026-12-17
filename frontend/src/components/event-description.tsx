@@ -41,7 +41,8 @@ function paragraphs(text: string) {
       continue;
     }
     const previous = blocks.at(-1);
-    const title = heading.test(line) || (line.length < 60 && /^[\w &-]+:$/.test(line));
+    const title = heading.test(line) || (line.length <= 71 && !bullet.test(line)
+      && /^[\p{L}\p{N}][\p{L}\p{N} &()'’/–—-]+[:?]$/u.test(line));
     if (title) {
       blocks.push({ kind: "heading", lines: [line.replace(/:$/, "")] });
       highlights = /^(highlights|benefits)/i.test(line);

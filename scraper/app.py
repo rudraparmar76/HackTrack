@@ -378,7 +378,8 @@ EXTRACT_SCRIPT = """() => {
             const props = JSON.parse(document.getElementById('__NEXT_DATA__').textContent).props.pageProps;
             const hack = props.hackathon;
             details = {
-                name: hack.name, description: hack.tagline, startDate: hack.starts_at, endDate: hack.ends_at,
+                name: hack.name, startDate: hack.starts_at, endDate: hack.ends_at,
+                devfolio: { desc: hack.desc, desc_overview: hack.desc_overview, tagline: hack.tagline, city: hack.city },
                 registrationDate: hack.settings?.reg_ends_at, resultDate: hack.settings?.winner_announce_at,
                 minTeam: hack.team_min, maxTeam: hack.team_max, banner: hack.cover_img,
                 prize: props.aggregatePrizeValue > 0 ? [props.aggregatePrizeCurrency, props.aggregatePrizeValue].join(' ') : '',
@@ -517,6 +518,8 @@ async def scrape_with_playwright(url: str, platform: str) -> dict:
             body_text = data.get("bodyText", "")
             name = data.get("name", "")
             description = data.get("description", "")
+            if platform == "Devfolio" and data.get("devfolio"):
+                description = devfolio_description(data["devfolio"]) or description
 
             print(f"[Scraper] Extracted name: '{name}', bodyText length: {len(body_text)}")
 
@@ -856,6 +859,42 @@ def plain_text(value):
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
+def devfolio_description(row):
+    """Use the organizer's overview in both the open feed and pasted URL imports."""
+    body = ""
+    for key in ("desc", "desc_overview", "tagline"):
+        raw = row.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        # Preserve readable text and web links, never store executable markup.
+        text = plain_text(raw[:30000])
+        text = re.sub(r"!\[[^\]\n]*\]\([^)\n]*\)", "", text)
+        text = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", r"\1: \2", text)
+        text = re.sub(r"\[([^\]\n]+)\]\([^)\n]*\)", r"\1", text)
+        lines = []
+        for line in text.splitlines():
+            line = line.strip()
+            title = re.fullmatch(r"(?:#{1,6}\s+(.+)|\*\*(.+)\*\*|__(.+)__)", line)
+            line = re.sub(r"^#{1,6}\s+", "", line)
+            line = re.sub(r"^\*\s+", "- ", line)
+            line = re.sub(r"(\*\*|__|~~|\x60)(.+?)\1", r"\2", line)
+            line = re.sub(r"(?<!\w)([*_])([^\n]+?)\1(?!\w)", r"\2", line).strip()
+            if not line or re.fullmatch(r"[-*_]{3,}", line):
+                continue
+            if title and len(line) <= 70 and not re.search(r"https?://|[.:?!]$", line):
+                line += ":"
+            lines.append(line)
+        if lines:
+            body = "\n".join(lines)
+            break
+    city = row.get("city")
+    if isinstance(city, dict):
+        city = city.get("name")
+    if isinstance(city, str) and city.strip() and city.strip().casefold() not in body.casefold():
+        body = (body + "\nLocation: " + city.strip()).strip()
+    return body
+
+
 def feed_event(platform, row):
     item = {}
     if platform == "Devfolio":
@@ -864,7 +903,7 @@ def feed_event(platform, row):
         item.update(name=row.get("name"), source_url=f"https://{row.get('slug', '')}.devfolio.co/",
                     start_date=row.get("starts_at"), end_date=row.get("ends_at"),
                     registration_deadline=settings.get("reg_ends_at"), banner_url=row.get("cover_img"),
-                    description=plain_text(row.get("tagline") or row.get("desc_overview")) + " " + (row.get("city") or ""))
+                    description=devfolio_description(row))
     elif platform == "DevPost":
         dates = (row.get("submission_period_dates") or "").split(" - ")
         item.update(name=row.get("title"), source_url=row.get("url"), banner_url=row.get("thumbnail_url"),
@@ -881,7 +920,8 @@ def feed_event(platform, row):
     for field in ("start_date", "end_date", "registration_deadline", "submission_deadline"):
         item[field] = parse_any_date((item.get(field) or "")[:10])
     item["banner_url"] = urljoin(item["source_url"], item["banner_url"]) if item.get("banner_url") else ""
-    item["description"] = (item.get("description") or "").strip()[:1500]
+    if platform != "Devfolio":
+        item["description"] = (item.get("description") or "").strip()[:1500]
     return CrawledHackathon(platform=platform, **item).model_dump()
 
 
@@ -963,6 +1003,7 @@ async def fetch_listings(context, platform, complete_platforms=None):
     for page in range(1, 9):
         options = {"max_redirects": 0, "timeout": 10000}
         if platform == "Devfolio":
+            options["timeout"] = 25000
             response = await context.request.post("https://api.devfolio.co/api/search/hackathons",
                 data={"type": "application_open", "from": (page - 1) * size, "size": size}, **options)
         elif platform == "DevPost":
@@ -1015,9 +1056,14 @@ async def crawl_listing_page(url: str, platform: str, extract_script: str, scrol
     try:
         try:
             events = await fetch_listings(context, platform, complete_platforms)
-            if events:
+            if events or platform == "Devfolio":
                 return events
         except Exception as error:
+            if platform == "Devfolio":
+                # Listing cards only carry taglines. Keep the last successful
+                # overviews until the next run rather than replacing them.
+                print(f"[Crawler] Devfolio feed unavailable ({type(error).__name__}), keeping previous listings")
+                return []
             print(f"[Crawler] {platform} feed unavailable ({type(error).__name__}), reading listing page")
         await restrict_network(context)
         page = await context.new_page()

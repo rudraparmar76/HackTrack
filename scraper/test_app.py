@@ -29,6 +29,24 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(app.detect_platform("https://another.example/"), "Other")
         self.assertIsNone(app.feed_event("DevPost", {"title": "Example", "url": "https://example.org"}))
 
+    def test_devfolio_prefers_full_overview_and_preserves_sections(self):
+        long_body = "Build and demonstrate your project. " * 95
+        source = {"name": "Demo", "slug": "demo", "tagline": "Official event", "city": "Patiala",
+                  "desc": "**Build** together.\n\n" + long_body + "\n**Round 2**\n* [Rules](https://demo.devfolio.co/rules)"}
+        result = app.feed_event("Devfolio", {"_source": source})
+        self.assertEqual(result["description"], "Build together.\n" + long_body.strip() +
+                         "\nRound 2:\n- Rules: https://demo.devfolio.co/rules\nLocation: Patiala")
+        self.assertEqual(result["description"], app.devfolio_description(source))
+
+    def test_devfolio_fallbacks_do_not_repeat_city(self):
+        self.assertEqual(app.devfolio_description({"desc": " ", "desc_overview": "<p>Welcome to Pune</p>",
+                                                   "tagline": "Old", "city": "Pune"}), "Welcome to Pune")
+        self.assertEqual(app.devfolio_description({"desc": None, "tagline": "Demo", "city": {"name": "Pune"}}),
+                         "Demo\nLocation: Pune")
+        self.assertEqual(app.devfolio_description({}), "")
+        self.assertEqual(app.devfolio_description({"desc": "[Contact](mailto:hello@example.test) [Demo](url)"}),
+                         "Contact Demo")
+
     def test_devfolio_dates(self):
         row = app.feed_event("Devfolio", {"_source": {"name": "Demo", "slug": "demo",
             "starts_at": "2027-01-02T04:30:00Z", "hackathon_setting": {"reg_ends_at": "2026-12-05T18:29:00Z"}}})
@@ -37,6 +55,19 @@ class ExtractionTests(unittest.TestCase):
 
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_devfolio_feed_cannot_replace_overviews_with_card_text(self):
+        from unittest.mock import patch
+        browser = AsyncMock()
+        context = browser.new_context.return_value
+        context.request.post.side_effect = TimeoutError()
+        complete = set()
+        with patch.object(app, "browser", browser):
+            self.assertEqual(await app.crawl_listing_page("https://devfolio.co/hackathons/open",
+                             "Devfolio", app.DEVFOLIO_EXTRACT, complete_platforms=complete), [])
+        self.assertFalse(complete)
+        context.new_page.assert_not_awaited()
+        context.close.assert_awaited_once()
+
     async def test_devfolio_stops_on_a_full_final_page(self):
         context = AsyncMock()
         response = context.request.post.return_value
