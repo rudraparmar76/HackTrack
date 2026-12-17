@@ -622,7 +622,7 @@ function DiscoverContent() {
 
             {/* Pagination */}
             {pagination.totalPages > 1 && (
-              <div className="flex items-center justify-center gap-3 mt-10">
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                 <Button
                   variant="outline"
                   size="sm"
@@ -637,7 +637,10 @@ function DiscoverContent() {
                   <ChevronLeft className="w-4 h-4" />
                   Prev
                 </Button>
-                <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold tabular-nums text-[#475f6b] sm:hidden" role="status">
+                  {page} of {pagination.totalPages}
+                </span>
+                <div className="hidden items-center gap-1.5 sm:flex">
                   {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
                     let pageNum: number;
                     if (pagination.totalPages <= 5) {
@@ -652,13 +655,15 @@ function DiscoverContent() {
                     return (
                       <button
                         key={pageNum}
+                        aria-label={`Page ${pageNum}`}
+                        aria-current={page === pageNum ? "page" : undefined}
                         onClick={() => {
                           setPage(pageNum);
                           syncUrl({ page: pageNum });
                         }}
                         className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center transition-all ${
                           page === pageNum
-                            ? "bg-[#F4A573] text-white shadow-warm"
+                            ? "bg-[#F4A573] text-[#1B3A47] shadow-warm"
                             : "bg-white border border-[#F4A573]/25 text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47]"
                         }`}
                       >

@@ -49,7 +49,7 @@ async def main():
                 if "/api/public/hackathons?" in request.request.url:
                     attempts += 1
                     await request.fulfill(status=503 if attempts == 1 else 200,
-                        json={"hackathons": events, "pagination": {"page": 1, "total": len(events), "totalPages": 1, "limit": 20}},
+                        json={"hackathons": events, "pagination": {"page": 1, "total": 229 if events else 0, "totalPages": 12 if events else 1, "limit": 20}},
                         headers={"Access-Control-Allow-Origin": "*"})
                 elif "/auth/v1/user" in request.request.url:
                     await auth_ready.wait()
@@ -121,6 +121,8 @@ async def main():
                 await page.set_viewport_size({"width": width, "height": 900})
                 assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert await cards.evaluate_all("items => items.every(el => el.scrollWidth <= el.clientWidth)")
+                assert await page.get_by_text("1 of 12", exact=True).is_visible() == (width < 640)
+                assert await page.get_by_role("button", name="Next", exact=True).is_visible()
 
             # Keep the simulated session and profile responses inside the intercepted browser context.
             config = dotenv_values(Path(__file__).resolve().parents[1] / ".env.local")
