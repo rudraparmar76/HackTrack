@@ -2,6 +2,7 @@
 
 import LoadingState from "@/components/loading-state";
 
+import { discoveryPreview } from "@/lib/discovery-preview";
 import { CITY_GROUPS, nearestCity } from "@/lib/discovery-cities";
 import { discoveryPlatforms } from "@/lib/platforms";
 
@@ -124,6 +125,7 @@ function HackathonCard({
   const source = safeWebUrl(hackathon.source_url);
   const deadline = hackathon.registration_deadline || hackathon.submission_deadline;
   const hasDate = deadline && Number.isFinite(Date.parse(deadline));
+  const preview = discoveryPreview(hackathon.description, hackathon.name, Boolean(hackathon.registration_deadline));
   const mode = /\b(hybrid|offline|online)\b/i.exec(`${hackathon.name} ${hackathon.description ?? ""}`)?.[0];
   const tags = Array.from(new Set([mode, ...(hackathon.tags ?? [])]
     .filter((tag): tag is string => Boolean(tag?.trim()))
@@ -144,9 +146,9 @@ function HackathonCard({
       <h3 id={`event-${hackathon.id}`} className="mt-4 font-display text-lg leading-snug text-[#183a48] [overflow-wrap:anywhere]">
         {hackathon.name}
       </h3>
-      {hackathon.description && (
-        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#526672] [overflow-wrap:anywhere]">
-          {hackathon.description}
+      {preview && (
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#526672] [overflow-wrap:anywhere]">
+          {preview}
         </p>
       )}
       {tags.length > 0 && (

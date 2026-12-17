@@ -102,9 +102,18 @@ async def main():
                     "description": "Build an accessible way to explore local events and meet other students.",
                     "source_url": "https://example.test/event", "tags": ["Design", "Accessibility"] if i == 3 else [],
                 })
+            # Imported snippets often contain truncated emphasis or flattened date lists.
+            events[0]["description"] = "Starts:** 1 January - **Registration Deadline:** 4 February - **36-Hour Hackathon:** 25 February"
+            events[1]["description"] = "## **Important Dates** - **Registration Deadline:** 4 February - **Hackathon Dates:** 8-9 March 2027 -"
+            events[2]["description"] = "## Overview\n- **Build** [tools](https://example.test) for C# &amp; C++ teams."
+            events[3]["description"] = "## **Important Dates**"
             await page.goto(origin + "/discover?platform=unstop")
             cards = page.get_by_role("article")
             await cards.nth(3).wait_for()
+            assert await cards.first.locator("p").inner_text() == "36-Hour Hackathon \u00b7 25 February"
+            assert await cards.nth(1).locator("p").inner_text() == "Hackathon Dates \u00b7 8-9 March 2027"
+            assert await cards.nth(2).locator("p").inner_text() == "Build tools for C# & C++ teams."
+            assert await cards.nth(3).locator("p").count() == 0
             await cards.nth(1).locator("img").wait_for(state="detached")
             assert await cards.first.locator("img").evaluate("el => getComputedStyle(el).objectFit === 'contain'")
             assert await cards.first.get_by_role("button", name="Track Craft N Code (Haryana)").count() == 1
