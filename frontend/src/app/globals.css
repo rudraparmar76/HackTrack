@@ -250,7 +250,8 @@
   border-radius: var(--radius-lg);
   border: 1.5px solid rgba(244, 165, 115, 0.3);
   box-shadow: var(--shadow-warm-lg);
-  overflow: hidden;
+  max-height: calc(100dvh - 106px);
+  overflow-y: auto;
   pointer-events: auto;
 }
 

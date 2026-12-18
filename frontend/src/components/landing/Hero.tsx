@@ -3,6 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { CirclePlay } from "lucide-react";
 import Mascot from "./Mascot";
 
 const stagger = {
@@ -73,9 +74,10 @@ export default function Hero() {
           <Link href="/login" className="btn-primary-lg">
             Start Your Journey →
           </Link>
-          <Link href="/discover" className="btn-ghost-lg">
-            Explore Peaceful Events
-          </Link>
+          <a href="#walkthrough" className="btn-ghost-lg gap-2">
+            <CirclePlay size={21} aria-hidden="true" />
+            Watch demo
+          </a>
         </motion.div>
 
         {/* Calm Stats Bar */}

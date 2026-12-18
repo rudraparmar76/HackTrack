@@ -7,6 +7,7 @@ import Logo from "@/components/Logo";
 
 const navLinks = [
   { label: "DISCOVER", href: "/discover" },
+  { label: "DEMO", href: "#walkthrough" },
   { label: "FEATURES", href: "#features" },
   { label: "ABOUT", href: "#about" },
   { label: "GITHUB", href: "https://github.com/rudraparmar76/HackTrack", external: true },
@@ -64,6 +65,7 @@ export default function Navbar() {
           className="navbar-hamburger"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label="Toggle navigation"
+          aria-expanded={mobileOpen}
         >
           {mobileOpen ? "✕" : "≡"}
         </button>
@@ -74,7 +76,7 @@ export default function Navbar() {
         {mobileOpen && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "100vh" }}
+            animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.3 }}
             className="navbar-mobile-overlay"

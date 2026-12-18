@@ -2,6 +2,7 @@
 
 import Navbar from "@/components/landing/Navbar";
 import Hero from "@/components/landing/Hero";
+import Walkthrough from "@/components/landing/Walkthrough";
 import Schedule from "@/components/landing/Schedule";
 import Features from "@/components/landing/Features";
 import BreathingWidget from "@/components/landing/BreathingWidget";
@@ -33,6 +34,7 @@ export default function LandingPage() {
       <Navbar />
       <main id="main-content" tabIndex={-1}>
       <Hero />
+      <Walkthrough />
       <Schedule />
       <Features />
       <BreathingWidget />
