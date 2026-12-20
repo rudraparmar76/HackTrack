@@ -5,6 +5,7 @@ import Logo from "@/components/Logo";
 
 const resources = [
   { label: "Discover Events", href: "/discover", external: false },
+  { label: "Submission Guardian", href: "/check", external: false },
   { label: "GitHub Repository", href: "https://github.com/rudraparmar76/HackTrack", external: true },
   { label: "Report an issue", href: "https://github.com/rudraparmar76/HackTrack/issues", external: true },
   { label: "Sign In", href: "/login", external: false },

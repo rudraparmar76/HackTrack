@@ -266,8 +266,9 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
 
   return (
     <section className={`${styles.panel} space-y-5`}>
-      <WorkspaceHeader icon={allComplete ? Trophy : ClipboardCheck} title="Submission checklist"
+      <WorkspaceHeader icon={allComplete ? Trophy : ClipboardCheck} title="Team tasks"
         subtitle={loadError ? "Checklist unavailable" : allComplete ? "All items complete" : `${checkedCount} of ${totalCount} items complete`} />
+      <p className="text-sm text-[#486171]">Suggested steps and your own tasks. Check Submission Guardian above for event requirements.</p>
       {loadError ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
           <p>Couldn’t load your checklist.</p>

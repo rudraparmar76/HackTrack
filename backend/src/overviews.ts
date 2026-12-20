@@ -27,7 +27,7 @@ function clean(text: string) {
     .filter(Boolean).join("\n").trim().slice(0, 50000);
 }
 
-function markup(html: string) {
+export function markup(html: string) {
   const root = parseDocument(html);
   return clean(root.children.map(n => readable(n)).join(""));
 }

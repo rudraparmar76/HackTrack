@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import SubmissionChecklist from "@/components/submission-checklist";
+import Guardian from "@/components/guardian";
 import FindTeammates from "@/components/find-teammates";
 import { HackathonPipeline, PipelineStatus } from "@/components/hackathon-pipeline";
 
@@ -934,7 +935,8 @@ export default function HackathonDetailPage() {
         </TabsContent>
 
         {/* Checklist Tab */}
-        <TabsContent value="checklist" className="mt-5">
+        <TabsContent value="checklist" className="mt-5 space-y-5">
+          <Guardian key={hackathonId} workspace={hackathonId} />
           <SubmissionChecklist hackathonId={hackathonId} />
         </TabsContent>
 

@@ -60,9 +60,14 @@ export default function Walkthrough() {
           The video couldn’t load. <a className="font-bold underline" href="/walkthrough/demo.mp4">Open the video directly</a>
         </p>
       )}
-      <Link href="/discover" className="mt-5 inline-flex min-h-11 items-center gap-2 font-bold text-[#834119] hover:underline">
+      <div className="mt-5 flex flex-wrap justify-center gap-x-8">
+      <Link href="/discover" className="inline-flex min-h-11 items-center gap-2 font-bold text-[#834119] hover:underline">
         Explore hackathons <ArrowRight size={18} aria-hidden="true" />
       </Link>
+      <Link href="/check" className="inline-flex min-h-11 items-center gap-2 font-bold text-[#834119] hover:underline">
+        Check your submission <ArrowRight size={18} aria-hidden="true" />
+      </Link>
+      </div>
     </section>
   );
 }

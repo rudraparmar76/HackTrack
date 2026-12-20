@@ -1,0 +1,159 @@
+"""Exercise Next.js on loopback with isolated test data. Run with the scraper test environment."""
+import base64
+import json
+import os
+import shutil
+import socket
+import subprocess
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+user = {"id": "fixture", "email": "guardian@example.test", "user_metadata": {}}
+sample = {"source": "https://example.org/event", "origin": "organizer", "checked": "2026-12-20T10:00:00Z",
+          "items": [{"title": "Demo video", "id": "d"*64, "evidence": "Demo video max 2 minutes"}]}
+report = {"checked": sample["checked"], "findings": [
+    {"title": "Video length", "state": "blocker", "message": "Entered 150s. Maximum 120s. Trim at least 30s and recheck."},
+    {"title": "Team size", "state": "pass", "message": "Your entered team size fits the stated range."}]}
+
+
+class AuthStub(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/auth/v1/user" or self.headers.get("Authorization") != "Bearer fixture":
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(user).encode())
+
+
+def run():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    auth = ThreadingHTTPServer(("127.0.0.1",0),AuthStub)
+    Thread(target=auth.serve_forever,daemon=True).start()
+    env = dict(os.environ, NEXT_PUBLIC_SUPABASE_URL=f"http://127.0.0.1:{auth.server_port}",
+               NEXT_PUBLIC_SUPABASE_ANON_KEY="fixture", NEXT_PUBLIC_API_URL="http://localhost:4000")
+    server = subprocess.Popen([shutil.which("node"), "node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", str(port)],
+                              env=env,cwd=root, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=.5).close()
+                break
+            except OSError:
+                time.sleep(.2)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel=os.getenv("CHROME_CHANNEL") or None)
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(60000)
+            cors = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "*",
+                    "Access-Control-Allow-Methods": "GET, POST, DELETE, PATCH, OPTIONS"}
+            viewer, owner = "a"*64, "b"*64
+            links = set()
+            ticks = set()
+            errors = []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+
+            def route(handler):
+                req = handler.request
+                path = urlparse(req.url).path
+                if req.method == "OPTIONS":
+                    return handler.fulfill(status=204, headers=cors)
+                if path == "/api/guardian/report":
+                    if req.method == "DELETE":
+                        assert req.post_data_json["owner"] == owner
+                        links.clear()
+                        return handler.fulfill(status=204, headers=cors)
+                    if req.post_data_json["viewer"] not in links:
+                        return handler.fulfill(status=404, json={"error": "Report revoked."}, headers=cors)
+                    return handler.fulfill(json=report, headers=cors)
+                if path == "/api/guardian/check" or path.endswith("/demo/guardian"):
+                    fields = req.post_data_json
+                    if "hackathons" in path:
+                        assert req.headers["authorization"] == "Bearer fixture"
+                    if req.method == "PATCH":
+                        ticks.add(fields["id"])
+                        return handler.fulfill(json={"done": True}, headers=cors)
+                    result = {"rules": sample, "done": list(ticks)}
+                    if not fields.get("prepare"):
+                        assert fields["seconds"] in (120, 150)
+                        result["report"] = report if fields["seconds"] == 150 else {**report, "findings": report["findings"][1:]}
+                    if fields.get("share"):
+                        links.add(viewer)
+                        result["share"] = {"viewer": viewer, "owner": owner, "expires": "2099-12-21T10:00:00Z"}
+                    return handler.fulfill(json=result, headers=cors)
+                if path == "/auth/v1/user":
+                    return handler.fulfill(json=user, headers=cors)
+                if path == "/rest/v1/hackathons":
+                    return handler.fulfill(json={"id":"demo","user_id":"fixture","name":"Sample","status":"building","url":sample["source"]}, headers=cors)
+                if path.startswith(("/rest/v1/", "/api/")):
+                    return handler.fulfill(json=[], headers=cors)
+                if req.url.startswith(origin + "/"):
+                    return handler.continue_()
+                handler.abort()
+
+            page.route("**/*", route)
+            page.goto(origin + "/check")
+            page.get_by_label("Event or official rules URL").fill(sample["source"])
+            page.get_by_label("Video length in seconds").fill("150")
+            page.get_by_label("Create a share link", exact=False).check()
+            page.get_by_role("button", name="Check submission").press("Enter")
+            page.get_by_text("1 blocker · 0 to confirm").wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/guest.png",full_page=True)
+            link = page.locator("input[readonly]").input_value()
+            assert link == origin+"/check#report="+viewer
+            page.get_by_label("Video length in seconds").fill("120")
+            page.get_by_role("button", name="Check submission").click()
+            page.get_by_text("0 blockers · 0 to confirm").wait_for()
+            reader = browser.new_page()
+            reader.route("**/*", route)
+            reader.goto(link)
+            reader.get_by_text("1 blocker · 0 to confirm").wait_for(timeout=10000)
+            assert reader.locator("form").count() == 0
+            page.reload()
+            page.get_by_role("button", name="Revoke").click()
+            page.get_by_role("button", name="Revoke").wait_for(state="detached")
+            reader.reload()
+            reader.get_by_text("Report revoked.").wait_for(timeout=10000)
+            reader.close()
+            print("Guest check, correction, private snapshot and revocation passed",flush=True)
+            # Render the workspace client via a local Next.js transition with an isolated fixture.
+            project = "127"
+            session = {"access_token": "fixture", "refresh_token": "fixture", "expires_at": int(time.time())+3600, "user": user}
+            value = base64.urlsafe_b64encode(json.dumps(session).encode()).decode().rstrip("=")
+            page.context.add_cookies([{"url": origin, "name": "sb-"+project+"-auth-token", "value": "base64-"+value}])
+            page.set_viewport_size({"width": 1366, "height": 900})
+            page.goto(origin+"/hackathon/demo")
+            page.get_by_role("tab", name="Checklist").click()
+            page.get_by_role("checkbox", name="Demo video",exact=False).check()
+            page.get_by_label("Video length in seconds").fill("150")
+            page.get_by_role("button", name="Check submission").click()
+            page.get_by_text("1 blocker · 0 to confirm").wait_for()
+            assert page.get_by_role("checkbox", name="Demo video",exact=False).is_checked()
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/team.png")
+            assert ticks and not errors, errors
+            print("Team checklist, check and tick persistence passed",flush=True)
+            browser.close()
+    finally:
+        auth.shutdown()
+        auth.server_close()
+        if os.name == "nt" and server.poll() is None:
+            subprocess.run(["taskkill","/pid",str(server.pid),"/t","/f"],creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            server.terminate()
+        server.wait()
+
+
+if __name__ == "__main__":
+    run()

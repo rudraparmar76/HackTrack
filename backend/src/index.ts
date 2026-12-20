@@ -9,6 +9,7 @@ import { directListings, publicLink } from "./feeds";
 import { canonicalEvent, enrichListings, providerDetails } from "./overviews";
 import { indexedListings } from "./search";
 import { generateIdeas } from "./ideas";
+import { registerGuardian } from "./guardian-api";
 
 dotenv.config();
 
@@ -131,11 +132,11 @@ const DEFAULT_CHECKLIST_ITEMS = [
   "Finalise project idea",
   "Set up GitHub repository",
   "Build working prototype",
-  "Record demo video (max 3 min)",
+  "Record a demo within the organizer’s time limit",
   "Write project README",
   "Deploy project (Vercel/Railway/etc)",
   "Submit project link on platform",
-  "Submit devpost/devfolio submission form",
+  "Complete the organizer’s submission form",
 ];
 
 async function insertDefaultChecklist(hackathonId: string) {
@@ -518,6 +519,7 @@ const guardWorkspace: express.RequestHandler = async (req, res, next) => {
 };
 
 app.use("/api/hackathons/:id", guardWorkspace);
+registerGuardian(app, supabase);
 app.use("/api/tasks/:id", guardWorkspace);
 app.use("/api/checklist/:id", guardWorkspace);
 app.post("/api/reminders", (req, res, next) => req.body?.hackathon_id ? guardWorkspace(req, res, next) : next());
@@ -938,7 +940,9 @@ app.get("/api/hackathons/:id/checklist", async (req, res) => {
     return res.json(insertedItems.length > 0 ? insertedItems : []);
   }
 
-  res.json(data);
+  // Keep legacy task IDs, custom tasks, ordering and completion history intact.
+  res.json(data.map(item => item.label === "Record demo video (max 3 min)"
+    ? { ...item, label: "Record a demo within the organizer’s time limit" } : item));
 });
 
 app.post("/api/hackathons/:id/checklist", async (req, res) => {

@@ -1,0 +1,50 @@
+# HackTrack moat checklist
+
+Work from the top down. Each numbered checkbox represents a user-facing feature. Smaller checkboxes track milestones that can ship separately.
+
+**First test to run** — Import two events with different demo limits. A 2 minute 30 second video should fail a two-minute rule and pass a three-minute rule. For an event without a published limit, show “Needs confirmation” and link to the organizer.
+
+## P0 · Prevent avoidable submission failures
+
+These three features share the same event rules, sources and update history. Extract each event once and reuse the result across teams. Keep private submission details separate.
+
+- [x] **1. Submission Guardian** — Let a team catch a problem, fix it and verify the fix before the deadline.
+  - [x] Generate an event-specific checklist from official requirements. Include source links, last checked time, required artifacts, team eligibility and video limits. Separate suggestions from requirements. Preserve custom tasks and completed work on refresh.
+  - [x] Check the team's repository, deployment and demo links as a signed-out visitor. Compare verifiable details with the rules. Distinguish a confirmed blocker from an inaccessible source or a requirement that needs human review.
+  - [x] Explain each finding, offer a concrete fix and rerun the checks. Verify that fixing a private demo clears its warning without clearing unrelated findings.
+  - [x] Offer a limited guest check at `/check` with public links only, safe URL handling, usage limits and private, revocable report sharing. Verify a revoked link no longer opens the report.
+
+- [ ] **2. Hackathon Change Detection** — Tell participants exactly what changed and when.
+  - [ ] Compare successful snapshots of deadlines, venue, format, eligibility, team size, tracks and required deliverables. Ignore formatting changes and failed fetches.
+  - [ ] Show old and new values with the official source. Update affected checks and notify opted-in followers once per change. Replay a deadline extension twice and verify one alert. Check that a scraper outage sends none.
+
+- [ ] **3. Prize & Sponsor Matcher** — Find prizes a team could pursue with its current project.
+  - [ ] Extract sponsor requirements, exclusions, prize combinations and separate submission steps with references.
+  - [ ] Compare them with the team's idea, stack and evidence. Show confirmed, potential and incompatible matches with reasons. Verify missing requirements can be added to the checklist without duplicates.
+
+**Measure** how many confirmed blockers teams resolve before submitting, how many alerts they flag as incorrect and how often they share a report with a teammate.
+
+## P1 · Help participants choose where and what to build
+
+- [ ] **4. Idea Reality Check** — Accept a participant's own idea. Compare it with the event rubric, team capacity and similar public projects. Show linked examples, a differentiator and a feasible MVP. Test a common idea and an idea with no reliable matches. Label estimates and gaps.
+- [ ] **5. Personal Opportunity Radar** — Turn a plain-language request into editable filters for eligibility, dates, location, travel support, fees and team size. Save it and alert once per new match. Verify an unknown travel policy stays unknown and an excluded event never triggers an alert.
+- [ ] **6. Hackathon Intelligence** — Connect past editions, public winners, projects, technologies and judging criteria. Let users inspect sources, sample sizes and missing data. Verify repeated listings do not inflate counts and a first-time event shows no invented history.
+
+**Measure** how often users save a revised idea, track an event from a recommendation or use a past project as a reference.
+
+## P2 · Build trust between teammates and support live competition
+
+- [ ] **7. Hackathon Passport** — Turn submitted work into a shareable case study with contribution evidence. Distinguish self-reported, teammate-endorsed and independently verified claims. Verify owners can hide entries and private team material stays private.
+- [ ] **8. Teammate Compatibility** — Recommend opt-in candidates using missing skills, overlapping availability, preferences and optional project history. Explain each match and support invitations. Test a newcomer without history and a participant who opts out.
+- [ ] **9. AI Judge & Pitch Simulator** — Run a timed voice or text rehearsal against the actual judging rubric. Ask follow-ups about the project, identify weak answers and suggest a revised pitch. Verify text practice still works when voice quotas run out.
+- [ ] **10. Hackathon War Room** — Combine live team progress, time remaining, blockers and submission readiness. Offer an emergency plan with owners, scope cuts and a submission buffer. Simulate three hours left with a broken deployment and ensure mandatory tasks survive replanning.
+
+**Measure** accepted invitations that lead to a shared submission, repeat practice sessions and teams that submit before the deadline.
+
+## Completion log
+
+Check off a milestone after verifying it. Check off a numbered feature when its full user flow and listed checks pass. Keep incomplete work open. Record the result here in the same change and explain it to the user. Distinguish local verification from a live release.
+
+| Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
+| --- | --- | --- | --- | --- |
+| 2026-12-21 · 1. Submission Guardian | Check team or guest submissions, fix issues, rerun checks and revoke shared reports. | [Rules and comparisons](backend/src/guardian.ts), [workspace and guest API](backend/src/guardian-api.ts), [private storage](backend/supabase/migrations/007_guardian.sql) and [checklist UI](frontend/src/components/guardian.tsx). | [API and database tests](backend/test/guardian.test.cjs) covered different video limits, stale results, link failures, team access and revocation. [Browser checks](frontend/test/guardian_smoke.py) covered mobile and desktop. | Local tests passed. Hosted database verified with Makeathon and a revoked guest report. Blocked sources and missing evidence require confirmation. |

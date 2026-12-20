@@ -9,10 +9,13 @@ HackTrack is your all-in-one hackathon command center. From finding the perfect 
   <img src="https://skillicons.dev/icons?i=nextjs,react,typescript,tailwind,express,nodejs,python,fastapi,supabase,groq,playwright&theme=light&perline=10" alt="Technology stack" />
 </p>
 
+See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance tests and completion notes.
+
 ## Core Features
 
 | Feature | Description |
 |---------|-------------|
+| **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
 | **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
 | **Live Hackathon Discovery** | Browse open hackathons scraped directly from the web—no hunting required. Real-time updates ensure you never miss an opportunity. |
 | **Visual Dashboard & Kanban Board** | Track your hackathon lifecycle across stages: `Interested` -> `Building` -> `Submitted` -> `Won`. Drag-and-drop workflow keeps progress organized. |
@@ -207,6 +210,14 @@ playwright install chromium
 ```
 
 Apply [001_hacktrack.sql](backend/supabase/migrations/001_hacktrack.sql) to your Supabase project before starting the app. It creates the tables, enforces workspace access and provisions a profile for each account.
+
+### Submission Guardian
+
+Apply [007_guardian.sql](backend/supabase/migrations/007_guardian.sql) after the base schema and before deploying Guardian. The API uses the existing Supabase service role. There are no new provider keys. Event rules are cached for up to an hour when opening a workspace. Rechecking requests a fresh copy unless you supply pasted rules. Automated checks cover recognizable English text and signed-out HTTP access. Verify eligibility, playback and any missing requirements with the organizer.
+
+Team inputs are visible to authorized workspace members. Guests can run six checks per ten minutes per network address. Optional sharing creates a fixed snapshot with no submitted URLs or rule text. Anyone holding the viewer link can read it for 24 hours. Use the originating browser to revoke it early. The browser stores the separate revocation key locally.
+
+Run `npm test` in `backend` for the API and database tests. Run `frontend/test/guardian_smoke.py` using the scraper test environment with Playwright Chromium installed. It starts local Next.js and authentication fixtures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
 
 ### 4. Run locally
 
