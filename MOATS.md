@@ -2,7 +2,7 @@
 
 Work from the top down. Each numbered checkbox represents a user-facing feature. Smaller checkboxes track milestones that can ship separately.
 
-**First test to run** — Import two events with different demo limits. A 2 minute 30 second video should fail a two-minute rule and pass a three-minute rule. For an event without a published limit, show “Needs confirmation” and link to the organizer.
+**Progress** — 1 of 10 features verified. Hackathon Change Detection is next.
 
 ## P0 · Prevent avoidable submission failures
 
@@ -47,4 +47,11 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
-| 2026-12-21 · 1. Submission Guardian | Check team or guest submissions, fix issues, rerun checks and revoke shared reports. | [Rules and comparisons](backend/src/guardian.ts), [workspace and guest API](backend/src/guardian-api.ts), [private storage](backend/supabase/migrations/007_guardian.sql) and [checklist UI](frontend/src/components/guardian.tsx). | [API and database tests](backend/test/guardian.test.cjs) covered different video limits, stale results, link failures, team access and revocation. [Browser checks](frontend/test/guardian_smoke.py) covered mobile and desktop. | Local tests passed. Hosted database verified with Makeathon and a revoked guest report. Blocked sources and missing evidence require confirmation. |
+| 2026-12-21 · 1. Submission Guardian | Check team or guest submissions, fix issues, rerun checks and revoke shared reports. | [Rules and comparisons](backend/src/guardian.ts), [workspace and guest API](backend/src/guardian-api.ts), [private storage](backend/supabase/migrations/007_guardian.sql) and [checklist UI](frontend/src/components/guardian.tsx). | [API and database tests](backend/test/guardian.test.cjs) covered different video limits, stale results, link failures, team access and revocation. [Browser checks](frontend/test/guardian_smoke.py) covered mobile and desktop with a simulated team. | [Live](https://www.hack-track.tech/check) in `d02bb6e`. Blocked sources and missing evidence require confirmation. |
+
+**Verification for release `d02bb6e`**
+
+- A 150-second video failed the two-minute rule, passed the three-minute rule and required confirmation without a published limit in automated tests.
+- The live guest page found eight Makeathon requirements. A five-person team exceeded the two-to-four-person limit. Changing the size to three cleared that blocker. Signed-out access to the project repository and deployment passed.
+- A second browser opened the read-only snapshot and lost access after revocation. The live team endpoint returned HTTP 401 without a session. All five Guardian tables have row-level security and deny direct client reads.
+- No new paid API integrations. Guest limits are six checks per ten minutes per network address. Report links expire after 24 hours.
