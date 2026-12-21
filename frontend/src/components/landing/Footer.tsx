@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import { featuredPlatforms } from "@/lib/platforms";
 
 const resources = [
   { label: "Discover Events", href: "/discover", external: false },
@@ -18,18 +19,20 @@ export default function Footer() {
         <div className="flex flex-col gap-4 max-w-sm">
           <Logo size="md" showText />
           <p className="text-sm text-[#5C6B7A] leading-relaxed">
-            The mindful hackathon command center. Find open challenges, organize your sprints peacefully, and celebrate your wins.
+            Find your next event, build with your team and share what you shipped.
           </p>
-          <span className="font-script text-xl text-[#93441C]">
-            Take a moment. We’ll wait.
-          </span>
+          <span className="font-script text-xl text-[#93441C]">Happy hacking!</span>
         </div>
 
         <div className="footer-col">
           <h2 className="footer-col-header">Event sources</h2>
-          <ul className="footer-stats">
-            {["Devfolio", "DevPost", "Unstop", "MLH", "Hack Club", "ETHGlobal", "Hack2Skill"].map(source => (
-              <li key={source} className="footer-stat-line">{source}</li>
+          <ul className="footer-links">
+            {featuredPlatforms.map(({ name, href }) => (
+              <li key={name}>
+                <Link href={href} prefetch={false} className="footer-link">
+                  {name}
+                </Link>
+              </li>
             ))}
           </ul>
         </div>
@@ -46,13 +49,14 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   className="footer-link text-sm"
                 >
-                  {r.label} <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
+                  {r.label} <span aria-hidden="true">↗</span>
+                  <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               ) : (
                 <Link key={r.label} href={r.href} className="footer-link text-sm">
                   {r.label}
                 </Link>
-              )
+              ),
             )}
           </div>
         </nav>

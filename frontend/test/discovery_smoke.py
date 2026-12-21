@@ -186,6 +186,50 @@ async def main():
             await links.first.focus()
             await page.keyboard.press("Tab")
             assert await links.nth(1).evaluate("a => document.activeElement === a")
+            card = await page.locator('meta[property="og:image"]').get_attribute("content")
+            assert card.endswith("/walkthrough/hacktrack.png")
+            sources = page.get_by_role("region", name="Browse hackathons by platform")
+            assert await sources.get_by_role("link").count() == 7
+            for source in await sources.get_by_role("link").all():
+                name = (await source.inner_text()).lower().replace(" ", "%20")
+                assert await source.get_attribute("href") == "/discover?platform=" + name
+            for width in (1440, 1024, 768, 390, 320):
+                await page.set_viewport_size({"width": width, "height": 900})
+                await page.evaluate("window.scrollTo(0,0)")
+                if shots := os.environ.get("LANDING_SHOTS"):
+                    await page.screenshot(path=Path(shots) / f"landing{width}.png", animations="disabled", full_page=True)
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+                assert await page.get_by_role("heading", level=1).is_visible()
+            menu = page.get_by_role("button", name="Toggle navigation")
+            await menu.click()
+            await page.keyboard.press("Escape")
+            assert await menu.get_attribute("aria-expanded") == "false"
+            await menu.click()
+            await page.get_by_role("link", name="Features", exact=True).click()
+            await page.wait_for_url("**/#features")
+            assert await menu.get_attribute("aria-expanded") == "false"
+            faq = page.locator("#faq details").first
+            await faq.locator("summary").press("Enter")
+            assert await faq.locator("p").is_visible()
+            await page.locator("#about summary").click()
+            await page.get_by_text("Hackathon Mindfulness", exact=True).wait_for()
+            await page.locator("#about summary").click()
+            await page.get_by_text("Hackathon Mindfulness", exact=True).wait_for(state="detached")
+            await page.get_by_role("button", name="Try trimming 30 seconds").click()
+            await page.get_by_text("0 blockers", exact=True).wait_for()
+            await page.get_by_role("button", name="Reset example").click()
+            await page.get_by_text("1 blocker", exact=True).wait_for()
+            assert await page.get_by_role("link", name="Check my submission").get_attribute("href") == "/check"
+            previews = page.locator('#main-content a[href="#walkthrough"][aria-label^="Watch "]')
+            times = [19.1, 23.6, 29.7, 40.2, 45.1, 50.6, 56.5, 62.2, 68.8, 74.7, 90.4]
+            assert await previews.count() == len(times)
+            for link, seconds in zip(await previews.all(), times):
+                await link.click()
+                await page.wait_for_function("""n => {
+                    const v = document.querySelector('#walkthrough video')
+                    return !v.paused && !v.seeking && v.currentTime >= n && v.currentTime < n+3
+                }""", arg=seconds)
+            print("Landing layouts, interactive check and all feature previews passed.")
             for width,version in [(1440,"demo"),(375,"mobile")]:
                 await page.set_viewport_size({"width":width,"height":844})
                 await page.goto(origin + "/")
@@ -228,6 +272,10 @@ async def main():
                   return !v.paused && v.currentTime > .25 && v.getBoundingClientRect().top < innerHeight
                 }""")
             print("Landing demo, captions and chapter jumps passed for mobile and desktop.")
+            await sources.get_by_role("link", name="Hack Club").click()
+            await page.wait_for_url("**/discover?platform=hack%20club")
+            await page.get_by_role("button", name="Remove platform filter").wait_for()
+            assert (await page.get_by_label("Filter by platform").inner_text()).lower() == "hack club"
             await browser.close()
             print("Passed location permissions, city detection, mobile discovery, keyboard retry, menu, viewport and skip-link checks.")
     finally:

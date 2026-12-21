@@ -1,159 +1,129 @@
-"use client";
+import { ArrowRight, CirclePlay, Flag, Lightbulb, Radar, Sparkles } from "lucide-react";
+import { tools, type ToolKey } from "@/lib/feature-guide";
+import s from "./home.module.css";
 
-import { motion } from "framer-motion";
-
-const cards = [
+type Preview = { key: ToolKey; time: number; copy: string };
+const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
   {
-    iconBg: "bg-[#F4A573]/15",
-    iconColor: "#F4A573",
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-        <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="#F4A573" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="#F4A573" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-    title: "Smart Link Importer",
-    stat: "1-Click Sync",
-    desc: "Paste any Devfolio, Unstop, or Devpost event link. Deadlines, prize tracks, and guidelines are neatly parsed for you.",
-    badge: "Auto Extract",
-    badgeColor: "#F4A573",
-    featured: false,
+    title: "Find your event",
+    icon: Radar,
+    items: [
+      {
+        key: "radar",
+        time: 19.1,
+        copy: "Describe your ideal weekend and get alerts when matching events appear.",
+      },
+      {
+        key: "intelligence",
+        time: 23.6,
+        copy: "Look up past winners, their tech stacks and what the judges valued.",
+      },
+      {
+        key: "changes",
+        time: 29.7,
+        copy: "See what changed when an organizer edits a deadline, prize or rule.",
+      },
+    ],
   },
   {
-    iconBg: "bg-[#9DB67A]/15",
-    iconColor: "#9DB67A",
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9" stroke="#9DB67A" strokeWidth="2.5" />
-        <path d="M12 7v5l3 3" stroke="#9DB67A" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
-    ),
-    title: "Live Hackathon Radar",
-    stat: "7 direct sources",
-    desc: "A constantly refreshed, calm directory of worldwide competitions. Find the right challenge without endless browsing.",
-    badge: "✦ Most Loved",
-    badgeColor: "#9DB67A",
-    featured: true,
+    title: "Plan the build",
+    icon: Lightbulb,
+    items: [
+      {
+        key: "ideas",
+        time: 40.2,
+        copy: "Turn the event’s problem statement into project ideas for your track.",
+      },
+      {
+        key: "idea-check",
+        time: 45.1,
+        copy: "Compare your scope with the time and skills you have. See what to cut.",
+      },
+      {
+        key: "prizes",
+        time: 50.6,
+        copy: "Match sponsor requirements to your stack and add missing steps to the checklist.",
+      },
+      {
+        key: "teammates",
+        time: 56.5,
+        copy: "Find teammates with complementary skills, shared goals and overlapping hours.",
+      },
+    ],
   },
   {
-    iconBg: "bg-[#B0A5D1]/20",
-    iconColor: "#B0A5D1",
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-        <path d="M12 2l3 6.5 7 1-5 5 1.5 7-6.5-3.5-6.5 3.5 1.5-7-5-5 7-1L12 2z" stroke="#B0A5D1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-    title: "Portfolio of Wins",
-    stat: "100% Yours",
-    desc: "A shareable public showcase celebrating your journey, submissions, certificates, and trophies in one friendly link.",
-    badge: "Public Profile",
-    badgeColor: "#B0A5D1",
-    featured: false,
+    title: "Pitch and submit",
+    icon: Flag,
+    items: [
+      {
+        key: "war-room",
+        time: 62.2,
+        copy: "Decide which fixes come first and reserve time for the final upload.",
+      },
+      {
+        key: "pitch",
+        time: 68.8,
+        copy: "Rehearse by voice or text and get feedback on your answers to follow-up questions.",
+      },
+      {
+        key: "checklist",
+        time: 74.7,
+        copy: "Spot a private repo, a broken link or an overlong demo before the cutoff.",
+      },
+      {
+        key: "passport",
+        time: 90.4,
+        copy: "Share a case study with your contribution, project evidence and teammate endorsements.",
+      },
+    ],
   },
 ];
 
-const badges = [
-  { icon: "💡", text: "AI Idea Co-pilot — Spark winning project angles with calm guidance" },
-  { icon: "🤝", text: "Team Collaboration — Invite teammates seamlessly via email" },
-];
-
-const container = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.12 } },
-};
-
-const item = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.25, 1, 0.5, 1] as const } },
-};
-
-export default function Features() {
+export default function Features({ preview }: { preview: (time: number) => void }) {
   return (
-    <motion.section
-      id="features"
-      className="features-section max-w-6xl mx-auto px-6 py-20"
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "-80px" }}
-      variants={container}
-    >
-      <div className="text-center mb-14">
-        <motion.span
-          variants={item}
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-pill bg-[#F4A573]/20 text-[#1B3A47] text-xs font-semibold tracking-wider uppercase mb-3"
-        >
-          Thoughtful Tools
-        </motion.span>
-        <motion.h2
-          variants={item}
-          className="text-3xl sm:text-4xl font-display font-bold text-[#1B3A47]"
-        >
-          Built for focus, designed for calm
-        </motion.h2>
-        <motion.p
-          variants={item}
-          className="font-script text-2xl text-[#5C6B7A] mt-2"
-        >
-          everything you need to build great things, beautifully organized
-        </motion.p>
-      </div>
-
-      <div className="features-grid">
-        {cards.map((card, i) => (
-          <motion.div
-            key={card.title}
-            variants={item}
-            className={`feature-card buoyant-hover relative flex flex-col justify-between ${
-              card.featured ? "feature-card-featured border-[#F4A573]" : ""
-            } ${i === 1 ? "feature-card-center" : ""}`}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-5">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${card.iconBg}`}>
-                  {card.icon}
+    <section id="features" className={s.catalog} aria-labelledby="catalog-title">
+      <div className={s.wrap}>
+        <p className={s.eyebrow}>
+          <Sparkles size={18} aria-hidden />
+          Feature guide
+        </p>
+        <h2 id="catalog-title">
+          What do you need <em>help with?</em>
+        </h2>
+        <p className={s.copy}>Choose a tool to watch it in action.</p>
+        <div className={s.collections}>
+          {stages.map(({ title, icon: Icon, items }, index) => (
+            <section key={title} className={s.collection}>
+              <div className={s.cardHead}>
+                <div>
+                  <small>0{index + 1}</small>
+                  <h3>{title}</h3>
                 </div>
-                <span
-                  className="text-xs font-bold px-3 py-1 rounded-pill"
-                  style={{
-                    backgroundColor: `${card.badgeColor}22`,
-                    color: "#1B3A47",
-                  }}
-                >
-                  {card.badge}
-                </span>
+                <Icon aria-hidden size={46} strokeWidth={1.7} />
               </div>
-
-              <h3 className="feature-title text-xl font-display font-bold text-[#1B3A47] mb-2">
-                {card.title}
-              </h3>
-              <p className="feature-desc text-sm text-[#5C6B7A] leading-relaxed mb-6">
-                {card.desc}
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-[#F4A573]/15">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#8C9BA8] block mb-1">
-                Capability
-              </span>
-              <p className="text-xl font-extrabold text-[#1B3A47]">
-                {card.stat}
-              </p>
-            </div>
-          </motion.div>
-        ))}
+              {items.map(({ key, time, copy }) => {
+                const name = key === "teammates" ? "Teammate Compatibility" : tools[key].title;
+                const Symbol = tools[key].icon;
+                return (
+                  <a key={key} href="#walkthrough" onClick={() => preview(time)} aria-label={"Watch " + name}>
+                    <Symbol size={19} aria-hidden />
+                    <span>
+                      <strong>{name}</strong>
+                      {copy}
+                    </span>
+                    <CirclePlay size={19} aria-hidden />
+                  </a>
+                );
+              })}
+              {index === 0 && (
+                <a className={s.browse} href="/discover">
+                  Browse open hackathons <ArrowRight size={17} aria-hidden />
+                </a>
+              )}
+            </section>
+          ))}
+        </div>
       </div>
-
-      <motion.div variants={item} className="feature-badges mt-10">
-        {badges.map((badge) => (
-          <span key={badge.text} className="feature-badge">
-            <span className="text-base">{badge.icon}</span> {badge.text}
-          </span>
-        ))}
-      </motion.div>
-
-      <motion.p variants={item} className="feature-fine-print mt-4">
-        * Completely free to use. Designed to keep hackathons joyful and organized.
-      </motion.p>
-    </motion.section>
+    </section>
   );
 }

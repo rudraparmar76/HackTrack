@@ -4,14 +4,22 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Analytics } from '@vercel/analytics/next';
 
+const title = "HackTrack — Your hackathon, start to finish";
+const description = "Find hackathons and compatible teammates, test an idea, rehearse your pitch and check your submission against the event rules.";
+const preview = {
+  url: "/walkthrough/hacktrack.png",
+  width: 1200,
+  height: 630,
+  alt: "HackTrack’s mascot flies over a valley on a paper plane. Your hackathon, start to finish.",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.hack-track.tech"),
   title: {
-    default: "HackTrack — Your Hackathon Command Center",
+    default: title,
     template: "%s | HackTrack",
   },
-  description:
-    "Discover hackathons, auto-import details, track deadlines, build your team, and showcase your wins. The all-in-one platform for serious hackers.",
+  description,
   keywords: [
     "hackathon tracker",
     "hackathon finder",
@@ -28,17 +36,17 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://hack-track.tech",
+    url: "https://www.hack-track.tech/",
     siteName: "HackTrack",
-    title: "HackTrack — Your Hackathon Command Center",
-    description: "Discover, track and win hackathons. Auto-import from Devfolio, Unstop, Devpost.",
-    images: [{ url: "/favicon_io/android-chrome-512x512.png", width: 512, height: 512 }],
+    title,
+    description,
+    images: [preview],
   },
   twitter: {
     card: "summary_large_image",
-    title: "HackTrack — Your Hackathon Command Center",
-    description: "Discover, track and win hackathons.",
-    images: ["/favicon_io/android-chrome-512x512.png"],
+    title,
+    description,
+    images: [preview],
   },
   robots: {
     index: true,

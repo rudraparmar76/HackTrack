@@ -5,13 +5,11 @@ import { useRef } from "react";
 import type { DemoHandle } from "@/components/demo-player";
 import Hero from "@/components/landing/Hero";
 import Walkthrough from "@/components/landing/Walkthrough";
-import Schedule from "@/components/landing/Schedule";
+import GuardianPreview from "@/components/landing/GuardianPreview";
+import styles from "@/components/landing/home.module.css";
 import Features from "@/components/landing/Features";
-import BreathingWidget from "@/components/landing/BreathingWidget";
 import About from "@/components/landing/About";
-import Tracks from "@/components/landing/Tracks";
 import FAQ from "@/components/landing/FAQ";
-import DiscordCTA from "@/components/landing/DiscordCTA";
 import Footer from "@/components/landing/Footer";
 
 export default function LandingPage() {
@@ -20,7 +18,7 @@ export default function LandingPage() {
     demo.current?.play();
   }
   return (
-    <div className="landing-page min-h-screen bg-[#FFEDD5] text-[#1B3A47]">
+    <div className={styles.home}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -28,26 +26,26 @@ export default function LandingPage() {
             "@context": "https://schema.org",
             "@type": "WebApplication",
             name: "HackTrack",
-            url: "https://hack-track.tech",
-            description: "All-in-one hackathon tracking platform",
+            url: "https://www.hack-track.tech/",
+            description:
+              "Find hackathons, match with teammates, test a project idea and check your submission against the organizer’s rules.",
             applicationCategory: "DeveloperApplication",
             operatingSystem: "Web",
             offers: { "@type": "Offer", price: "0" },
           }),
         }}
       />
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <Navbar watchDemo={watchDemo} />
       <main id="main-content" tabIndex={-1}>
         <Hero watchDemo={watchDemo} />
+        <GuardianPreview />
+        <Features preview={(time) => demo.current?.play(time)} />
         <Walkthrough player={demo} />
-        <Schedule />
-        <Features />
-        <BreathingWidget />
-        <About />
-        <Tracks />
         <FAQ />
-        <DiscordCTA />
+        <About />
       </main>
       <Footer />
     </div>
