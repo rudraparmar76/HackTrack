@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
+import { safeWebUrl } from "@/lib/urls";
 import { Bell, CheckCheck } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -15,6 +16,7 @@ interface Notification {
   message: string;
   read: boolean;
   hackathon_id: string | null;
+  radar_url?: string | null;
   created_at: string;
 }
 
@@ -104,6 +106,10 @@ export default function NotificationsPage() {
                   {n.message}
                 </p>
                 <p className="text-xs text-[#8C9BA8] mt-0.5">{formatDate(n.created_at)}</p>
+                {n.radar_url && safeWebUrl(n.radar_url) && <div className="flex flex-wrap gap-x-5 text-sm font-bold text-[#834119] underline">
+                  <a className="inline-flex min-h-11 items-center" href={safeWebUrl(n.radar_url)} target="_blank" rel="noopener noreferrer">Event website</a>
+                  <Link className="inline-flex min-h-11 items-center" href="/radar">View radar</Link>
+                </div>}
                 {n.hackathon_id && <Link className="inline-flex min-h-10 items-center text-sm font-bold text-[#834119] underline" href={"/hackathon/"+n.hackathon_id+(n.message.includes(" · Updated ")?"#event-changes":"")}>
                   {n.message.includes(" · Updated ")?"Review changes":"Open event"}
                 </Link>}

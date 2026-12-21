@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import Logo from "@/components/Logo";
 import {
   Compass,
+  Radar,
   LayoutGrid,
   PlusCircle,
   Bell,
@@ -29,7 +30,8 @@ interface SidebarProps {
 const navSections = [
   {
     label: "DISCOVER",
-    items: [{ href: "/discover", label: "Discover", icon: Compass }],
+    items: [{ href: "/discover", label: "Discover", icon: Compass },
+      { href: "/radar", label: "Opportunity Radar", icon: Radar }],
   },
   {
     label: "WORKSPACE",

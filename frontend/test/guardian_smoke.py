@@ -79,7 +79,7 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
-                if path.startswith(("/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check")):
+                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check")):
                     upstream = handler.fetch(url=prize_origin+path)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
@@ -284,6 +284,50 @@ def run():
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/idea-mobile.png")
             assert not errors, errors
             print("Idea check, references, revisions, notes draft, no-match and mobile passed",flush=True)
+            page.set_viewport_size({"width":1366,"height":900})
+            page.get_by_role("link", name="Opportunity Radar").click()
+            page.get_by_label("What are you looking for?").fill("Free online student hackathons for teams of 3 with travel support")
+            page.get_by_role("button", name="Apply request").click()
+            page.get_by_text("Review the filters below.", exact=False).wait_for()
+            assert page.get_by_label("Team size",exact=True).input_value()=="3"
+            assert page.get_by_role("combobox",name="Travel support",exact=True).input_value()=="yes"
+            page.get_by_role("button", name="Preview matches").click()
+            page.get_by_role("heading", name="CloudCamp").wait_for()
+            page.get_by_role("button", name="Needs verification (1)").click()
+            page.get_by_role("heading", name="MysteryCamp").wait_for()
+            page.get_by_text("Travel support unknown",exact=False).wait_for()
+            assert not page.get_by_text("SkipCamp").count()
+            page.get_by_role("button", name="Save and enable alerts").click()
+            page.get_by_text("Alerts on",exact=True).wait_for()
+            page.reload()
+            page.get_by_role("heading",name="CloudCamp").wait_for()
+            assert page.get_by_label("Team size",exact=True).input_value()=="3"
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/radar.png")
+            page.set_viewport_size({"width":390,"height":844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_label("Exclude keywords").fill("CloudCamp")
+            page.get_by_role("button", name="Preview matches").click()
+            page.get_by_role("button", name="Matches (0)").wait_for()
+            page.get_by_role("button", name="Update saved radar").click()
+            page.get_by_text("Radar saved.", exact=False).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/radar-mobile.png")
+            page.get_by_role("button",name="Stop alerts").click()
+            page.get_by_role("button",name="Remove saved radar").click()
+            page.get_by_text("Radar stopped.",exact=False).wait_for()
+            page.reload()
+            page.get_by_label("Team size",exact=True).wait_for()
+            assert page.get_by_label("Team size",exact=True).input_value()==""
+            notifications.append({"id":"match","hackathon_id":None,"read":False,
+                "created_at":sample["checked"],"message":"Radar match · CloudCamp","radar_url":"https://example.org/CloudCamp"})
+            page.goto(origin+"/notifications")
+            assert page.get_by_role("link",name="Event website").get_attribute("href")=="https://example.org/CloudCamp"
+            page.get_by_role("link",name="View radar").click()
+            page.get_by_role("heading",name="Personal Opportunity Radar").wait_for()
+            assert not errors, errors
+            print("Radar parsing, preview, uncertainty, save, reload, update, mobile and opt-out passed",flush=True)
             browser.close()
     finally:
         if prizes is not None:

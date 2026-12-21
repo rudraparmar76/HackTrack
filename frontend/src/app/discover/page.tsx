@@ -697,7 +697,10 @@ function DiscoverContent() {
 
   if (authUser === null) return <LoadingState fullPage label="Loading Discover" />;
   if (authUser) {
-    return <DashboardShell><h1 className="text-3xl font-bold mb-6">Discover hackathons</h1>{PageContent}</DashboardShell>;
+    return <DashboardShell><header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-3xl font-bold">Discover hackathons</h1>
+      <Link href="/radar" className="inline-flex min-h-11 items-center rounded-xl bg-[#1b3a47] px-4 text-sm font-bold text-white hover:bg-[#305868]">Set up opportunity alerts</Link>
+    </header>{PageContent}</DashboardShell>;
   }
 
   return (

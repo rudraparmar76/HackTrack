@@ -18,6 +18,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
+| **Personal Opportunity Radar** | [Describe the events you want](https://www.hack-track.tech/radar), review the filters, preview the directory and save a search for new matches in Notifications. |
 | **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
 | **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
 | **Live Hackathon Discovery** | Browse open hackathons scraped directly from the web—no hunting required. Real-time updates ensure you never miss an opportunity. |
@@ -245,6 +246,14 @@ Open **Idea check** in a tracked hackathon. Enter one core idea or choose an AI 
 The [checker](backend/src/idea-check.ts) reads recognizable English judging criteria from the saved description or public event page. Pasted criteria take priority. The report highlights possible wording matches and missing evidence. It makes no prediction of judging scores. Estimates start at four person-hours for one working path and two for each extra, with allowances for recognized integrations and unfamiliar skills. At least a quarter of the time is reserved for testing, the demo and submission. Check deadlines and technical dependencies separately.
 
 The [reference collection](backend/src/idea-examples.ts) links to public repositories. Optional live GitHub search sends only the public keywords you enter and standard repository filters. Results must overlap with the pitch. Search outages, missing criteria and absent matches are labeled separately. The checker uses existing workspace access and the Guardian usage limit function. It needs no new database migration, credentials or model calls. Run `npm test` in `backend`, followed by the workspace browser test described under Submission Guardian.
+
+### Personal Opportunity Radar
+
+Open **Opportunity Radar** from the sidebar or Discover. Try “Free online hackathons for college students with teams of 3 next month, excluding web3”. Select **Apply request**, review each editable filter and choose **Preview matches**. Save one active radar per account. The parser recognizes common English phrases and translates relative dates into fixed, inclusive UTC dates. Locations and topics use listing text and tags. Check the actual venue and detailed eligibility with the organizer.
+
+The [matcher](backend/src/radar.ts) reads Discover’s combined public directory. Listings with missing required details appear under **Needs verification** and cannot trigger alerts. Saving or updating establishes a quiet baseline. A subsequent match produces one in-app notification per event URL for the lifetime of the radar. **Stop alerts** removes the saved search and its seen history. Prior notifications stay in the inbox.
+
+Apply [011_opportunity_radar.sql](backend/supabase/migrations/011_opportunity_radar.sql) after the directory, workspace security and Guardian migrations. Deploy the [API](backend/src/radar-api.ts), then install [012_radar_schedule.sql](backend/supabase/migrations/012_radar_schedule.sql) using the existing Vault setup. The scheduler runs at minutes 12 and 42 UTC and skips HTTP calls when no radar is due. The worker processes the oldest 100 due searches per run, so larger queues can take additional cycles. Discovery schedules, paid API usage and email delivery are unchanged.
 
 ### 4. Run locally
 

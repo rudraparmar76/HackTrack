@@ -5,7 +5,7 @@ const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { once } = require("node:events");
 
-async function startFixture() {
+async function startFixture(withRadar = false) {
   const db = new PGlite();
   const id = "10000000-0000-4000-8000-000000000001";
   const query = async (sql, ...args) => (await db.query(sql, args)).rows;
@@ -23,6 +23,8 @@ async function startFixture() {
   const manual = "## Best use of Gemini\nMust use Gemini API.\nSubmit a separate sponsor form.";
   const event = { id: "demo", user_id: "fixture", url: null, description: manual };
   const original = global.fetch;
+  const radar = withRadar ? await require("./radar-fixture.cjs").radarFixture(db,query) : null;
+  if (radar) process.env.CRON_SECRET = "test-job";
   Object.assign(process.env, {
     SUPABASE_URL: "https://db.example.test",
     SUPABASE_SERVICE_ROLE_KEY: "fixture",
@@ -72,6 +74,7 @@ async function startFixture() {
       const [row] = await query("select add_prize_tasks($1,$2,$3) as n", id, expected, prize_id);
       return Response.json(row.n);
     }
+    if (radar) return radar.route(path,req,url);
     throw Error("Unknown test route");
   };
   const app = require("../dist/index").default;
@@ -80,6 +83,7 @@ async function startFixture() {
   const origin = "http://127.0.0.1:" + server.address().port;
   return {
     db,
+    radar,
     query,
     original,
     origin,
@@ -94,4 +98,4 @@ async function startFixture() {
   };
 }
 module.exports = { startFixture };
-if (require.main === module) startFixture().then((f) => console.log(f.origin));
+if (require.main === module) startFixture(true).then((f) => console.log(f.origin));

@@ -13,6 +13,7 @@ import { registerGuardian } from "./guardian-api";
 import { registerEventChanges } from "./event-changes";
 import { registerPrizes } from "./prize-api";
 import { registerIdeaCheck } from "./idea-check";
+import { registerRadar } from "./radar-api";
 
 dotenv.config();
 
@@ -526,6 +527,7 @@ registerGuardian(app, supabase);
 registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerIdeaCheck(app, supabase);
+registerRadar(app, supabase, getUserFromToken, isCronAuthorized);
 app.use("/api/tasks/:id", guardWorkspace);
 app.use("/api/checklist/:id", guardWorkspace);
 app.post("/api/reminders", (req, res, next) => req.body?.hackathon_id ? guardWorkspace(req, res, next) : next());

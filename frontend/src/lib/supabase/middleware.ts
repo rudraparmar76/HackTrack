@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
-  const gated = ["/dashboard", "/hackathon", "/reminders", "/notifications", "/settings", "/help", "/profile", "/login"];
+  const protectedPaths = ["/dashboard", "/hackathon", "/reminders", "/notifications", "/settings", "/help", "/profile", "/radar"];
+  const gated = [...protectedPaths, "/login"];
   if (!gated.some(path => request.nextUrl.pathname === path || request.nextUrl.pathname.startsWith(path + "/"))) return supabaseResponse;
 
   const supabase = createServerClient(
@@ -34,7 +35,6 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   // Protected routes — redirect to login if not authenticated
-  const protectedPaths = ["/dashboard", "/hackathon", "/reminders", "/notifications", "/settings", "/help", "/profile"];
   const isProtected = protectedPaths.some((path) =>
     request.nextUrl.pathname.startsWith(path)
   );
