@@ -8,7 +8,9 @@ import styles from "@/components/workspace.module.css";
 import { safeWebUrl } from "@/lib/urls";
 
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import FeatureGuide, { WorkspaceTip } from "@/components/feature-guide";
+import { findTool, suggestion, type ToolKey } from "@/lib/feature-guide";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -176,7 +179,10 @@ export default function HackathonDetailPage() {
   const [newTaskStatus, setNewTaskStatus] = useState("idea");
   const [addingMember, setAddingMember] = useState(false);
   const [addingTask, setAddingTask] = useState(false);
-  const [activeTab, setActiveTab] = useState("overview");
+  const [account,setAccount] = useState("");
+  const paramsForGuide = useSearchParams();
+  const selected = findTool(paramsForGuide.get("tool"));
+  const activeTab = selected?.tab ?? findTool(paramsForGuide.get("tab"))?.tab ?? "overview";
   const [draft, setDraft] = useState<string | null>(null);
   const noteContent = draft ?? note?.content ?? "";
   const dirty = noteContent !== (note?.content ?? "");
@@ -227,6 +233,7 @@ export default function HackathonDetailPage() {
       return;
     }
 
+    setAccount(currentUser.id);
     setIsOwner(ownerAccess);
 
     const [teamRes, taskRes, psRes, noteRes, inviteRes] = await Promise.all([
@@ -254,9 +261,35 @@ export default function HackathonDetailPage() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
 
-  const changeTab = (tab: string) => {
+  const changeTab = (tab: string, guideKey?: ToolKey) => {
     if (activeTab === "war-room" && (tab === "team" || tab === "progress" || tab === "checklist")) void fetchAll();
-    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.hash = "";
+    url.searchParams.delete("tool");
+    url.searchParams.delete("tab");
+    if (guideKey) url.searchParams.set("tool",guideKey);
+    else if (tab !== "overview") url.searchParams.set("tab",tab);
+    if(guideKey) window.history.pushState(null,"",url);
+    else window.history.replaceState(null,"",url);
+  };
+
+  const openTool = (key:ToolKey) => {
+    const tool = findTool(key);
+    if (tool?.tab) {
+      if (selected===tool) focusTool(tool.section);
+      else changeTab(tool.tab,key);
+    }
+  };
+
+  function focusTool(section?:string) {
+    requestAnimationFrame(()=>{
+      const target = (section && document.getElementById(section)) ||
+        document.querySelector<HTMLElement>('#event-tools [role="tabpanel"][data-state="active"]');
+      if (!target) return;
+      target.setAttribute("tabindex","-1");
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"start"});
+    });
   };
 
   const handleDelete = async () => {
@@ -523,6 +556,20 @@ export default function HackathonDetailPage() {
     }
   };
 
+  useEffect(()=>{
+    if(loading) return;
+    if(selected?.tab) focusTool(selected.section);
+    else if(window.location.hash==="#event-changes") focusTool("event-changes");
+  },[loading,selected]);
+
+  useEffect(()=>{
+    const list=document.querySelector<HTMLElement>('#event-tools [role="tablist"]');
+    const tab=list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if(list&&tab&&list.scrollWidth>list.clientWidth) {
+      list.scrollLeft+=tab.getBoundingClientRect().left-list.getBoundingClientRect().left-(list.clientWidth-tab.offsetWidth)/2;
+    }
+  },[activeTab,loading]);
+
   if (loading) return <LoadingState label="Loading hackathon" />;
 
   if (!hackathon) {
@@ -544,6 +591,7 @@ export default function HackathonDetailPage() {
   const { team_size_min: min, team_size_max: max } = hackathon;
   const teamSize = max === 1 ? "Solo" : max && min === max ? `${max} members`
     : max ? `${min ?? 1}\u2013${max} members` : min ? `At least ${min}` : "Not specified";
+  const recommended=suggestion(hackathon.status,max===1,team.length>0,problems.length>0,hackathon.submission_deadline);
   const submitted = tasks.filter(task => task.status === "submitted").length;
 
   return (
@@ -552,6 +600,7 @@ export default function HackathonDetailPage() {
         <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#405968] hover:underline">
           <ArrowLeft size={18} aria-hidden="true" />Dashboard
         </Link>
+        <FeatureGuide workspace={hackathon} recommended={recommended} account={account} onPick={openTool}/>
         {isOwner && (
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <Dialog open={showEditHackathon} onOpenChange={setShowEditHackathon}>
@@ -637,7 +686,7 @@ export default function HackathonDetailPage() {
         <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus} />
       </header>
 
-      <Tabs value={activeTab} onValueChange={changeTab} className="w-full">
+      <Tabs id="event-tools" value={activeTab} onValueChange={changeTab} className="w-full">
         <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
           {[
             ["overview", "Overview"], ["war-room", "War Room"], ["intelligence", "Intelligence"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
@@ -654,6 +703,7 @@ export default function HackathonDetailPage() {
           <WarRoom key={hackathonId} workspace={hackathonId} openTab={changeTab} />
         </TabsContent>
         <TabsContent value="overview" className="mt-5 space-y-5">
+          <WorkspaceTip account={account} recommended={recommended} onPick={openTool} />
           <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
           <div className={styles.overview}>
             <section className={`${panel} min-w-0 p-5 sm:p-7`}>
@@ -735,17 +785,19 @@ export default function HackathonDetailPage() {
                       <Button size="sm" variant="ghost" className="h-11 text-sm gap-1.5 font-semibold text-[#89451e] hover:text-[#793b18] hover:bg-[#FFE8D6] rounded-full px-3 border border-[#F0D5BA]"><Plus className="w-3.5 h-3.5"/> Add</Button>
                     </DialogTrigger>
                     <DialogContent className="bg-white border-[#F0D5BA] rounded-3xl p-6 sm:p-8 shadow-xl">
-                      <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Add Problem Statement</DialogTitle></DialogHeader>
+                      <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Add Problem Statement</DialogTitle>
+                        <DialogDescription>Describe the challenge you want to solve. You can generate project ideas after saving it.</DialogDescription>
+                      </DialogHeader>
                       <div className="space-y-4 pt-2 text-xs">
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold text-[#1B3A47]">Title / Description *</Label>
-                          <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={newProblemTitle} onChange={(e) => setNewProblemTitle(e.target.value)} placeholder="e.g. Build an AI-powered assistant" />
+                          <Label htmlFor="problem-title" className="text-sm font-semibold text-[#526672]">Title or description</Label>
+                          <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" id="problem-title" required value={newProblemTitle} onChange={(e) => setNewProblemTitle(e.target.value)} placeholder="e.g. Build an AI-powered assistant" />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold text-[#1B3A47]">Track (Optional)</Label>
-                          <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={newProblemTrack} onChange={(e) => setNewProblemTrack(e.target.value)} placeholder="e.g. Web3, GenAI, Open Innovation" />
+                          <Label htmlFor="problem-track" className="text-sm font-semibold text-[#526672]">Track (optional)</Label>
+                          <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" id="problem-track" value={newProblemTrack} onChange={(e) => setNewProblemTrack(e.target.value)} placeholder="e.g. Web3, GenAI, Open Innovation" />
                         </div>
-                        <Button onClick={addProblemStatement} className="w-full bg-[#F4A573] hover:bg-[#F2945B] text-white font-semibold rounded-full h-10 shadow-sm mt-2">Save Problem Statement</Button>
+                        <Button disabled={!newProblemTitle.trim()} onClick={addProblemStatement} className={styles.primary+" w-full"}>Save Problem Statement</Button>
                       </div>
                     </DialogContent>
                   </Dialog>
@@ -772,7 +824,7 @@ export default function HackathonDetailPage() {
           )}
 
           {/* AI Project Ideas */}
-          <div className={`${panel} p-5 sm:p-7`}>
+          <div id="project-ideas" className={`${panel} scroll-mt-20 p-5 sm:p-7`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center border border-[#F0D5BA]">
@@ -817,7 +869,8 @@ export default function HackathonDetailPage() {
               <div className="text-center py-10 bg-[#FFF9F3] rounded-2xl border border-[#F0D5BA]">
                 <Lightbulb className="w-10 h-10 text-[#D5C2AF] mx-auto mb-2" />
                 <p className="text-sm font-semibold text-[#1B3A47] mb-1">Add problem statements first</p>
-                <p className="text-xs text-[#5C6B7A]">AI uses your hackathon tracks to brainstorm tailor-made project ideas.</p>
+                <p className="text-sm text-[#5C6B7A]">{isOwner ? "Add a problem statement so the suggestions fit your event." : "Ask the workspace owner to add a problem statement for this event."}</p>
+                {isOwner && <button className={styles.secondary+" mt-3"} onClick={()=>setShowAddProblem(true)}>Add a problem statement</button>}
               </div>
             )}
 
@@ -970,7 +1023,7 @@ export default function HackathonDetailPage() {
         {/* Checklist Tab */}
         <TabsContent value="checklist" className="mt-5 space-y-5">
           <Guardian key={hackathonId} workspace={hackathonId} />
-          <SubmissionChecklist hackathonId={hackathonId} />
+          <div id="team-checklist" className="scroll-mt-20"><SubmissionChecklist hackathonId={hackathonId} /></div>
         </TabsContent>
 
         {/* Find Teammates Tab */}

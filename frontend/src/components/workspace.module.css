@@ -1,6 +1,18 @@
 .workspace {
   container-type: inline-size;
 }
+.workspace [role="tabpanel"] { scroll-margin-top: 5rem; }
+@container (max-width: 41.99rem) {
+  .workspace .tabs[role="tablist"] {
+    display: flex !important;
+    justify-content: flex-start;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .tabs button[role="tab"] { flex: none; padding-inline: .875rem; white-space: nowrap; }
+}
 
 .panel {
   background: white;

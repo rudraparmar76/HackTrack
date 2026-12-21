@@ -5,6 +5,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import FeatureGuide, { FirstVisit } from "@/components/feature-guide";
+import LoadingState from "@/components/loading-state";
 import EventMark from "@/components/event-mark";
 import { stages, stageIndex } from "@/lib/event-stages";
 import {
@@ -146,6 +148,8 @@ function TrackedEvent({ event }: { event: Hackathon }) {
 export default function DashboardPage() {
   const supabase = createClient();
   const { toast } = useToast();
+  const [failed,setFailed] = useState(false);
+  const [account,setAccount] = useState("");
   const [hackathons, setHackathons] = useState<Hackathon[]>([]);
   const [now] = useState(Date.now);
   const [loading, setLoading] = useState(true);
@@ -165,7 +169,7 @@ export default function DashboardPage() {
 
   const dismissBanner = () => {
     setBannerDismissed(true);
-    sessionStorage.setItem("ht-urgent-dismissed", "1");
+    try { sessionStorage.setItem("ht-urgent-dismissed", "1"); } catch {}
   };
 
   const fetchUsername = async () => {
@@ -198,28 +202,32 @@ export default function DashboardPage() {
 
   const fetchHackathons = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    setBannerDismissed(sessionStorage.getItem("ht-urgent-dismissed") === "1");
+    try { setBannerDismissed(sessionStorage.getItem("ht-urgent-dismissed") === "1"); } catch {}
     if (!user) {
+      setFailed(true);
       setHackathons([]);
       setLoading(false);
       return;
     }
 
-    const { data: ownedHacks } = await supabase
+    setAccount(user.id);
+    const { data: ownedHacks, error: ownedError } = await supabase
       .from("hackathons")
       .select("*, team_members(id, name)")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
+    if (ownedError) { setFailed(true); setLoading(false); return; }
     const owned = (ownedHacks || []).map((hack) => ({ ...hack, is_shared: false }));
     const shared: Hackathon[] = [];
 
     if (user.email) {
-      const { data: teamMemberships } = await supabase
+      const { data: teamMemberships, error: membershipError } = await supabase
         .from("team_members")
         .select("hackathon_id")
         .eq("member_user_id", user.id);
 
+      if (membershipError) { setFailed(true); setLoading(false); return; }
       const sharedIds = (teamMemberships || [])
         .map((row: { hackathon_id: string }) => row.hackathon_id)
         .filter((id: string) => Boolean(id));
@@ -228,17 +236,19 @@ export default function DashboardPage() {
       const uniqueSharedIds = Array.from(new Set(sharedIds)).filter((id) => !ownedIdSet.has(id));
 
       if (uniqueSharedIds.length > 0) {
-        const { data: sharedHacks } = await supabase
+        const { data: sharedHacks, error: sharedError } = await supabase
           .from("hackathons")
           .select("*, team_members(id, name)")
           .in("id", uniqueSharedIds)
           .order("created_at", { ascending: false });
 
+        if (sharedError) { setFailed(true); setLoading(false); return; }
         shared.push(...(sharedHacks || []).map((hack) => ({ ...hack, is_shared: true })));
       }
     }
 
     const allHackathons = [...owned, ...shared];
+    if(allHackathons.length && allHackathons.every(isDashboardParticipatedHackathon)) setFilter("participated");
     setHackathons(allHackathons);
     setLoading(false);
   };
@@ -337,18 +347,24 @@ export default function DashboardPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl">Dashboard</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {profileUsername && (
+          {!loading && !failed && <FeatureGuide events={hackathons} account={account} />}
+          {profileUsername && hackathons.length>0 && (
             <Button variant="outline" onClick={handleShareProfile}
               className="h-11 gap-2 rounded-xl border-[#e7c8b2] bg-white text-sm text-[#264553] hover:bg-[#fff8f1]">
               <Share2 size={16} />{shareCopied ? "Copied!" : "Share profile"}
             </Button>
           )}
-          <Link href="/hackathon/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1B3A47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
+          {hackathons.length>0 && <Link href="/hackathon/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1B3A47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
             <Plus size={17} />Track new
-          </Link>
+          </Link>}
         </div>
       </header>
 
+      {loading ? <LoadingState label="Loading your dashboard" /> : failed ? (
+        <div role="alert" className="rounded-2xl bg-white p-6">
+          Couldn’t load your events. <button className="min-h-11 font-bold underline" onClick={()=>{setLoading(true);setFailed(false);void fetchHackathons()}}>Try again</button>
+        </div>
+      ) : !hackathons.length ? <FirstVisit /> : <>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statCards.map(stat => (
           <div key={stat.key} className="relative rounded-2xl border border-[#ebdaca] bg-white px-3 py-3 sm:py-4 sm:pl-[4.5rem]">
@@ -398,24 +414,17 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {loading ? (
-          <div className={grid} role="status">
-            <span className="sr-only">Loading your hackathons…</span>
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="bg-white/80 rounded-3xl h-72 motion-safe:animate-pulse border border-[#F4A573]/20" />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="text-center flex flex-col items-center justify-center my-8 bg-white/70 rounded-[20px] p-6 sm:p-10 border border-[#F4A573]/25 shadow-warm-sm">
             <Mascot size={110} mood="calm" showSpeechBubble={false} className="mb-4" />
             <h3 className="text-xl font-display font-bold text-[#1B3A47] mb-2">
-              {hackathons.length ? "No matching hackathons" : "No hackathons tracked yet"}
+              No matching hackathons
             </h3>
             <p className="text-sm text-[#5C6B7A] mb-6 max-w-sm">
-              {hackathons.length ? "Try a different filter or search." : "Track an event by URL or find one in Discover."}
+              Try a different filter or search.
             </p>
             <div className="flex flex-wrap gap-3 justify-center">
-              {hackathons.length > 0 && <Button onClick={() => { setFilter("all"); setSearch(""); }}
+              {hackathons.length > 0 && <Button onClick={() => { setFilter(stats.active ? "all" : "participated"); setSearch(""); }}
                 className="rounded-xl bg-[#1B3A47] text-white">Clear filters</Button>}
               <Link href="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-[#edc8ab] bg-white px-4 text-sm font-bold">Browse Discover</Link>
             </div>
@@ -426,6 +435,7 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+      </>}
     </div>
   );
 }

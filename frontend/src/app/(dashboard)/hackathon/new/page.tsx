@@ -186,7 +186,7 @@ export default function NewHackathonPage() {
       }
 
       toast({ title: "Hackathon added!", description: `${name} has been added to your dashboard.` });
-      router.push("/dashboard");
+      router.push(hack?.id ? "/hackathon/" + encodeURIComponent(hack.id) : "/dashboard");
     } catch (error: any) {
       toast({
         title: "Error saving",

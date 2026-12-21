@@ -173,7 +173,10 @@ async def main():
             assert await skip.evaluate("el => document.activeElement === el")
             footer = page.get_by_role("navigation", name="Footer")
             links = footer.get_by_role("link")
-            assert await links.count() == 4
+            assert [await link.get_attribute("href") for link in await links.all()] == [
+                "/discover", "/check", "https://github.com/rudraparmar76/HackTrack",
+                "https://github.com/rudraparmar76/HackTrack/issues", "/login",
+            ]
             for width in (320, 390, 768, 1440):
                 await page.set_viewport_size({"width": width, "height": 844})
                 await footer.scroll_into_view_if_needed()

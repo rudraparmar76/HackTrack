@@ -312,6 +312,14 @@ Use the pencil to set remaining minutes, assign a plan owner or flag a blocker. 
 
 Every task starts protected. Mark only non-urgent Progress tasks as optional. The planner defers optional work that does not fit. **Emergency mode** defers all optional work and keeps blockers, urgent tasks, requirements and checklist items. Leaving emergency mode restores optional work that still fits. Replanning never deletes work or changes the original board. If two people edit the plan at once, the later save must be reviewed against the latest version.
 
+### Onboarding and feature guide
+
+The empty dashboard offers **Browse hackathons**, **I have an event** and an optional **Quick tour**. Choosing Track while signed out returns to an event-name search after sign-in. Confirm tracking there to open the new workspace. Register separately on the organizer’s site.
+
+Open **Feature guide** from Dashboard, Help or a tracked event. Choose a goal or search by a term such as “pitch”, “sponsor” or “deadline”. From Dashboard and Help, select the event to use. Guide links such as `/hackathon/<id>?tool=pitch` require workspace access and survive a refresh. Workspaces show one suggested next step based on stage, team and dates. Hide or restore suggestions in the guide. This preference is local to the current account and browser.
+
+The [feature catalog](frontend/src/lib/feature-guide.ts) maps search terms to fixed routes, tabs and sections. Run `node --test frontend/test/feature-guide.test.mjs` with Node 24. The [Chrome workspace suite](frontend/test/guardian_smoke.py) includes the [onboarding journey](frontend/test/guide_checks.py) with isolated data.
+
 ### 4. Run locally
 
 ```bash

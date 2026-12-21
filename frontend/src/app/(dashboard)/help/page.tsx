@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, Bug, ChevronDown, Mail, Search, LifeBuoy } from "lucide-react";
+import FeatureGuide from "@/components/feature-guide";
 import { DashboardPage } from "@/components/dashboard-page";
 import { WorkspaceHeader, EmptyPanel } from "@/components/workspace-ui";
 import styles from "@/components/workspace.module.css";
@@ -22,6 +23,11 @@ export default function HelpPage() {
 
   return (
     <DashboardPage title="Help" subtitle="Find answers about tracking events, working with teammates and managing your account.">
+      <div className={styles.panel+" "+styles.heading}>
+        <div><h2 className="text-lg font-bold">New to HackTrack?</h2>
+          <p className="text-sm leading-6 text-[#526672]">Take the quick tour or find a tool and open it in a tracked event.</p></div>
+        <FeatureGuide query={query}/>
+      </div>
       <div className={styles.overview}>
         <section className={`${styles.panel} space-y-5`}>
           <WorkspaceHeader icon={BookOpen} title="Common questions" subtitle="Select a question to see the steps." />
@@ -35,7 +41,7 @@ export default function HelpPage() {
               </details>
             ))}
           </div>
-          {!results.length && <EmptyPanel icon={Search} title="No matching questions"><button className="font-semibold underline" onClick={() => setQuery("")}>Show all questions</button> or contact support.</EmptyPanel>}
+          {!results.length && <EmptyPanel icon={Search} title="No matching questions"><button className="font-semibold underline" onClick={() => setQuery("")}>Show all questions</button> or use Search features above.</EmptyPanel>}
         </section>
         <aside className={`${styles.panel} space-y-4`}>
           <WorkspaceHeader icon={LifeBuoy} title="Get help" subtitle="For account or delivery questions, email support privately." />

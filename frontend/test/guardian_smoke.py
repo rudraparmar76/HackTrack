@@ -1,5 +1,4 @@
 """Exercise Next.js on loopback with isolated test data. Run with the scraper test environment."""
-import base64
 import json
 import os
 import shutil
@@ -12,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
+from guide_checks import check_guide
 
 root = Path(__file__).resolve().parents[1]
 user = {"id": "fixture", "email": "guardian@example.test", "user_metadata": {}}
@@ -71,6 +71,7 @@ def run():
             errors = []
             monitor = {"source": sample["source"], "following": False, "fields": 0, "history": []}
             notifications = []
+            events = []
             page.on("pageerror", lambda err: errors.append(str(err)))
 
             def route(handler):
@@ -130,8 +131,31 @@ def run():
                     return handler.fulfill(json=result, headers=cors)
                 if path == "/auth/v1/user":
                     return handler.fulfill(json=user, headers=cors)
+                if path == "/auth/v1/token":
+                    return handler.fulfill(json={**session,"expires_in":3600,"token_type":"bearer"},headers=cors)
                 if path == "/rest/v1/hackathons":
-                    return handler.fulfill(json={"id":"demo","user_id":"fixture","name":"Sample","status":"building","url":sample["source"]}, headers=cors)
+                    if req.method == "POST":
+                        saved = {**req.post_data_json,"id":"river"}
+                        events.append(saved)
+                        return handler.fulfill(json=saved,headers=cors)
+                    if "user_id=eq." in req.url or "id=eq." not in req.url:
+                        return handler.fulfill(json=events,headers=cors)
+                    demo={"id":"demo","user_id":"fixture","name":"Sample","status":"building","url":sample["source"]}
+                    return handler.fulfill(json=next((e for e in events if "id=eq."+e["id"] in req.url),demo),headers=cors)
+                if path=="/api/public/hackathons":
+                    return handler.fulfill(json={"hackathons":[{"id":"1","name":"Coast Jam","platform":"devfolio","source_url":sample["source"]}],"pagination":{"page":1,"total":1,"totalPages":1,"limit":20}},headers=cors)
+                if path=="/api/hackathons":
+                    if req.method=="POST":
+                        saved={**req.post_data_json,"id":"coast","user_id":"fixture"}
+                        events.append(saved)
+                        return handler.fulfill(json=saved,headers=cors)
+                    return handler.fulfill(json=events,headers=cors)
+                if path.endswith("/pitch/rubric"):
+                    return handler.fulfill(json={"origin":"missing","rows":[]},headers=cors)
+                if path.endswith("/passport"):
+                    return handler.fulfill(json={"mine":None,"peers":[],"profile":False,"eligible":False},headers=cors)
+                if path.endswith("/war-room"):
+                    return handler.fulfill(json={"now":time.time()*1000,"items":[],"team":[],"buffer":30,"required":1,"tasks":{},"list":{},"guardian":{"reviews":[]}},headers=cors)
                 if path.startswith(("/rest/v1/", "/api/")):
                     return handler.fulfill(json=[], headers=cors)
                 if req.url.startswith(origin + "/"):
@@ -166,10 +190,19 @@ def run():
             reader.close()
             print("Guest check, correction, private snapshot and revocation passed",flush=True)
             # Render the workspace client via a local Next.js transition with an isolated fixture.
-            project = "127"
             session = {"access_token": "fixture", "refresh_token": "fixture", "expires_at": int(time.time())+3600, "user": user}
-            value = base64.urlsafe_b64encode(json.dumps(session).encode()).decode().rstrip("=")
-            page.context.add_cookies([{"url": origin, "name": "sb-"+project+"-auth-token", "value": "base64-"+value}])
+            page.goto(origin+"/discover")
+            page.set_default_timeout(20000)
+            page.get_by_role("button",name="Track Coast Jam").click()
+            page.wait_for_url("**/login?next=*")
+            page.get_by_label("Email",exact=True).fill(user["email"])
+            page.get_by_label("Password",exact=True).fill("sample-only")
+            page.locator("form button[type=submit]").click()
+            page.wait_for_url("**/discover?search=Coast+Jam")
+            assert page.get_by_role("textbox",name="Search hackathons").input_value()=="Coast Jam"
+            assert not events
+            print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
+            check_guide(page,origin,events,errors)
             page.set_viewport_size({"width": 1366, "height": 900})
             page.goto(origin+"/hackathon/demo")
             page.get_by_role("button", name="Follow changes").press("Enter")
@@ -306,7 +339,7 @@ def run():
             assert "https://example.org/compass" in notes.input_value() and "Keep our original plan" in notes.input_value()
             intelligence.click()
             page.set_viewport_size({"width":390,"height":844})
-            assert page.get_by_text("City Compass", exact=True).is_visible()
+            page.get_by_text("City Compass", exact=True).wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.get_by_text("Include public project links",exact=True).click()
             page.get_by_label("Add up to three Devfolio",exact=False).fill("https://example.org/unrelated")
@@ -448,7 +481,7 @@ def run():
             room.get_by_role("button",name="Exit emergency mode").wait_for(timeout=7000)
             assert room.get_by_role("heading",name="1 blocker to resolve").evaluate("e=>getComputedStyle(e).color")=="rgb(255, 255, 255)"
             room.get_by_role("button",name="Open checklist").click()
-            assert page.get_by_role("tab",name="Checklist").get_attribute("aria-selected")=="true"
+            page.get_by_role("tab",name="Checklist",selected=True).wait_for()
             assert not errors, errors
             print("War Room three-hour recovery, protected tasks, scope cuts, reload and mobile handoff passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})

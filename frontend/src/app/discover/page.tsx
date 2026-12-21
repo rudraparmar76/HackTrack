@@ -364,7 +364,8 @@ function DiscoverContent() {
     } = await supabase.auth.getSession();
 
     if (!session) {
-      window.location.href = "/login";
+      const next = "/discover?" + new URLSearchParams({ search: hackathon.name }).toString();
+      router.push("/login?next=" + encodeURIComponent(next));
       return;
     }
 
@@ -392,7 +393,8 @@ function DiscoverContent() {
       });
 
       if (res.ok) {
-        window.location.href = "/dashboard";
+        const saved = await res.json().catch(() => null);
+        router.push(saved?.id ? "/hackathon/" + encodeURIComponent(saved.id) : "/dashboard");
       } else {
         const data = await res.json();
         toast({ title: "Could not track this event", description: data.error, variant: "destructive" });
