@@ -54,7 +54,6 @@ import {
   Send,
   Award,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
@@ -547,8 +546,24 @@ export default function HackathonDetailPage() {
       
       const updated = await res.json();
       setHackathon(updated);
-      toast({ title: "Stage saved in HackTrack", description: statusData.status === "submitted"
-        ? "Find this event under Submitted on the dashboard." : "Team stage updated to " + statusData.status + "." });
+      if (updated.status === "submitted") {
+        toast({
+          title: <span className="ht-sent">
+            Submission recorded
+            <svg viewBox="0 0 96 42" width="78" height="34" aria-hidden="true">
+              <path d="M2 20C25 49 47 22 34 15C15 6 29 60 72 19"
+                stroke="#347567" strokeWidth="2" strokeDasharray="4 4" fill="none"/>
+              <g stroke="#193b49" strokeWidth="1.8" strokeLinejoin="round">
+                <path d="M59 12L93 4 78 31 71 22 67 27 66 17Z" fill="#fff9ee"/>
+                <path d="M66 17L93 4 71 22 67 27Z" fill="#ffb177"/>
+              </g>
+            </svg>
+          </span>,
+          description: "Find this event under Submitted on the dashboard.",
+        });
+      } else {
+        toast({ title: "Stage saved in HackTrack", description: "Team stage updated to " + statusData.status + "." });
+      }
       return true;
     } catch {
       toast({ title: "Stage update failed", description: "Check your connection or sign in again and retry.", variant: "destructive" });
@@ -659,7 +674,7 @@ export default function HackathonDetailPage() {
                       onChange={(e) => setEditHackathonData({...editHackathonData, description: e.target.value})} 
                     />
                   </div>
-                  <Button onClick={saveHackathonDetails} className="sm:col-span-2 w-full mt-2 bg-[#F4A573] hover:bg-[#F2945B] text-white font-semibold rounded-full h-10 shadow-sm">Save Changes</Button>
+                  <Button onClick={saveHackathonDetails} className="sm:col-span-2 w-full mt-2 bg-[#193b49] hover:bg-[#305868] text-white font-semibold rounded-full h-10 shadow-sm">Save Changes</Button>
                 </div>
               </DialogContent>
             </Dialog>
@@ -670,7 +685,7 @@ export default function HackathonDetailPage() {
         )}
       </div>
 
-      <header className={panel}>
+      <header className={panel + " ht-event-header"}>
         <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
           <EventMark large name={hackathon.name} url={hackathon.banner_url} />
           <div className="min-w-0 flex-[1_1_10rem]">
@@ -924,12 +939,8 @@ export default function HackathonDetailPage() {
                     advanced: "bg-[#FDE8E7] text-[#C23B22] border-[#F5867B]/30",
                   };
                   return (
-                    <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.1, duration: 0.3 }}
-                      className="bg-[#FFF9F3] rounded-2xl p-5 border border-[#F0D5BA] hover:border-[#F4A573] transition-all shadow-sm"
+                    <div key={idx}
+                      className="ht-in bg-[#FFF9F3] rounded-2xl p-5 border border-[#F0D5BA] hover:border-[#F4A573] transition-all shadow-sm"
                     >
                       <div className="flex items-start gap-3.5">
                         {/* Number badge */}
@@ -998,7 +1009,7 @@ export default function HackathonDetailPage() {
                           </div>
                         </div>
                       </div>
-                    </motion.div>
+                    </div>
                   );
                 })}
               </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 
 export default function BreathingWidget() {
   const [phase, setPhase] = useState<"inhale" | "hold" | "exhale">("inhale");
@@ -10,7 +10,6 @@ export default function BreathingWidget() {
   useEffect(() => {
     if (!isActive) return;
 
-    // 4s inhale, 2s hold, 4s exhale cycle
     const interval = setInterval(() => {
       setPhase((prev) => {
         if (prev === "inhale") return "hold";
@@ -35,6 +34,7 @@ export default function BreathingWidget() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative overflow-hidden rounded-[32px] bg-white/80 backdrop-blur-md border border-[#F4A573]/30 p-8 sm:p-12 shadow-warm text-center max-w-2xl mx-auto my-16">
       {/* Background ambient gentle glow */}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#FFE2C5]/30 to-transparent pointer-events-none" />
@@ -91,7 +91,7 @@ export default function BreathingWidget() {
                 : "#B0A5D1",
           }}
           transition={{ duration: 3.2, ease: "easeInOut" }}
-          className="w-28 h-28 sm:w-32 sm:h-32 rounded-full flex flex-col items-center justify-center text-white shadow-warm"
+          className="w-28 h-28 sm:w-32 sm:h-32 rounded-full flex flex-col items-center justify-center text-[#193b49] shadow-warm"
         >
           <AnimatePresence mode="wait">
             <motion.span
@@ -127,5 +127,6 @@ export default function BreathingWidget() {
         </p>
       </div>
     </div>
+    </MotionConfig>
   );
 }

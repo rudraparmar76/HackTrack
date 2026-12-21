@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBanner } from "./page-banner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CircleAlert,
@@ -283,24 +284,22 @@ export default function Guardian({ workspace }: { workspace?: string }) {
     }
   }
 
-  const Title = workspace ? "h2" : "h1";
+  const heading = view ? "Shared submission report" : "Submission Guardian";
+  const description = view ? "Read-only snapshot. Rechecks won’t change this report."
+    : "Catch broken links, check video length and review event rules before you submit.";
   return (
     <section className={styles.panel + " space-y-5"} aria-label="Submission Guardian">
-      <header className="flex items-start gap-3">
+      {workspace ? <header className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#ffebdb] text-[#904014]">
           <ShieldCheck aria-hidden />
         </div>
         <div>
-          <Title className="text-xl font-extrabold tracking-tight sm:text-2xl">
-            {view ? "Shared submission report" : "Submission Guardian"}
-          </Title>
+          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{heading}</h2>
           <p className="mt-1 text-sm leading-relaxed text-[#486171]">
-            {view
-              ? "Read-only snapshot. Rechecks won’t change this report."
-              : "Catch broken links, check video length and review event rules before you submit."}
+            {description}
           </p>
         </div>
-      </header>
+      </header> : <PageBanner title={heading} subtitle={description} scene="medal" />}
       {loading && (
         <p role="status" className="flex items-center gap-2">
           <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> Loading checks…

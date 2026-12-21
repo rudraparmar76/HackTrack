@@ -32,7 +32,7 @@ export default async function MyProfilePage() {
   const published = profile?.is_public && profile.username;
   return (
     <DashboardShell>
-      <DashboardPage title="My Profile" subtitle="Your personal view of the hackathons you track."
+      <DashboardPage scene="medal" title="My Profile" subtitle="Your personal view of the hackathons you track."
         action={<Link href="/settings" className={styles.primary}><Edit3 size={16} />Edit profile</Link>}>
         {profile ? (
           <ProfileCard profile={profile} fallback={user.user_metadata.full_name || user.user_metadata.name}>

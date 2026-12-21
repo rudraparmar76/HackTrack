@@ -62,6 +62,35 @@ async def main():
                     await request.abort()
 
             await page.route("**/*", route)
+            async def check_scene(name):
+                heading = page.get_by_role("heading", level=1).first
+                await heading.wait_for()
+                art = heading.locator("xpath=ancestor::header").locator('svg[aria-hidden="true"]').last
+                await art.wait_for()
+                assert await art.evaluate("el => getComputedStyle(el.parentElement).animationName === 'none'")
+                await page.emulate_media(reduced_motion="no-preference")
+                assert await art.evaluate("el => getComputedStyle(el.parentElement).animationName !== 'none'")
+                await page.emulate_media(reduced_motion="reduce")
+                for width in (320, 390, 768, 1366):
+                    await page.set_viewport_size({"width":width, "height":840})
+                    await page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                    assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+                        name, width, await page.evaluate("""() => [...document.querySelectorAll('body *')]
+                            .filter(el => el.getBoundingClientRect().right > innerWidth)
+                            .map(el => [el.tagName, el.className, el.getBoundingClientRect().right]).slice(0,6)"""))
+                    assert await heading.evaluate("el => el.scrollWidth <= el.clientWidth"), (name, width)
+                    if shots := os.environ.get("THEME_SHOTS"):
+                        await page.screenshot(path=Path(shots) / f"{name}-{width}.png", animations="disabled")
+
+            await page.goto(origin + "/check")
+            await check_scene("guardian")
+            await page.goto(origin + "/invite/accept")
+            await check_scene("invite")
+            await page.goto(origin + "/login")
+            await page.get_by_role("heading", name="Welcome back").wait_for()
+            if shots := os.environ.get("THEME_SHOTS"):
+                await page.screenshot(path=Path(shots) / "login.png", animations="disabled")
+            await page.set_viewport_size({"width":390, "height":844})
             await page.goto(origin + "/discover")
             await page.get_by_role("alert").filter(has_text="load hackathons").wait_for()
             await page.get_by_role("button", name="Try again").focus()
@@ -125,6 +154,8 @@ async def main():
                 assert await page.get_by_role("button", name="Next", exact=True).is_visible()
 
             # Keep the simulated session and profile responses inside the intercepted browser context.
+            await page.evaluate("window.scrollTo(0,0)")
+            await check_scene("discover")
             config = dotenv_values(Path(__file__).resolve().parents[1] / ".env.local")
             db_url = os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or config["NEXT_PUBLIC_SUPABASE_URL"]
             project = urlparse(db_url).hostname.split(".")[0]
@@ -152,6 +183,7 @@ async def main():
             if os.environ.get("HACKTRACK_SCREENSHOT"):
                 await page.screenshot(path=os.environ["HACKTRACK_SCREENSHOT"])
             await expand.click()
+            await check_scene("workspace")
             for width in (768, 1024, 1280, 1440):
                 await page.set_viewport_size({"width": width, "height": 900})
                 assert await page.locator("#workspace-content").evaluate("el => el.scrollWidth <= el.clientWidth")

@@ -32,7 +32,7 @@ import {
   Share2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { motion } from "framer-motion";
+import { PageBanner } from "@/components/page-banner";
 import Mascot from "@/components/landing/Mascot";
 
 interface Hackathon {
@@ -96,7 +96,7 @@ function TrackedEvent({ event }: { event: Hackathon }) {
 
   return (
     <Link href={`/hackathon/${event.id}`} aria-labelledby={`tracked-${event.id}`}
-      className="group flex min-w-0 flex-col gap-4 rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm">
+      className="ht-event group flex min-w-0 flex-col gap-4 rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm">
       <div className="flex items-center gap-3">
         <EventMark url={event.banner_url} name={event.name} />
         <div className="min-w-0 flex-1">
@@ -324,10 +324,8 @@ export default function DashboardPage() {
         });
         if (urgent.length === 0) return null;
         return (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="relative bg-gradient-to-r from-red-500/10 via-[#EF9F27]/10 to-red-500/10 border border-red-500/20 rounded-xl px-4 py-3"
+          <div
+            className="ht-in relative bg-gradient-to-r from-red-500/10 via-[#EF9F27]/10 to-red-500/10 border border-red-500/20 rounded-xl px-4 py-3"
           >
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center shrink-0">
@@ -345,12 +343,11 @@ export default function DashboardPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-          </motion.div>
+          </div>
         );
       })()}
 
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl">Dashboard</h1>
+      <PageBanner title="Dashboard" subtitle="Your hackathons, deadlines and team progress.">
         <div className="flex flex-wrap items-center gap-2">
           {!loading && !failed && <FeatureGuide events={hackathons} account={account} />}
           {profileUsername && hackathons.length>0 && (
@@ -363,14 +360,14 @@ export default function DashboardPage() {
             <Plus size={17} />Track new
           </Link>}
         </div>
-      </header>
+      </PageBanner>
 
       {loading ? <LoadingState label="Loading your dashboard" /> : failed ? (
         <div role="alert" className="rounded-2xl bg-white p-6">
           Couldn’t load your events. <button className="min-h-11 font-bold underline" onClick={()=>{setLoading(true);setFailed(false);void fetchHackathons()}}>Try again</button>
         </div>
       ) : !hackathons.length ? <FirstVisit /> : <>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="ht-stats grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statCards.map(stat => (
           <div key={stat.key} className="relative rounded-2xl border border-[#ebdaca] bg-white px-3 py-3 sm:py-4 sm:pl-[4.5rem]">
             <dt className="text-[13px] font-semibold text-[#526672]">
@@ -386,7 +383,7 @@ export default function DashboardPage() {
 
       <section aria-labelledby="tracked-title">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="tracked-title" className="font-display text-xl">My hackathons</h2>
+          <h2 id="tracked-title" className="text-2xl font-extrabold tracking-tight">My <em className="ht-serif">hackathons</em></h2>
           {submittedCount > 0 && filter === "all" && (
             <button onClick={()=>{setFilter("submitted");setSearch("")}} className="min-h-11 text-sm font-bold text-[#783c19] underline">
               View submitted ({submittedCount})

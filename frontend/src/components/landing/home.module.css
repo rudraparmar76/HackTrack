@@ -228,8 +228,18 @@
   pointer-events: none;
 }
 .pilot {
-  animation: hovering 5s ease-in-out 1;
+  animation: hovering 4.6s ease-in-out 1;
 }
+@media (prefers-reduced-motion:no-preference){
+  .hero .flight {animation:takeoff 1s cubic-bezier(.17,.8,.28,1) backwards}
+  .intro h1 svg {animation:underline .64s .33s ease-out backwards}
+  .collection a svg:last-child {transition:scale .22s,translate .22s}
+  .collection a:hover svg:last-child {translate:2px 0}
+  .report [data-ok=true] svg {animation:stamp .36s ease-out}
+}
+@keyframes takeoff {from{opacity:0;translate:-12% 12%;rotate:-7deg}}
+@keyframes underline {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes stamp {from{scale:.6}60%{scale:1.14}}
 @keyframes hovering {
   0%,
   100% {

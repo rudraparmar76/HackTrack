@@ -1,4 +1,5 @@
 "use client";
+import { PageBanner } from "@/components/page-banner";
 
 import LoadingState from "@/components/loading-state";
 
@@ -31,7 +32,9 @@ function InviteContent() {
 
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (!session) {
           const next = "/invite/accept?token=" + encodeURIComponent(token);
           router.replace("/login?next=" + encodeURIComponent(next));
@@ -124,29 +127,36 @@ function InviteContent() {
 
   if (!token || !invite) {
     return (
-      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-[#1B3A47]">Invite not available</h1>
-        <p className="text-[#5C6B7A]">Check that you signed in with the invited email address. The invitation may also have expired.</p>
+      <div className="space-y-4">
+        <PageBanner title="Invite not available" scene="mail" />
+        <p className="text-[#5C6B7A]">
+          Check that you signed in with the invited email address. The invitation may also have expired.
+        </p>
         <Button onClick={() => router.push("/dashboard")}>Go to Dashboard</Button>
       </div>
     );
   }
 
   return (
-    <div className="max-w-xl mx-auto py-20">
-      <div className="hack-card rounded-xl p-6 space-y-4">
-        <h1 className="text-2xl font-bold text-[#1B3A47]">Team Invite</h1>
-        <p className="text-[#5C6B7A]">
-          You are invited to join <strong>{invite.hackathon_name}</strong> as <strong>{invite.role || "Member"}</strong>.
-        </p>
-        <Button onClick={acceptInvite} disabled={accepting} className="w-full">
-          {accepting ? "Accepting..." : "Accept Invite"}
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageBanner title="Team Invite" scene="mail" />
+      <p className="text-[#5C6B7A]">
+        You are invited to join <strong>{invite.hackathon_name}</strong> as{" "}
+        <strong>{invite.role || "Member"}</strong>.
+      </p>
+      <Button onClick={acceptInvite} disabled={accepting} className="w-full">
+        {accepting ? "Accepting..." : "Accept Invite"}
+      </Button>
     </div>
   );
 }
 
 export default function AcceptInvitePage() {
-  return <Suspense fallback={<LoadingState fullPage label="Loading invitation" />}><InviteContent /></Suspense>;
+  return (
+    <Suspense fallback={<LoadingState fullPage label="Loading invitation" />}>
+      <main className="ht-sky">
+        <InviteContent />
+      </main>
+    </Suspense>
+  );
 }

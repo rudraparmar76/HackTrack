@@ -46,10 +46,10 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#FFEDD5] text-[#1B3A47]">
+    <div className="ht-shell flex h-dvh overflow-hidden text-[#1B3A47]">
       <a href="#workspace-content" className="skip-link">Skip to workspace</a>
       {/* Mobile Topbar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b z-40 flex items-center justify-between px-4 bg-white/90 backdrop-blur-md border-[#F4A573]/25 shadow-warm-sm">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b z-40 flex items-center justify-between px-4 bg-[#fffaf1]/95 backdrop-blur-md border-[#F4A573]/25 shadow-warm-sm">
         <div className="flex items-center gap-2.5">
           <Logo size="sm" />
         </div>
@@ -67,7 +67,7 @@ export default function DashboardShell({
         <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
       </div>
 
-      <main tabIndex={-1} id="workspace-content" className="min-w-0 flex-1 overflow-y-auto pt-16 md:pt-0 bg-[#FFEDD5]">
+      <main tabIndex={-1} id="workspace-content" className="min-w-0 flex-1 overflow-y-auto pt-16 md:pt-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
           {children}
         </div>

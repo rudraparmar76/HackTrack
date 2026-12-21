@@ -207,7 +207,7 @@ export default function NewHackathonPage() {
   ] as const;
 
   return (
-    <DashboardPage title="Track New" subtitle="Import an event or start with just the hackathon name.">
+    <DashboardPage scene="flight" title="Track New" subtitle="Import an event or start with just the hackathon name.">
       <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleScrape(); }}>
         <WorkspaceHeader icon={Link2} title="Import from a link" subtitle="Paste the event page to fill in the details below." />
         <div className="flex flex-wrap gap-3">

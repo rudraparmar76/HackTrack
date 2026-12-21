@@ -95,6 +95,20 @@ def check_guide(page, origin, events, errors):
     page.get_by_role("tab",name="Intelligence",selected=True).wait_for()
     page.goto(origin+"/dashboard")
     page.get_by_role("link",name="River Jam",exact=True).wait_for()
+    shot("tracked")
+    for route,heading in [("reminders","Reminders"), ("settings","Settings"), ("help","Help")]:
+        page.goto(origin+"/"+route)
+        page.get_by_role("heading", name=heading, level=1, exact=True).wait_for()
+        if route == "reminders":
+            page.get_by_role("button", name="New reminder").wait_for()
+        if route == "settings":
+            page.get_by_role("button", name="Save profile").wait_for()
+        for width in (320, 768, 1366):
+            page.set_viewport_size({"width":width,"height":900})
+            assert page.locator("#workspace-content").evaluate("el => el.scrollWidth <= el.clientWidth"), (route,width)
+            shot(f"{route}-{width}")
+    page.goto(origin+"/dashboard")
+    page.get_by_role("link",name="River Jam",exact=True).wait_for()
     assert not page.get_by_text("Track your first hackathon",exact=True).count()
     page.get_by_role("link",name="Discover",exact=True).click()
     page.get_by_role("button",name="Track Coast Jam").click()

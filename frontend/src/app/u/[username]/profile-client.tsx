@@ -62,7 +62,7 @@ export default function PublicProfileClient({ profileData: profile }: { profileD
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#ffedd5] text-[#1b3a47]">
+    <div className="ht-page min-h-screen text-[#1b3a47]">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6">
         <Link href="/"><Logo /></Link>
         <Link className={styles.secondary} href={viewer === "guest" ? "/login" : viewer === "owner" ? "/profile" : "/dashboard"}>
@@ -70,7 +70,7 @@ export default function PublicProfileClient({ profileData: profile }: { profileD
         </Link>
       </nav>
       <main className="mx-auto max-w-6xl px-4">
-        <DashboardPage title="Public profile" subtitle="Activity from public hackathons."
+        <DashboardPage scene="medal" title="Public profile" subtitle="Activity from public hackathons."
           action={viewer === "owner" && <button onClick={copyLink} className={styles.primary}><Share2 size={16} />Copy profile link</button>}>
           <ProfileCard profile={profile} />
           <ProfileStats metrics={[["Participated", total_participated], ["Wins", wins], ["Win rate", win_rate], ["Month streak", streak]]} />

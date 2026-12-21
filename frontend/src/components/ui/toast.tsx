@@ -28,8 +28,8 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default: "border bg-card text-foreground",
-        destructive: "destructive group border-destructive bg-destructive text-destructive-foreground",
+        default: "rounded-2xl border-[#e6d9c7] bg-[#fffdf9] text-[#193b49]",
+        destructive: "destructive group rounded-2xl border-[#ebc2b5] bg-[#fff0ec] text-[#892c1b]",
       },
     },
     defaultVariants: { variant: "default" },
@@ -66,10 +66,11 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100",
+      "absolute right-1 top-1 rounded-full p-2 text-current opacity-80 transition-opacity hover:opacity-100 focus:opacity-100",
       className
     )}
     toast-close=""
+    aria-label="Dismiss notification"
     {...props}
   >
     <X className="h-4 w-4" />

@@ -1,0 +1,221 @@
+.frame {
+  container-type: inline-size;
+}
+.banner {
+  --sky: #ffe1b8;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(144px, 17cqi, 190px);
+  overflow: clip;
+  padding: 26px 35% 29px clamp(20px, 3.6cqi, 44px);
+  border-radius: 26px;
+  background: linear-gradient(112deg, #fff9ef 7%, var(--sky) 105%);
+  box-shadow: inset 0 0 0 1px #a9602224;
+}
+.banner[data-scene="balloon"] {
+  --sky: #cbeae8;
+}
+.banner[data-scene="compass"] {
+  --sky: #d1eae0;
+}
+.banner[data-scene="mail"] {
+  --sky: #e6ddfa;
+}
+.banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: url("/walkthrough/valley.svg") right bottom/100% 69% no-repeat;
+  mask-image: linear-gradient(90deg, transparent 22%, #0002 50%, #000 80%);
+}
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.text h1 {
+  color: #193b49;
+  font-weight: 900;
+  font-size: clamp(31px, 4.5cqi, 49px);
+  letter-spacing: -0.047em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.text em {
+  font:
+    italic 1.06em/1.08 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  color: #aa431c;
+}
+.text p {
+  font-size: clamp(14px, 1.55cqi, 16px);
+  line-height: 1.55;
+  font-weight: 600;
+  color: #425e69;
+  margin-top: 9px;
+  max-width: 54ch;
+  text-wrap: pretty;
+}
+.actions {
+  margin-top: 17px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.actions :is(a, button) {
+  border-radius: 24px;
+  box-shadow: 0 3px 8px #513b2210;
+}
+.scene {
+  position: absolute;
+  right: 1%;
+  top: 0;
+  width: 34%;
+  height: 100%;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.art,
+.flight {
+  position: absolute;
+  width: 100%;
+  height: 96%;
+  overflow: visible;
+}
+.flight {
+  height: 113%;
+  right: 5%;
+}
+@container (max-width: 630px) {
+  .banner {
+    padding: 22px 22px 27px;
+    min-height: 136px;
+  }
+  .text {
+    width: 100%;
+  }
+  .text h1,
+  .text p {
+    max-width: 72%;
+  }
+  .scene {
+    right: 0;
+    top: 8px;
+    width: 31%;
+    height: 112px;
+  }
+  .banner:before {
+    height: 114px;
+    top: auto;
+  }
+  .actions {
+    margin-top: 14px;
+  }
+}
+@container (max-width: 440px) {
+  .banner {
+    border-radius: 20px;
+    padding: 20px 16px 24px;
+  }
+  .text h1 {
+    font-size: clamp(23px, 7.4cqi, 32px);
+  }
+  .text h1,
+  .text p {
+    max-width: 100%;
+  }
+  .text h1 {
+    padding-right: 30%;
+    min-height: 48px;
+    display: block;
+    align-content: center;
+  }
+  .text p {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .scene {
+    width: 30%;
+    height: 80px;
+    top: 6px;
+    right: -1%;
+  }
+  .banner:before {
+    height: 34px;
+    mask-image: linear-gradient(90deg, transparent 30%, #000 90%);
+  }
+  .actions :is(a, button) {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene {
+    animation: arrive 0.95s cubic-bezier(0.18, 0.75, 0.25, 1) both;
+  }
+  .object {
+    animation: bob 4s ease-in-out 1;
+    transform-origin: 165px 80px;
+  }
+  .clouds {
+    animation: drift 4s ease-out both;
+  }
+  .stars {
+    animation: twinkle 1.05s ease-in-out 0.4s 3;
+    transform-origin: center;
+  }
+  .needle {
+    animation: orient 1.8s 0.32s both;
+    transform-origin: 164px 82px;
+  }
+  .banner:hover .art,
+  .banner:hover .flight {
+    translate: 0 -4px;
+  }
+  .art,
+  .flight {
+    transition: translate 0.5s ease;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translate(-55px, 24px) rotate(-10deg);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(-24px);
+  }
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.4;
+    scale: 0.94;
+  }
+}
+@keyframes bob {
+  35% {
+    transform: translateY(-6px) rotate(5deg);
+  }
+  75% {
+    transform: translateY(2px) rotate(-2deg);
+  }
+}
+@keyframes orient {
+  0% {
+    transform: rotate(-105deg);
+  }
+  45% {
+    transform: rotate(21deg);
+  }
+  70% {
+    transform: rotate(-8deg);
+  }
+}

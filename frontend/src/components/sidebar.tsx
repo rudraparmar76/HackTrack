@@ -109,10 +109,10 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
 
   return (
     <>
-      <nav aria-label="Workspace" className={`flex h-full ${collapsed ? "w-[76px]" : "w-60"} flex-col overflow-y-auto overflow-x-hidden bg-[#FFFDFB] border-r border-[#F4A573]/25 py-4 motion-safe:transition-[width] duration-200`}>
+      <nav aria-label="Workspace" className={`ht-nav flex h-full ${collapsed ? "w-[76px]" : "w-60"} flex-col overflow-y-auto overflow-x-hidden bg-[#FFFDFB] border-r border-[#F4A573]/25 py-4 motion-safe:transition-[width] duration-200`}>
         {/* Top Logo Section */}
         <div className={`pb-4 mb-5 border-b border-[#F4A573]/20 flex items-center ${collapsed ? "justify-center" : "pl-5 pr-3 justify-between"}`}>
-          {!collapsed && <Logo size="sm" />}
+          {!collapsed && <Link href="/" aria-label="HackTrack home"><Logo size="md" /></Link>}
           {onToggle && (
             <button type="button" aria-label={toggleLabel} title={toggleLabel}
               aria-expanded={!collapsed} aria-controls="desktop-navigation"
@@ -142,8 +142,8 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
                       onClick={() => setIsOpen?.(false)}
                       className={`flex min-h-11 items-center ${collapsed ? "justify-center" : "gap-3 px-3.5"} py-2.5 rounded-pill font-sans text-sm font-semibold transition-colors duration-200 ${
                         active
-                          ? "bg-[#F4A573] text-[#1B3A47] shadow-warm"
-                          : "text-[#5C6B7A] hover:bg-[#F4A573]/15 hover:text-[#1B3A47]"
+                          ? "bg-[#193b49] text-white shadow-md"
+                          : "text-[#425e69] hover:bg-[#ffeddc] hover:text-[#193b49]"
                       }`}
                     >
                       <item.icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />

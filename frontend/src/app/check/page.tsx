@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function CheckPage() {
   return (
-    <main className="min-h-screen bg-[#ffedd5] text-[#1b3a47]">
+    <main className="ht-page min-h-screen text-[#1b3a47]">
       <div className="mx-auto max-w-4xl px-4 pb-16 sm:px-8">
         <nav className="flex items-center justify-between gap-2 py-6 sm:py-8">
           <Link href="/">

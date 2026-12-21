@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { safeWebUrl } from "@/lib/urls";
 import { Bell, CheckCheck } from "lucide-react";
-import { motion } from "framer-motion";
+import { PageBanner } from "@/components/page-banner";
 
 interface Notification {
   id: string;
@@ -50,20 +50,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#1B3A47] font-display">Notifications</h1>
-          <p className="text-sm text-[#5C6B7A] mt-1 font-medium">
-            {unread.length > 0 ? (
-              <span className="inline-flex items-center gap-1.5 text-[#F4A573]">
-                <span className="w-2 h-2 rounded-full bg-[#F4A573]"></span>
-                {unread.length} unread {unread.length === 1 ? "notification" : "notifications"}
-              </span>
-            ) : (
-              "All caught up!"
-            )}
-          </p>
-        </div>
+      <PageBanner title="Notifications" scene="mail" subtitle={loading ? "Checking your inbox…" : unread.length ? `${unread.length} unread ${unread.length===1?"notification":"notifications"}` : "All caught up!"}>
         {unread.length > 0 && (
           <Button
             variant="outline"
@@ -74,7 +61,7 @@ export default function NotificationsPage() {
             <CheckCheck className="w-4 h-4 text-[#9DB67A]" /> Mark all read
           </Button>
         )}
-      </div>
+      </PageBanner>
 
       {loading ? (
         <LoadingState label="Loading notifications" />
@@ -88,13 +75,9 @@ export default function NotificationsPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {notifications.map((n, i) => (
-            <motion.div
-              key={n.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03 }}
-              className={`rounded-2xl p-4 flex items-center gap-3 border transition-all ${
+          {notifications.map((n) => (
+            <div key={n.id}
+              className={`ht-in rounded-2xl p-4 flex items-center gap-3 border transition-all ${
                 !n.read 
                   ? "bg-white border-[#F4A573] shadow-sm" 
                   : "bg-white/70 border-[#F0D5BA] opacity-80"
@@ -114,7 +97,7 @@ export default function NotificationsPage() {
                   {n.message.includes(" · Updated ")?"Review changes":"Open event"}
                 </Link>}
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       )}

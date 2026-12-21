@@ -1,4 +1,5 @@
 "use client";
+import Flight from "@/components/landing/Flight";
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -131,8 +132,12 @@ function AccountForm() {
   );
 
   return (
-    <main className="min-h-dvh grid place-items-center bg-[#FFEDD5] px-4 py-6 text-[#1B3A47]">
-      <div className="w-full min-w-0 max-w-md">
+    <main className="ht-login">
+      <div className="ht-login-art" aria-hidden>
+        <Flight className="ht-flight" />
+        <p>Your hackathon,<br/><em className="ht-serif">start to finish.</em></p>
+      </div>
+      <div className="ht-login-form w-full min-w-0 max-w-md">
         <Link href="/" className="flex justify-center mb-5">
           <Logo size="md" showText />
         </Link>

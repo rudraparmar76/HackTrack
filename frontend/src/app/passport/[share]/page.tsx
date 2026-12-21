@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageBanner } from "@/components/page-banner";
 import Logo from "@/components/Logo";
 import { PassportCard } from "@/components/passport-card";
 
@@ -26,8 +27,8 @@ export default async function PassportPage({ params }: { params: Promise<{ share
         <Link href="/">
           <Logo />
         </Link>
-        <h1 className="font-display text-lg">Hackathon Passport</h1>
       </nav>
+      <PageBanner title="Hackathon Passport" scene="medal" />
       <PassportCard entry={entry} />
       <p className="text-center text-sm text-[#516875]">
         Published{" "}

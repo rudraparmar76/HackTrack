@@ -16,9 +16,9 @@
 
 .panel {
   background: white;
-  border: 1px solid #ebdaca;
-  border-radius: 20px;
-  box-shadow: 0 3px 10px rgb(80 48 22 / 4.5%);
+  border: 1px solid #e9dfd4;
+  border-radius: 22px;
+  box-shadow: 0 5px 18px rgb(66 47 20 / 4%);
   padding: clamp(1rem, 2.5cqi, 1.75rem);
   min-width: 0;
   color: #1b3a47;
@@ -42,14 +42,26 @@
   font-weight: 700;
   min-height: 44px;
   padding: .625rem 1rem;
-  border-radius: 12px;
-  transition: background-color .15s;
+  border-radius: 24px;
+  transition: background-color .18s, box-shadow .18s;
 }
 
-.primary { background: #1b3a47; color: white; }
+.primary { background: #193b49; color: white; box-shadow: 0 4px 10px #193b4914; }
 .primary:hover { background: #305868; }
 .secondary { border: 1px solid #edc8ab; background: #fff7ef; color: #743c1c; }
 .secondary:hover { background: #ffe6cf; }
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+  .primary,.secondary { transition: background-color .18s, translate .2s, box-shadow .2s; }
+  .primary:enabled:hover,.secondary:enabled:hover,a.primary:hover,a.secondary:hover {
+    translate:0 -2px;
+    box-shadow:0 5px 12px #193b491a;
+  }
+  .action svg{transition:rotate .2s}
+  .action:hover svg{rotate:-8deg}
+}
+.heading h2 {font-weight:850;letter-spacing:-.035em}
+.tabs[role=tablist]{background:white;box-shadow:0 4px 12px #4b352409}
+.tabs button[role=tab]{border-radius:22px}
 .primary:disabled, .secondary:disabled, .action:disabled { opacity: .6; cursor: not-allowed; }
 .action { width: 40px; min-height: 40px; padding: 0; color: #526672; }
 .action:hover { background: #f3f5f5; color: #1b3a47; }

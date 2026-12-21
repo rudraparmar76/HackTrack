@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { CheckCircle2, Circle, Trophy, XCircle, LogOut, Loader2, ExternalLink } from "lucide-react";
 import styles from "./workspace.module.css";
 import { stages, stageIndex } from "@/lib/event-stages";
@@ -320,11 +319,7 @@ export function HackathonPipeline({
           </div>
 
           {resultType === "won" && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              className="space-y-3"
-            >
+            <div className="ht-in space-y-3">
               <label htmlFor="placement" className="text-sm font-medium text-[#1B3A47]">
                 What place did you finish? (Optional)
               </label>
@@ -335,7 +330,7 @@ export function HackathonPipeline({
                 onChange={(e) => setPlacement(e.target.value)}
                 className="bg-[#FFF9F3] border-[#F0D5BA] text-[#1B3A47] placeholder:text-[#667987] rounded-xl focus-visible:ring-[#F4A573] focus-visible:border-[#F4A573]"
               />
-            </motion.div>
+            </div>
           )}
 
           {failed && (

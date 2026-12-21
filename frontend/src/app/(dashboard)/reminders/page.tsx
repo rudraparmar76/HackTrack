@@ -175,7 +175,7 @@ export default function RemindersPage() {
   }
 
   return (
-    <DashboardPage title="Reminders" subtitle="Only you receive these reminders. HackTrack checks for due reminders every 15 minutes."
+    <DashboardPage scene="mail" title="Reminders" subtitle="Only you receive these reminders. HackTrack checks for due reminders every 15 minutes."
       action={now && !failed ? events.length ? add : <Link href="/hackathon/new" className={styles.primary}>Track a hackathon</Link> : null}>
       {failed ? <div role="alert" className={styles.panel}>Couldn’t load reminders. <button onClick={refresh} className={styles.secondary}>Retry</button></div>
         : !now ? <LoadingState label="Loading reminders" /> : <>

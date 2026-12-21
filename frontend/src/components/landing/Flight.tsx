@@ -1,8 +1,8 @@
 import s from "./home.module.css";
 
-export default function Flight() {
+export default function Flight({ className = s.flight }: { className?: string }) {
   return (
-    <svg viewBox="0 0 730 580" aria-hidden="true" className={s.flight} fill="none">
+    <svg viewBox="0 0 730 580" aria-hidden="true" className={className} fill="none">
       <defs>
         <radialGradient id="sky-light">
           <stop stopColor="#ffdfa0" />

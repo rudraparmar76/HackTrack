@@ -6,7 +6,7 @@ export default function LoadingState({ label = "Loading HackTrack", fullPage = f
 }) {
   return (
     <div role="status" className={`flex flex-col items-center justify-center gap-4 text-sm font-semibold text-[#1b3a47] ${
-      fullPage ? "min-h-dvh bg-[#ffedd5]" : "min-h-44 rounded-[20px] border border-[#ebdaca] bg-white p-6"
+      fullPage ? "min-h-dvh bg-[#fffcf7]" : "min-h-44 rounded-[20px] border border-[#ebdaca] bg-white p-6"
     }`}>
       <span aria-hidden="true" className="relative inline-flex p-2">
         <Logo showText={false} size={fullPage ? "lg" : "md"} />

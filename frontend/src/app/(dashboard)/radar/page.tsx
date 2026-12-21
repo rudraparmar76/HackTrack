@@ -1,9 +1,9 @@
 "use client";
+import { PageBanner } from "@/components/page-banner";
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
-  Radar,
   BellRing,
   ArrowUpRight,
   Search,
@@ -278,16 +278,7 @@ export default function RadarPage() {
   if (busy === "loading") return <LoadingState label="Loading your radar" />;
   return (
     <div className="mx-auto max-w-6xl space-y-5 text-[#1b3a47]">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#efcaac] bg-[#fff8f2] text-[#93431a]">
-            <Radar size={26} aria-hidden />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl font-extrabold sm:text-3xl">Personal Opportunity Radar</h1>
-            <p className={hint}>Find events that fit your team and get notified when new ones appear.</p>
-          </div>
-        </div>
+      <PageBanner title="Personal Opportunity Radar" scene="compass" subtitle="Find events that fit your team and get notified when new ones appear.">
         {saved && (
           <div className="flex flex-wrap items-center gap-3">
             <span className="rounded-full bg-[#def3e9] px-3 py-2 text-sm font-bold text-[#185b40]">
@@ -298,7 +289,7 @@ export default function RadarPage() {
             </button>
           </div>
         )}
-      </header>
+      </PageBanner>
       {stopping && (
         <div className={panel}>
           <p>

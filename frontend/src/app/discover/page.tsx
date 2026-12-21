@@ -11,7 +11,7 @@ import { safeWebUrl } from "@/lib/urls";
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { PageBanner } from "@/components/page-banner";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -134,7 +134,7 @@ function HackathonCard({
 
   return (
     <article aria-labelledby={`event-${hackathon.id}`}
-      className="flex min-w-0 flex-col rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm focus-within:border-[#dda67e]">
+      className="ht-event flex min-w-0 flex-col rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm focus-within:border-[#dda67e]">
       <div className="flex items-center gap-3">
         <EventMark name={hackathon.name} url={hackathon.banner_url} />
         <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#475f6b]">
@@ -426,7 +426,7 @@ function DiscoverContent() {
               />
             </div>
 
-            <div className="flex w-full flex-wrap gap-3 sm:w-auto sm:items-center">
+            <div className="ht-filters grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               {/* City filter */}
               <div className="w-full sm:w-auto">
                 <select aria-label="City" disabled={detectingLocation}
@@ -457,7 +457,7 @@ function DiscoverContent() {
                 title="Find the nearest listed city within 50 km. Your coordinates stay on this device."
                 onClick={detectLocation}
                 disabled={detectingLocation}
-                className="w-full sm:w-auto h-11 px-5 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-sans font-bold text-sm shadow-warm-sm inline-flex items-center justify-center gap-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165e70]"
+                className="w-full sm:w-auto h-11 px-5 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-sans font-bold text-sm shadow-warm-sm inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165e70]"
               >
                 {detectingLocation ? (
                   <>
@@ -593,11 +593,7 @@ function DiscoverContent() {
             ))}
           </div>
         ) : hackathons.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center py-20"
-          >
+          <div className="ht-in text-center py-20">
             <Terminal className="w-16 h-16 mx-auto mb-4 text-[#915325]/40" />
             <h3 className="text-lg font-display font-bold text-[#1B3A47] mb-2">
               No hackathons found
@@ -607,7 +603,7 @@ function DiscoverContent() {
                 ? "Try adjusting your filters or search query."
                 : "No open events are available right now."}
             </p>
-          </motion.div>
+          </div>
         ) : (
           <>
             <div className={cardGrid}>
@@ -699,24 +695,28 @@ function DiscoverContent() {
 
   if (authUser === null) return <LoadingState fullPage label="Loading Discover" />;
   if (authUser) {
-    return <DashboardShell><header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-bold">Discover hackathons</h1>
-      <Link href="/radar" className="inline-flex min-h-11 items-center rounded-xl bg-[#1b3a47] px-4 text-sm font-bold text-white hover:bg-[#305868]">Set up opportunity alerts</Link>
-    </header>{PageContent}</DashboardShell>;
+    return <DashboardShell>
+      <div className="mb-6">
+        <PageBanner scene="balloon" title="Discover hackathons">
+          <Link href="/radar" className="inline-flex min-h-11 items-center rounded-full bg-[#193b49] px-5 text-sm font-bold text-white hover:bg-[#305868]">Set up opportunity alerts</Link>
+        </PageBanner>
+      </div>
+      {PageContent}
+    </DashboardShell>;
   }
 
   return (
-    <div className="min-h-screen relative flex flex-col bg-[#FFEDD5] text-[#1B3A47]">
+    <div className="ht-page min-h-screen relative flex flex-col text-[#1B3A47]">
       <div className="relative z-10 flex flex-col min-h-screen">
         {/* Nav */}
-        <nav className="sticky top-0 z-50 backdrop-blur-xl bg-white/85 border-b border-[#F4A573]/25 shadow-warm-sm">
+        <nav className="sticky top-0 z-50 backdrop-blur-xl bg-[#fffaf1]/95 border-b border-[#F4A573]/25 shadow-warm-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5">
               <Logo size="md" showText />
             </Link>
             <div className="hidden sm:flex items-center gap-3">
               <Link href="/login?next=%2Fdiscover" className="inline-flex min-h-11 items-center justify-center px-4 rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm">Sign In</Link>
-              <Link href="/login?mode=signup&next=%2Fdiscover" className="inline-flex min-h-11 items-center justify-center px-4 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">Get Started <ArrowRight className="w-4 h-4" /></Link>
+              <Link href="/login?mode=signup&next=%2Fdiscover" className="inline-flex min-h-11 items-center justify-center px-5 rounded-pill bg-[#193b49] hover:bg-[#305868] text-white font-bold text-sm gap-1.5">Get Started <ArrowRight className="w-4 h-4" /></Link>
             </div>
 
             <div className="sm:hidden flex items-center">
@@ -727,41 +727,15 @@ function DiscoverContent() {
           </div>
         </nav>
 
-        <AnimatePresence>
-          {isMobileMenuOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="sm:hidden overflow-hidden border-b backdrop-blur-xl absolute top-[73px] left-0 right-0 z-40 bg-white/95 border-[#F4A573]/25 shadow-warm-lg"
-            >
-              <div className="px-4 py-4 flex flex-col gap-3">
-                <Link href="/login?next=%2Fdiscover" onClick={() => setIsMobileMenuOpen(false)} className="inline-flex min-h-11 items-center justify-center px-4 w-full justify-start rounded-pill border-[#F4A573]/30 text-[#1B3A47] font-bold text-xs">Sign In</Link>
-                <Link href="/login?mode=signup&next=%2Fdiscover" onClick={() => setIsMobileMenuOpen(false)} className="inline-flex min-h-11 items-center justify-center px-4 w-full justify-start rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">Get Started <ArrowRight className="w-4 h-4" /></Link>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Hero Header */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-10 pb-4">
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[#9DB67A]/20 text-[#1B3A47] text-xs font-bold uppercase tracking-wider mb-2">
-              <span className="w-2 h-2 rounded-full bg-[#9DB67A] animate-pulse" />
-              Live Radar
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-display font-black text-[#1B3A47]">
-              Explore Open Hackathons
-            </h1>
-            <p className="font-script text-2xl text-[#915325] mt-1 mb-6">
-              find your team, choose your track, and build with calm focus
-            </p>
-          </motion.div>
+        {isMobileMenuOpen && (
+          <div className="ht-in sm:hidden absolute top-[73px] left-0 right-0 z-40 bg-white shadow-lg p-4 grid gap-2">
+            <Link href="/login?next=%2Fdiscover" className="inline-flex min-h-11 items-center px-4 font-bold text-sm">Sign In</Link>
+            <Link href="/login?mode=signup&next=%2Fdiscover" className="inline-flex min-h-11 items-center px-4 rounded-pill bg-[#193b49] text-white font-bold text-sm gap-2">Get Started <ArrowRight size={16} /></Link>
+          </div>
+        )}
+        <div className={contentWidth+" py-6"}>
+          <PageBanner scene="balloon" title="Explore open hackathons"
+            subtitle="Find an event that fits your schedule. Track it to start planning with your team." />
         </div>
 
         {/* Filters and Content */}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import "./globals.css";
+import "./theme.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Analytics } from '@vercel/analytics/next';
 
@@ -81,7 +82,7 @@ export default async function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#FFEDD5] text-[#1B3A47] antialiased selection:bg-[#F4A573]/30 selection:text-[#1B3A47]">
+      <body className="min-h-screen antialiased selection:bg-[#F4A573]/30 selection:text-[#1B3A47]">
         {children}
         <Analytics />
         <Toaster />
