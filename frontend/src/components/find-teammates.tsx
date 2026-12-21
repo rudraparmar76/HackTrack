@@ -1,5 +1,6 @@
 "use client";
 
+import { CompatibilityPanel, MatchDetails, type Matching } from "./compatibility";
 import LoadingState from "@/components/loading-state";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
@@ -59,6 +60,7 @@ interface LftPost {
   created_at: string;
   display_name: string;
   is_own?: boolean;
+  matching?: Matching;
 }
 
 interface FindTeammatesProps {
@@ -232,7 +234,8 @@ function PostInvite({ post, roles, send }: {
   );
 }
 
-function LftPostCard({ post, onDelete, invite }: {
+function LftPostCard({ post, onDelete, invite, explanation }: {
+  explanation?: React.ReactNode;
   post: LftPost;
   onDelete: (id: string) => void;
   invite: React.ReactNode;
@@ -250,6 +253,7 @@ function LftPostCard({ post, onDelete, invite }: {
           <button className={`${styles.action} ${styles.danger}`} aria-label="Remove post" onClick={() => onDelete(post.id)}><Trash2 size={16} /></button>
         )}
       </div>
+      {explanation}
       {invite && <div>{invite}</div>}
       <p className="whitespace-pre-line text-[15px] leading-6 text-[#405968]">{post.message}</p>
       <dl className="space-y-3">
@@ -280,6 +284,7 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
   const [posts, setPosts] = useState<LftPost[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [browse, setBrowse] = useState(false);
   const [filterSkill, setFilterSkill] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -299,17 +304,17 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
     return data.session?.access_token || "";
   }, [supabase]);
 
-  async function invite(id: string, role: string) {
+  async function invite(id: string, role: string, fromMatch = false) {
     const token = await getToken();
     if (!token) throw new Error("Sign in again to invite a teammate.");
     const response = await fetch(`${apiUrl}/api/hackathons/${hackathonId}/invites`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ post_id: id, role }),
+      body: JSON.stringify({ post_id: id, role, from_match: fromMatch }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Couldn’t send the invitation. Try again.");
-    setPosts(current => current.map(post => post.id === id ? { ...post, invite_status: "pending" } : post));
+    setPosts((current) => current.map((post) => (post.id === id ? { ...post, invite_status: "pending" } : post)));
     toast({ title: result.already_invited ? "Invite already pending" : "Invitation sent" });
     onInvited();
   }
@@ -339,18 +344,23 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
   }, [fetchPosts]);
 
   // Check if user already has a post
-  const ownPost = useMemo(() => posts.find((p) => p.is_own), [posts]);
+  const ownPost = useMemo(() => posts.find((p) => p.is_own && p.matching), [posts]);
+  const matching = ownPost?.matching;
+  const recommended = !browse && !!matching?.settings;
+  const matches = useMemo(() => new Map(matching?.matches.map((match) => [match.id, match])), [matching]);
 
   // Filter posts
   const filteredPosts = useMemo(() => {
-    if (!filterSkill.trim()) return posts;
+    const byId = new Map(posts.map((p) => [p.id, p]));
+    const visible = recommended ? Array.from(matches.keys()).flatMap((id) => byId.get(id) || []) : posts;
+    if (!filterSkill.trim()) return visible;
     const q = filterSkill.toLowerCase();
-    return posts.filter(
+    return visible.filter(
       (p) =>
         p.skills.some((s) => s.toLowerCase().includes(q)) ||
-        p.looking_for.some((r) => r.toLowerCase().includes(q))
+        p.looking_for.some((r) => r.toLowerCase().includes(q)),
     );
-  }, [posts, filterSkill]);
+  }, [posts, filterSkill, matches, recommended]);
 
   // Open form for editing
   const startEdit = useCallback(() => {
@@ -437,7 +447,7 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error();
-      setPosts(p => p.filter(pp => pp.id !== postId));
+      setPosts((p) => p.filter((pp) => pp.id !== postId));
       toast({ title: "Post removed" });
       resetForm();
     } catch {
@@ -449,67 +459,235 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
 
   return (
     <section className={`${styles.panel} space-y-5`}>
-      <WorkspaceHeader icon={Users} title="Find teammates"
-        subtitle={loadError ? "Posts unavailable" : posts.length ? `${posts.length} active ${posts.length === 1 ? "post" : "posts"} for this hackathon` : "Connect with other participants in this hackathon."}
-        action={!loadError && !showForm && (
-          <button className={styles.primary} onClick={startEdit}>
-            {ownPost ? <><Pencil size={16} />Edit my post</> : <><Plus size={17} />Create post</>}
-          </button>
-        )} />
-      {!isOwner && <p className="text-sm text-[#526672]">Only the workspace owner can invite people to this team.</p>}
+      <WorkspaceHeader
+        icon={Users}
+        title="Find teammates"
+        subtitle={
+          loadError
+            ? "Posts unavailable"
+            : posts.length
+              ? `${posts.length} active ${posts.length === 1 ? "post" : "posts"} for this hackathon`
+              : "Connect with other participants in this hackathon."
+        }
+        action={
+          !loadError &&
+          !showForm && (
+            <button className={styles.primary} onClick={startEdit}>
+              {ownPost ? (
+                <>
+                  <Pencil size={16} />
+                  Edit my post
+                </>
+              ) : (
+                <>
+                  <Plus size={17} />
+                  Create post
+                </>
+              )}
+            </button>
+          )
+        }
+      />
+      {!isOwner && (
+        <p className="text-sm text-[#526672]">Only the workspace owner can invite people to this team.</p>
+      )}
       {loadError ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
           <p>Couldn’t load teammate posts.</p>
-          <button className={styles.secondary} onClick={fetchPosts}>Try again</button>
+          <button className={styles.secondary} onClick={fetchPosts}>
+            Try again
+          </button>
         </div>
       ) : showForm ? (
-        <form className={`${styles.form} border-t border-[#eee4db] pt-5`} onSubmit={e => { e.preventDefault(); if (!submitting) handleSubmit(); }}>
+        <form
+          className={`${styles.form} border-t border-[#eee4db] pt-5`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!submitting) handleSubmit();
+          }}
+        >
           <h3 className="font-display text-lg">{editingPostId ? "Edit your post" : "Introduce yourself"}</h3>
-          <p className="text-sm leading-6 text-[#526672]">Choose a suggestion or press Enter to add each skill and role. Your post and contact handles will be visible to people tracking this event.</p>
+          <p className="text-sm leading-6 text-[#526672]">
+            Choose a suggestion or press Enter to add each skill and role. Your post and contact handles will be
+            visible to people tracking this event.
+          </p>
           <div className={styles.split}>
-            <TagInput label="Your skills" presets={PRESET_SKILLS} value={formSkills} onChange={setFormSkills} placeholder="React, Python, Figma…" />
-            <TagInput label="Roles needed" presets={PRESET_ROLES} value={formLookingFor} onChange={setFormLookingFor} placeholder="Designer, developer…" />
+            <TagInput
+              label="Your skills"
+              presets={PRESET_SKILLS}
+              value={formSkills}
+              onChange={setFormSkills}
+              placeholder="React, Python, Figma…"
+            />
+            <TagInput
+              label="Roles needed"
+              presets={PRESET_ROLES}
+              value={formLookingFor}
+              onChange={setFormLookingFor}
+              placeholder="Designer, developer…"
+            />
           </div>
           <div>
-            <label>Message
-              <textarea required maxLength={300} rows={4} value={formMessage} onChange={e => setFormMessage(e.target.value)}
-                placeholder="What are you building, and who would you like to work with?" className={styles.field} />
+            <label>
+              Message
+              <textarea
+                required
+                maxLength={300}
+                rows={4}
+                value={formMessage}
+                onChange={(e) => setFormMessage(e.target.value)}
+                placeholder="What are you building, and who would you like to work with?"
+                className={styles.field}
+              />
             </label>
             <div className="mt-1 text-right text-xs text-[#526672]">{formMessage.length}/300</div>
           </div>
           <div className={styles.split}>
-            <label>Discord (optional)<input className={styles.field} value={formDiscord} onChange={e => setFormDiscord(e.target.value)} placeholder="Username" /></label>
-            <label>X (optional)<input className={styles.field} value={formTwitter} onChange={e => setFormTwitter(e.target.value)} placeholder="@username" /></label>
+            <label>
+              Discord (optional)
+              <input
+                className={styles.field}
+                value={formDiscord}
+                onChange={(e) => setFormDiscord(e.target.value)}
+                placeholder="Username"
+              />
+            </label>
+            <label>
+              X (optional)
+              <input
+                className={styles.field}
+                value={formTwitter}
+                onChange={(e) => setFormTwitter(e.target.value)}
+                placeholder="@username"
+              />
+            </label>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={submitting} className={styles.secondary} onClick={resetForm}>Cancel</button>
+            <button type="button" disabled={submitting} className={styles.secondary} onClick={resetForm}>
+              Cancel
+            </button>
             <button className={styles.primary} disabled={submitting}>
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               {editingPostId ? "Save changes" : "Publish post"}
             </button>
           </div>
         </form>
-      ) : posts.length ? (
+      ) : (
         <>
-          <div className="relative">
-            <Search size={17} className="pointer-events-none absolute left-3 top-3.5 text-[#526672]" />
-            <input type="search" aria-label="Filter by skill or role" value={filterSkill} onChange={e => setFilterSkill(e.target.value)}
-              className={`${styles.field} !pl-10`} placeholder="Search skills or roles" />
-          </div>
-          {filteredPosts.length ? (
-            <div className={styles.cards}>
-              {filteredPosts.map(post => <LftPostCard key={post.id} post={post} onDelete={deletePost}
-                invite={isOwner && !post.is_own && <PostInvite post={post} roles={roles} send={invite} />} />)}
-            </div>
-          ) : (
-            <div role="status" className="text-center">
-              <p className="mb-3 text-sm">No matching posts found.</p>
-              <button className={styles.secondary} onClick={() => setFilterSkill("")}>Clear search</button>
+          <CompatibilityPanel
+            matching={matching}
+            startPost={startEdit}
+            refresh={fetchPosts}
+            skills={(tags, setTags) => (
+              <TagInput
+                label="Missing skills"
+                value={tags}
+                onChange={setTags}
+                presets={PRESET_SKILLS}
+                placeholder="Add a skill and press Enter"
+              />
+            )}
+            save={async (settings) => {
+              const token = await getToken();
+              if (!token) throw Error("Sign in again to update matching.");
+              const response = await fetch(apiUrl + "/api/hackathons/" + hackathonId + "/compatibility", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: !!settings, settings }),
+              });
+              if (!response.ok) throw Error((await response.json()).error || "Couldn’t save preferences.");
+              setBrowse(false);
+              setFilterSkill("");
+              await fetchPosts();
+              toast({
+                title: settings ? "Matching preferences saved" : "Matching off",
+                description: settings ? undefined : "Preferences cleared. Your regular post stays visible.",
+              });
+            }}
+          />
+          {matching?.settings && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Teammate view">
+              <button
+                className={recommended ? styles.primary : styles.secondary}
+                aria-pressed={recommended}
+                onClick={() => {
+                  setBrowse(false);
+                  setFilterSkill("");
+                }}
+              >
+                Recommended ({matches.size})
+              </button>
+              <button
+                className={!recommended ? styles.primary : styles.secondary}
+                aria-pressed={!recommended}
+                onClick={() => {
+                  setBrowse(true);
+                  setFilterSkill("");
+                }}
+              >
+                All posts ({posts.length})
+              </button>
             </div>
           )}
+          {posts.length ? (
+            <>
+              {(!recommended || matches.size > 0) && (
+                <div className="relative">
+                  <Search size={17} className="pointer-events-none absolute left-3 top-3.5 text-[#526672]" />
+                  <input
+                    type="search"
+                    aria-label="Filter by skill or role"
+                    value={filterSkill}
+                    onChange={(e) => setFilterSkill(e.target.value)}
+                    className={`${styles.field} !pl-10`}
+                    placeholder="Search skills or roles"
+                  />
+                </div>
+              )}
+              {filteredPosts.length ? (
+                <div className={styles.cards}>
+                  {filteredPosts.map((post) => (
+                    <LftPostCard
+                      key={post.id}
+                      post={post}
+                      onDelete={deletePost}
+                      explanation={
+                        recommended &&
+                        matching?.settings &&
+                        matches.has(post.id) && (
+                          <MatchDetails match={matches.get(post.id)!} settings={matching.settings} />
+                        )
+                      }
+                      invite={
+                        isOwner &&
+                        !post.is_own && (
+                          <PostInvite
+                            post={post}
+                            roles={roles}
+                            send={(id, role) => invite(id, role, recommended)}
+                          />
+                        )
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                (!recommended || matches.size > 0) && (
+                  <div role="status" className="text-center">
+                    <p className="mb-3 text-sm">No matching posts found.</p>
+                    <button className={styles.secondary} onClick={() => setFilterSkill("")}>
+                      Clear search
+                    </button>
+                  </div>
+                )
+              )}
+            </>
+          ) : (
+            <EmptyPanel icon={MessageCircle} title="No teammate posts yet">
+              Share your skills and the roles you need to start a team.
+            </EmptyPanel>
+          )}
         </>
-      ) : (
-        <EmptyPanel icon={MessageCircle} title="No teammate posts yet">Share your skills and the roles you need to start a team.</EmptyPanel>
       )}
     </section>
   );

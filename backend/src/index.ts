@@ -12,6 +12,7 @@ import { generateIdeas } from "./ideas";
 import { registerGuardian } from "./guardian-api";
 import { registerEventChanges } from "./event-changes";
 import { registerPrizes } from "./prize-api";
+import { compatibility, registerCompatibility } from "./compatibility";
 import { registerPassport, listedPassports } from "./passport";
 import { registerIntelligence } from "./intelligence";
 import { registerIdeaCheck } from "./idea-check";
@@ -531,6 +532,7 @@ registerPrizes(app, supabase);
 registerIdeaCheck(app, supabase);
 registerIntelligence(app, supabase);
 registerPassport(app, supabase);
+registerCompatibility(app, supabase);
 registerRadar(app, supabase, getUserFromToken, isCronAuthorized);
 app.use("/api/tasks/:id", guardWorkspace);
 app.use("/api/checklist/:id", guardWorkspace);
@@ -765,6 +767,12 @@ app.post("/api/hackathons/:id/invites", async (req, res) => {
     if (post.card.invite_status === "pending") return res.json({ status: "pending", already_invited: true });
     if (post.card.invite_status !== "available" || !post.recipient) {
       return res.status(409).json({ error: "This teammate cannot be invited. Refresh the posts and try again." });
+    }
+    if (req.body?.from_match === true) {
+      const current = await compatibility(supabase, hackathonId, user.id);
+      if (!current?.matches.some(m => m.id === postId)) {
+        return res.status(409).json({ error: "This match is no longer available. Refresh your recommendations." });
+      }
     }
     emailRaw = post.recipient.trim().toLowerCase();
     name = post.card.display_name;
@@ -1056,7 +1064,15 @@ app.get("/api/hackathons/:id/lft", async (req, res) => {
 
   const { data, error } = await supabase.rpc("teammate_posts", { workspace: req.params.id, viewer: user.id });
   if (error) throw error;
-  res.json((data || []).map(({ card }: { card: unknown }) => card));
+  const cards = (data || []).map(({ card }: {card: Record<string, unknown>}) => card);
+  // Private settings belong only on the viewer's post in this workspace.
+  if (cards.some((card: {is_own?: boolean}) => card.is_own)) {
+    const match = await compatibility(supabase, req.params.id, user.id);
+    for (const card of cards) {
+      if (card.is_own && card.id === match?.post) card.matching = match;
+    }
+  }
+  res.json(cards);
 });
 
 app.post("/api/hackathons/:id/lft", async (req, res) => {

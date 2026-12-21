@@ -81,8 +81,9 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
-                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport")):
-                    upstream = handler.fetch(url=prize_origin+path)
+                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport",
+                                    "/api/hackathons/demo/lft", "/api/hackathons/demo/compatibility", "/api/hackathons/demo/invites")):
+                    upstream = handler.fetch(url=prize_origin+path, max_retries=1 if req.method == "GET" else 0)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
                 if path == "/api/hackathons/demo/changes":
@@ -355,6 +356,45 @@ def run():
             guest.close()
             assert not errors, errors
             print("Passport draft, verification, public view, endorsement, mobile and retired links passed",flush=True)
+            find=page.get_by_role("tab",name="Find teammates")
+            find.click()
+            page.get_by_role("button",name="Set up matching").click()
+            gap=page.get_by_role("combobox",name="Missing skills")
+            gap.fill("React")
+            gap.press("Enter")
+            page.get_by_label("UTC offset").select_option("330")
+            page.get_by_label("Work style").select_option("pair")
+            page.get_by_label("Project goal").select_option("ship")
+            page.get_by_role("button",name="Turn on matching").click()
+            page.get_by_text("Covers React",exact=True).wait_for()
+            page.get_by_text("You can help with Figma.",exact=True).wait_for()
+            page.get_by_role("region",name="Teammate compatibility").evaluate("e=>e.scrollIntoView({block:'start'})")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/compatibility.png")
+            page.get_by_role("tab",name="Overview").click()
+            find.click()
+            page.get_by_text("Covers React",exact=True).wait_for()
+            page.set_viewport_size({"width":390,"height":844})
+            page.get_by_role("button",name="Edit preferences").click()
+            page.get_by_role("combobox",name="From",exact=True).select_option("1200")
+            page.get_by_role("button",name="Save preferences").click()
+            page.get_by_text("14h together per week",exact=False).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.get_by_text("Covers React",exact=True).evaluate("e=>e.scrollIntoView({block:'center'})")
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/compatibility-mobile.png")
+            page.get_by_role("button",name="Invite to team").click()
+            page.get_by_label("Team role").select_option("Developer")
+            page.get_by_role("button",name="Send invite").click()
+            page.get_by_text("Invite pending",exact=True).wait_for()
+            page.get_by_role("button",name="Turn off matching and clear preferences").click()
+            page.get_by_role("button",name="Set up matching").wait_for()
+            assert page.get_by_text("Covers React",exact=True).count()==0
+            assert page.get_by_text("Building an accessible map.",exact=True).is_visible()
+            assert not errors,errors
+            page.set_viewport_size({"width":1366,"height":900})
+            print("Matching opt-in, reasons, reload, mobile editing, simulated invitation and opt-out passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("link", name="Opportunity Radar").click()
             page.get_by_label("What are you looking for?").fill("Free online student hackathons for teams of 3 with travel support")

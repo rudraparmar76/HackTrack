@@ -18,6 +18,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
+| **Teammate Compatibility** | Find opted-in participants who cover missing skills, compare shared working hours and goals, and invite someone directly from a recommendation. |
 | **Hackathon Passport** | Publish a personal case study, attach contribution evidence, collect teammate endorsements and optionally feature it on your public profile. |
 | **Hackathon Intelligence** | Research previous editions in a tracked event, inspect projects, awards, judging criteria and technology counts, and save references in Notes. |
 | **Personal Opportunity Radar** | [Describe the events you want](https://www.hack-track.tech/radar), review the filters, preview the directory and save a search for new matches in Notifications. |
@@ -276,6 +277,16 @@ Open **Passport** in a tracked event. Each workspace member has one private draf
 - **Independently verified** is limited to the public GitHub pull request. **Check GitHub evidence** confirms the merge and author handle. Temporarily putting the draft code into the author's public GitHub bio also demonstrates account control. Remove the code after confirmation. A check records the date and does not certify participation, prizes or the entire story. Editing clears the check. Verification is optional and subject to GitHub availability and rate limits.
 
 Apply [013_passport.sql](backend/supabase/migrations/013_passport.sql) before deploying the [Passport API](backend/src/passport.ts) and [workspace editor](frontend/src/components/passport.tsx). The migration uses existing workspace membership and service-role access. There are no new API keys, OAuth permissions, cron jobs or paid subscriptions.
+
+### Teammate Compatibility
+
+In **Find teammates**, create a post with your skills and the roles you need. Choose **Set up matching** to add up to eight missing skills, the days and hours you can work, a UTC offset, work style and project goal. Select **Turn on matching** to see suggestions. Matching is optional per post. Turning it off clears those preferences while the ordinary post remains visible and open to regular invitations. Remove the post to stop appearing on the board.
+
+The [matcher](backend/src/compatibility.ts) uses a weekly window repeated on each selected day. An earlier end time crosses midnight. The UTC offset stays fixed until edited. A candidate needs at least one missing skill and a continuous overlap of 30 minutes or more. Skills listed on your own and other opted-in team posts in the workspace count as covered. Skill tags match by normalized name and common aliases. The matcher ranks skill coverage first, followed by preferences and mutual needs, total shared minutes and a relevant Passport reference as a tie-breaker.
+
+[Recommendations](frontend/src/components/compatibility.tsx) explain gaps, shared time in your offset and preference alignment. They do not expose the other person's full weekly settings. Optional Passport matching checks contribution text from the three latest entries listed on a currently public profile. Project history is never required. Only workspace owners can send invitations. The API checks current matching eligibility again and uses the existing private invitation flow. **Refresh matches** fetches changes. **All posts** keeps ordinary browsing available.
+
+Install [014_teammate_compatibility.sql](backend/supabase/migrations/014_teammate_compatibility.sql) after the teammate invitation and Passport migrations, before deploying the API. Existing posts remain opted out. No new scheduled task or external matching service is required.
 
 ### 4. Run locally
 

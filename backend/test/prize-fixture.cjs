@@ -5,7 +5,7 @@ const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { once } = require("node:events");
 
-async function startFixture(withRadar = false) {
+async function startFixture(withRadar = false,withMatching = false) {
   const db = new PGlite();
   const id = "10000000-0000-4000-8000-000000000001";
   const query = async (sql, ...args) => (await db.query(sql, args)).rows;
@@ -25,6 +25,8 @@ async function startFixture(withRadar = false) {
   const original = global.fetch;
   const radar = withRadar ? await require("./radar-fixture.cjs").radarFixture(db,query) : null;
   const passport = radar ? await require("./passport-fixture.cjs").passportFixture(db,query,id) : null;
+  const matching = withMatching ? await require("./compatibility-fixture.cjs").compatibilityFixture(db,query,id,radar.a,radar.b) : null;
+  if (matching) process.env.RESEND_API_KEY = "fixture";
   if (radar) process.env.CRON_SECRET = "test-job";
   Object.assign(process.env, {
     SUPABASE_URL: "https://db.example.test",
@@ -36,10 +38,11 @@ async function startFixture(withRadar = false) {
     const req = new Request(input, options),
       url = new URL(req.url);
     if (passport && (url.hostname === "api.github.com" || (url.hostname === "db.example.test" && /\/passport_(action|public)$/.test(url.pathname)))) return passport.route(req,url);
+    if (matching && (url.hostname === "api.resend.com" || (url.hostname === "db.example.test" && /\/(teammate_posts|compatibility_pool|lft_posts|consume_request_budget|team_invites|email_deliveries)$/.test(url.pathname)))) return matching.route(req,url);
     if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");
     const path = url.pathname;
     const user = req.headers.get("authorization")?.slice(7);
-    if (path === "/auth/v1/user") return Response.json({ id: user });
+    if (path === "/auth/v1/user") return Response.json({ id: user, email: "owner@example.test", email_confirmed_at:"2026-01-01" });
     if (passport && path.endsWith("/profiles") && url.searchParams.get("is_public") === "eq.true") {
       const [profile] = await query("select id, username, is_public from profiles where username=$1 and is_public",url.searchParams.get("username").slice(3));
       return Response.json(profile || null);
@@ -101,6 +104,7 @@ async function startFixture(withRadar = false) {
     db,
     radar,
     passport,
+    matching,
     query,
     original,
     origin,
@@ -115,4 +119,4 @@ async function startFixture(withRadar = false) {
   };
 }
 module.exports = { startFixture };
-if (require.main === module) startFixture(true).then((f) => console.log(f.origin));
+if (require.main === module) startFixture(true,true).then((f) => console.log(f.origin));
