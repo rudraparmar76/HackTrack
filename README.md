@@ -17,6 +17,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 |---------|-------------|
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
+| **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
 | **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
 | **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
 | **Live Hackathon Discovery** | Browse open hackathons scraped directly from the web—no hunting required. Real-time updates ensure you never miss an opportunity. |
@@ -236,6 +237,14 @@ Apply [010_prize_matcher.sql](backend/supabase/migrations/010_prize_matcher.sql)
 Open **Prizes**, enter a project or choose an existing AI idea, and select **Find prize matches**. The matcher reads Devfolio prize listings, recognizable English prize sections on event pages, or the saved description. If the source is incomplete, paste the official rules with one `## Prize title` per award and shared restrictions under `General rules`. The report covers up to 30 prizes. Use **Refresh matches** to check again.
 
 The team shares the latest report. Stack overlap helps rank awards. Explicit implementation evidence or team review can satisfy conditions. A conflict makes the match incompatible. Confirmed means the extracted conditions were met according to your team. Check the original terms and submit any required forms yourself. Checklist imports preserve existing tasks, including completed ones.
+
+### Idea Reality Check
+
+Open **Idea check** in a tracked hackathon. Enter one core idea or choose an AI suggestion. Put extras on separate lines in priority order. Confirm how many people are building, the focused hours each person has left and which skills are available. **Check again** compares a revision. **Add plan to Notes draft** appends the result locally. Review and save it in **Notes** to share with the workspace.
+
+The [checker](backend/src/idea-check.ts) reads recognizable English judging criteria from the saved description or public event page. Pasted criteria take priority. The report highlights possible wording matches and missing evidence. It makes no prediction of judging scores. Estimates start at four person-hours for one working path and two for each extra, with allowances for recognized integrations and unfamiliar skills. At least a quarter of the time is reserved for testing, the demo and submission. Check deadlines and technical dependencies separately.
+
+The [reference collection](backend/src/idea-examples.ts) links to public repositories. Optional live GitHub search sends only the public keywords you enter and standard repository filters. Results must overlap with the pitch. Search outages, missing criteria and absent matches are labeled separately. The checker uses existing workspace access and the Guardian usage limit function. It needs no new database migration, credentials or model calls. Run `npm test` in `backend`, followed by the workspace browser test described under Submission Guardian.
 
 ### 4. Run locally
 

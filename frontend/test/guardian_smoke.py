@@ -75,7 +75,11 @@ def run():
                 path = urlparse(req.url).path
                 if req.method == "OPTIONS":
                     return handler.fulfill(status=204, headers=cors)
-                if path.startswith(("/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist")):
+                if path == "/api/hackathons/demo/ideas":
+                    return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
+                        "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
+                        "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
+                if path.startswith(("/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check")):
                     upstream = handler.fetch(url=prize_origin+path)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
@@ -228,6 +232,58 @@ def run():
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/team.png")
             assert ticks and not errors, errors
             print("Team checklist, check and tick persistence passed",flush=True)
+            page.set_default_timeout(12000)
+            page.get_by_role("tab", name="Notes").click()
+            notes = page.get_by_role("textbox", name="Workspace notes")
+            notes.fill("Keep our original plan")
+            check = page.get_by_role("tab", name="Idea check")
+            check.click()
+            idea = page.get_by_label("Your core idea", exact=False)
+            page.get_by_role("combobox",name="Start with an AI project idea").select_option(label="Study buddy")
+            assert "Flashcards for revision" in idea.input_value()
+            assert page.get_by_label("Extra features", exact=False).input_value()=="Offline quiz"
+            idea.fill("An expense tracker for students that saves 20 minutes per week")
+            page.get_by_label("People building").fill("1")
+            page.get_by_label("Hours per person").fill("8")
+            page.get_by_label("Extra features", exact=False).fill("Charts\nAI chatbot")
+            rubric = page.get_by_label("Judging criteria", exact=False)
+            rubric.fill("Impact 60%\nInnovation 40%")
+            page.get_by_role("button", name="Check my idea").click()
+            page.get_by_text("Trim the scope", exact=True).wait_for()
+            page.get_by_text("1 of 2 criteria", exact=False).wait_for()
+            assert page.get_by_role("link",name="actualbudget/actual").get_attribute("href")=="https://github.com/actualbudget/actual"
+            assert page.get_by_text("Defer",exact=True).count()==1
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/idea.png")
+            page.get_by_role("button", name="Add plan to Notes draft").click()
+            page.get_by_role("tab", name="Notes").click()
+            assert notes.input_value().startswith("Keep our original plan\n\nIdea Reality Check")
+            assert "actualbudget/actual" in notes.input_value()
+            check.click()
+            page.get_by_text("Trim the scope", exact=True).wait_for()
+            page.set_viewport_size({"width":390,"height":844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_label("Hours per person").fill("24")
+            page.get_by_role("button",name="Check again").click()
+            page.get_by_text("Fits the estimate",exact=True).wait_for()
+            page.get_by_label("Public search keywords",exact=False).fill("private:invalid")
+            page.get_by_role("button",name="Check again").click()
+            page.get_by_text("2–5 plain words", exact=False).wait_for()
+            page.get_by_label("Public search keywords",exact=False).fill("")
+            idea.fill("Lunar regolith origami fold estimator")
+            rubric.fill("")
+            page.get_by_label("Extra features", exact=False).fill("")
+            page.get_by_label("Hours per person").fill("2")
+            page.get_by_role("button",name="Check again").click()
+            page.get_by_text("Prototype first",exact=True).wait_for()
+            page.get_by_text("No reliable matches found.",exact=True).wait_for()
+            page.get_by_text("No judging rubric found",exact=False).wait_for()
+            assert page.get_by_role("link",name="actualbudget/actual").count()==0
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/idea-mobile.png")
+            assert not errors, errors
+            print("Idea check, references, revisions, notes draft, no-match and mobile passed",flush=True)
             browser.close()
     finally:
         if prizes is not None:
