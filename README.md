@@ -18,6 +18,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
+| **Hackathon Passport** | Publish a personal case study, attach contribution evidence, collect teammate endorsements and optionally feature it on your public profile. |
 | **Hackathon Intelligence** | Research previous editions in a tracked event, inspect projects, awards, judging criteria and technology counts, and save references in Notes. |
 | **Personal Opportunity Radar** | [Describe the events you want](https://www.hack-track.tech/radar), review the filters, preview the directory and save a search for new matches in Notifications. |
 | **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
@@ -263,6 +264,18 @@ Open **Intelligence** in a tracked hackathon and select **Research past editions
 The [research service](backend/src/intelligence.ts) checks up to 100 recent finished public directory candidates across platforms. It compares normalized series names, dates and edition numbers, skips explicit first editions, and merges repeat URLs and matching editions. It recognizes labeled project and winner lines with HTTPS links. For Devfolio it also tries up to three prior event addresses based on the current URL and a small index of known public pages. It reads the published project data and checks the linked edition before counting a result. You can supply up to three more Devfolio project URLs per report. No private workspace notes or ideas are sent to providers.
 
 Counts describe the available sample. Missing pages, name changes, unknown dates and client-rendered galleries can leave gaps. Project tags are self-reported and awards include sponsor prizes. Current criteria come from the saved description. Reports are on demand, limited to ten requests per user per ten minutes using the existing Guardian budget function. They require no new keys, scheduled jobs or schema changes.
+
+### Hackathon Passport
+
+Open **Passport** in a tracked event. Each workspace member has one private draft. Write the problem, solution and personal contribution, choose a public name or alias, review the event name and include a public HTTPS evidence link. Save and preview before sharing. The only prefilled field is the editable event name. Workspace notes, files, tasks, teammates and account contact details are never copied into the entry.
+
+**Publish entry** is available for submitted events, wins and losses. Anyone with the resulting link can read the entry without signing in. Team members see it under **Teammate case studies**. Listing on a public profile is a separate opt-in. Making a profile private removes the listing from public view. Use **Hide entry** to retire the share URL itself, remove endorsements and return to a private draft. Republishing creates a new URL. Leaving the team or moving the event back to an ineligible stage retires live links. Hiding cannot recall copies already saved by visitors.
+
+- **Self-reported** covers the author's story and contribution. A project link alone is supporting material.
+- **Teammate-endorsed** means another current member confirmed the contribution. Each member gets one revocable endorsement per publication. Readers see only the count.
+- **Independently verified** is limited to the public GitHub pull request. **Check GitHub evidence** confirms the merge and author handle. Temporarily putting the draft code into the author's public GitHub bio also demonstrates account control. Remove the code after confirmation. A check records the date and does not certify participation, prizes or the entire story. Editing clears the check. Verification is optional and subject to GitHub availability and rate limits.
+
+Apply [013_passport.sql](backend/supabase/migrations/013_passport.sql) before deploying the [Passport API](backend/src/passport.ts) and [workspace editor](frontend/src/components/passport.tsx). The migration uses existing workspace membership and service-role access. There are no new API keys, OAuth permissions, cron jobs or paid subscriptions.
 
 ### 4. Run locally
 

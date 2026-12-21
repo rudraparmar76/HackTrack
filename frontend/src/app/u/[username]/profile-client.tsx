@@ -20,6 +20,7 @@ interface ProfileData extends ProfileDetails {
     top_domains: string[];
     streak: number;
   };
+  passports?: { share: string; title: string; event: string }[];
   recent_hackathons: {
     name: string;
     status: string;
@@ -73,6 +74,17 @@ export default function PublicProfileClient({ profileData: profile }: { profileD
           action={viewer === "owner" && <button onClick={copyLink} className={styles.primary}><Share2 size={16} />Copy profile link</button>}>
           <ProfileCard profile={profile} />
           <ProfileStats metrics={[["Participated", total_participated], ["Wins", wins], ["Win rate", win_rate], ["Month streak", streak]]} />
+          {profile.passports?.length ? <section className={styles.panel + " space-y-4"}>
+            <WorkspaceHeader icon={Award} title="Hackathon Passport" subtitle="Case studies and contribution evidence shared by this builder." />
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {profile.passports.map(entry => <li key={entry.share}>
+                <Link href={"/passport/" + entry.share} prefetch={false} className="block rounded-2xl border border-[#eddccc] bg-[#fffbf6] p-4 hover:border-[#b57646]">
+                  <span className="block text-sm text-[#566a74]">{entry.event}</span>
+                  <strong className="text-lg">{entry.title} ↗</strong>
+                </Link>
+              </li>)}
+            </ul>
+          </section> : null}
           <div className={styles.overview}>
             <section className={`${styles.panel} space-y-5`}>
               <WorkspaceHeader icon={Calendar} title="Recent hackathons" subtitle="Up to six events, newest first." />

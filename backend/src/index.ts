@@ -12,6 +12,7 @@ import { generateIdeas } from "./ideas";
 import { registerGuardian } from "./guardian-api";
 import { registerEventChanges } from "./event-changes";
 import { registerPrizes } from "./prize-api";
+import { registerPassport, listedPassports } from "./passport";
 import { registerIntelligence } from "./intelligence";
 import { registerIdeaCheck } from "./idea-check";
 import { registerRadar } from "./radar-api";
@@ -529,6 +530,7 @@ registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerIdeaCheck(app, supabase);
 registerIntelligence(app, supabase);
+registerPassport(app, supabase);
 registerRadar(app, supabase, getUserFromToken, isCronAuthorized);
 app.use("/api/tasks/:id", guardWorkspace);
 app.use("/api/checklist/:id", guardWorkspace);
@@ -1702,6 +1704,7 @@ app.get("/api/public/profile/:username", async (req, res) => {
         streak,
       },
       recent_hackathons: recentHackathons,
+      passports: await listedPassports(supabase, profile.id),
     });
   } catch (err: any) {
     console.error("Public profile error:");

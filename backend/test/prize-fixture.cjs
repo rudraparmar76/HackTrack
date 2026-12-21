@@ -24,6 +24,7 @@ async function startFixture(withRadar = false) {
   const event = { id: "demo", user_id: "fixture", url: null, description: manual, name: "Sample 2027", start_date: "2027-03-01" };
   const original = global.fetch;
   const radar = withRadar ? await require("./radar-fixture.cjs").radarFixture(db,query) : null;
+  const passport = radar ? await require("./passport-fixture.cjs").passportFixture(db,query,id) : null;
   if (radar) process.env.CRON_SECRET = "test-job";
   Object.assign(process.env, {
     SUPABASE_URL: "https://db.example.test",
@@ -34,10 +35,16 @@ async function startFixture(withRadar = false) {
   global.fetch = async (input, options) => {
     const req = new Request(input, options),
       url = new URL(req.url);
+    if (passport && (url.hostname === "api.github.com" || (url.hostname === "db.example.test" && /\/passport_(action|public)$/.test(url.pathname)))) return passport.route(req,url);
     if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");
     const path = url.pathname;
     const user = req.headers.get("authorization")?.slice(7);
     if (path === "/auth/v1/user") return Response.json({ id: user });
+    if (passport && path.endsWith("/profiles") && url.searchParams.get("is_public") === "eq.true") {
+      const [profile] = await query("select id, username, is_public from profiles where username=$1 and is_public",url.searchParams.get("username").slice(3));
+      return Response.json(profile || null);
+    }
+    if (passport && path.endsWith("/hackathons") && url.searchParams.get("is_public") === "eq.true") return Response.json([]);
     if (path.endsWith("/hackathons"))
       return Response.json(req.headers.get("accept")?.includes("object") ? event : [event]);
     if (path.endsWith("/public_hackathons") && url.searchParams.get("name") === "ilike.%sample%") {
@@ -93,6 +100,7 @@ async function startFixture(withRadar = false) {
   return {
     db,
     radar,
+    passport,
     query,
     original,
     origin,

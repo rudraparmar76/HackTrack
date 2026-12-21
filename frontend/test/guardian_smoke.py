@@ -41,8 +41,7 @@ def run():
     Thread(target=auth.serve_forever,daemon=True).start()
     env = dict(os.environ, NEXT_PUBLIC_SUPABASE_URL=f"http://127.0.0.1:{auth.server_port}",
                NEXT_PUBLIC_SUPABASE_ANON_KEY="fixture", NEXT_PUBLIC_API_URL="http://localhost:4000")
-    server = subprocess.Popen([shutil.which("node"), "node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", str(port)],
-                              env=env,cwd=root, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    server = None
     prizes = None
     try:
         prizes = subprocess.Popen([shutil.which("node"), "backend/test/prize-fixture.cjs"],
@@ -50,6 +49,9 @@ def run():
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         prize_origin = prizes.stdout.readline().strip()
         assert prize_origin.startswith("http://127.0.0.1:"), prize_origin
+        env["NEXT_PUBLIC_API_URL"] = prize_origin
+        server = subprocess.Popen([shutil.which("node"), "node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", str(port)],
+                                  env=env,cwd=root,creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=.5).close()
@@ -79,7 +81,7 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
-                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence")):
+                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport")):
                     upstream = handler.fetch(url=prize_origin+path)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
@@ -135,7 +137,7 @@ def run():
                 handler.abort()
 
             page.route("**/*", route)
-            page.goto(origin + "/check")
+            page.goto(origin + "/check", timeout=150000)
             page.get_by_label("Event or official rules URL").fill(sample["source"])
             page.get_by_label("Video length in seconds").fill("150")
             page.get_by_label("Create a share link", exact=False).check()
@@ -310,6 +312,49 @@ def run():
             page.get_by_text("Use up to three public Devfolio",exact=False).wait_for()
             assert not errors, errors
             print("Intelligence research, source links, sample counts, notes draft and mobile validation passed",flush=True)
+            passport = page.get_by_role("tab",name="Passport")
+            passport.click()
+            page.get_by_role("button",name="Create case study").click()
+            page.get_by_label("Project name", exact=True).fill("Quiet campus")
+            page.get_by_label("Public name or alias").fill("Riley")
+            page.get_by_label("The problem",exact=True).fill("Students cannot find a quiet space between lectures.")
+            page.get_by_label("What we built").fill("A live map of quiet rooms across campus.")
+            page.get_by_label("My contribution",exact=True).fill("I built the map and added keyboard controls.")
+            page.get_by_label("Public evidence URL").fill("https://github.com/team/city/pull/24")
+            page.get_by_role("button",name="Save private draft").click()
+            page.get_by_role("button",name="Check GitHub evidence").click()
+            page.get_by_text("Independently verified",exact=False).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_role("checkbox",name="Also list on my public profile").check()
+            page.get_by_role("button",name="Publish entry").click()
+            share=page.get_by_label("Passport share link").input_value()
+            assert share.startswith(origin+"/passport/")
+            guest=browser.new_page(viewport={"width":390,"height":844})
+            guest.goto(share, timeout=90000)
+            guest.get_by_text("Self-reported contribution",exact=True).wait_for()
+            assert guest.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert "Keep our original plan" not in guest.locator("body").inner_text()
+            api=prize_origin+"/api/hackathons/demo/passport"
+            member={"Authorization":"Bearer member"}
+            assert page.request.post(api,headers=member,data={"op":"endorse","target":share.split("/")[-1]}).ok
+            guest.reload()
+            guest.get_by_text("Teammate-endorsed",exact=False).wait_for()
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                guest.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/passport-mobile.png",full_page=True)
+            page.set_viewport_size({"width":1366,"height":900})
+            page.get_by_role("button",name="Refresh",exact=True).click()
+            page.get_by_text("Teammate-endorsed",exact=False).wait_for()
+            page.get_by_role("heading",name="Hackathon Passport").evaluate("e=>e.scrollIntoView({block:'start'})")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/passport.png")
+            page.get_by_role("button",name="Hide entry").click()
+            page.get_by_role("button",name="Confirm hide").click()
+            page.get_by_text("Private preview",exact=True).wait_for()
+            guest.reload()
+            guest.get_by_text("Passport entry unavailable",exact=True).wait_for()
+            guest.close()
+            assert not errors, errors
+            print("Passport draft, verification, public view, endorsement, mobile and retired links passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("link", name="Opportunity Radar").click()
             page.get_by_label("What are you looking for?").fill("Free online student hackathons for teams of 3 with travel support")
@@ -361,11 +406,12 @@ def run():
             prizes.wait()
         auth.shutdown()
         auth.server_close()
-        if os.name == "nt" and server.poll() is None:
-            subprocess.run(["taskkill","/pid",str(server.pid),"/t","/f"],creationflags=subprocess.CREATE_NO_WINDOW)
-        else:
-            server.terminate()
-        server.wait()
+        if server is not None:
+            if os.name == "nt" and server.poll() is None:
+                subprocess.run(["taskkill","/pid",str(server.pid),"/t","/f"],creationflags=subprocess.CREATE_NO_WINDOW)
+            else:
+                server.terminate()
+            server.wait()
 
 
 if __name__ == "__main__":

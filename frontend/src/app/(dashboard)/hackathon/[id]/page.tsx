@@ -56,6 +56,7 @@ import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
 import PrizeMatcher from "@/components/prize-matcher";
+import Passport from "@/components/passport";
 import Intelligence from "@/components/intelligence";
 import IdeaCheck from "@/components/idea-check";
 import FindTeammates from "@/components/find-teammates";
@@ -173,6 +174,7 @@ export default function HackathonDetailPage() {
   const [newTaskStatus, setNewTaskStatus] = useState("idea");
   const [addingMember, setAddingMember] = useState(false);
   const [addingTask, setAddingTask] = useState(false);
+  const [passportActive, setPassportActive] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const noteContent = draft ?? note?.content ?? "";
   const dirty = noteContent !== (note?.content ?? "");
@@ -628,11 +630,11 @@ export default function HackathonDetailPage() {
         <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus} />
       </header>
 
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs defaultValue="overview" onValueChange={id => setPassportActive(id === "passport")} className="w-full">
         <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
           {[
             ["overview", "Overview"], ["intelligence", "Intelligence"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
-            ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"],
+            ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"], ["passport", "Passport"],
           ].map(([id, label]) => (
             <TabsTrigger key={id} value={id}
               className="min-h-11 whitespace-normal rounded-xl px-1.5 text-[13px] font-bold text-[#445b66] transition-colors hover:bg-white data-[state=active]:bg-[#1b3a47] data-[state=active]:text-white">
@@ -1136,6 +1138,9 @@ export default function HackathonDetailPage() {
           </div>
         </TabsContent>
 
+        <TabsContent value="passport" forceMount className="mt-5 data-[state=inactive]:hidden">
+          <Passport key={hackathonId} workspace={hackathonId} active={passportActive} event={hackathon.name} stage={hackathon.status} />
+        </TabsContent>
         <TabsContent value="notes" className="mt-5">
           <section className={`${styles.panel} space-y-5`}>
             <WorkspaceHeader icon={FileText} title="Workspace notes" subtitle="Everyone in this workspace can read and edit these notes."
