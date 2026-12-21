@@ -15,6 +15,7 @@ import { registerPrizes } from "./prize-api";
 import { compatibility, registerCompatibility } from "./compatibility";
 import { registerPassport, listedPassports } from "./passport";
 import { registerIntelligence } from "./intelligence";
+import { registerPitch } from "./pitch";
 import { registerIdeaCheck } from "./idea-check";
 import { registerRadar } from "./radar-api";
 
@@ -530,6 +531,7 @@ registerGuardian(app, supabase);
 registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerIdeaCheck(app, supabase);
+registerPitch(app, supabase, groq);
 registerIntelligence(app, supabase);
 registerPassport(app, supabase);
 registerCompatibility(app, supabase);

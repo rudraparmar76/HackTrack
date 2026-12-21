@@ -18,6 +18,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
+| **AI Judge & Pitch Simulator** | Rehearse a timed demo by voice or text, answer three follow-ups, and refine a draft against the event rubric. |
 | **Teammate Compatibility** | Find opted-in participants who cover missing skills, compare shared working hours and goals, and invite someone directly from a recommendation. |
 | **Hackathon Passport** | Publish a personal case study, attach contribution evidence, collect teammate endorsements and optionally feature it on your public profile. |
 | **Hackathon Intelligence** | Research previous editions in a tracked event, inspect projects, awards, judging criteria and technology counts, and save references in Notes. |
@@ -287,6 +288,16 @@ The [matcher](backend/src/compatibility.ts) uses a weekly window repeated on eac
 [Recommendations](frontend/src/components/compatibility.tsx) explain gaps, shared time in your offset and preference alignment. They do not expose the other person's full weekly settings. Optional Passport matching checks contribution text from the three latest entries listed on a currently public profile. Project history is never required. Only workspace owners can send invitations. The API checks current matching eligibility again and uses the existing private invitation flow. **Refresh matches** fetches changes. **All posts** keeps ordinary browsing available.
 
 Install [014_teammate_compatibility.sql](backend/supabase/migrations/014_teammate_compatibility.sql) after the teammate invitation and Passport migrations, before deploying the API. Existing posts remain opted out. No new scheduled task or external matching service is required.
+
+### AI Judge & Pitch Simulator
+
+Open a tracked event and choose **Pitch practice**. Verify the extracted judging criteria and weights against the organizer’s rules. If the rubric is missing, paste one criterion per line or explicitly choose general practice. Select a 30–180 second target. Type a draft, rehearse with the countdown, or start a recording. Review the transcript before requesting questions.
+
+**Use AI judge** is optional. With consent, the API sends the rehearsal and criteria to Groq for three follow-ups and a review. HackTrack assembles a revised draft by selecting sentences from the pitch and answers, with bracketed prompts for missing details. Check the claims, edit the draft and copy it before leaving. The simulator holds drafts in the current page only. It does not save recordings, transcripts or reviews to the workspace.
+
+Voice is a separate choice. It requires a secure browser context and microphone permission. Stopping a recording or reaching its limit sends the clip to Groq for transcription. Cancel before stopping to discard the clip. The pitch uses the chosen time limit and each answer allows up to 60 seconds. Type instead if the microphone or voice service is unavailable.
+
+The API uses the backend `GROQ_API_KEY` and the existing `guardian_budget` function. Per user, separate ten-minute limits allow 8 clips up to 3 MiB each, 12 AI requests and 20 rubric lookups. Text practice with rule-based feedback remains available if AI requests fail or the key is absent. Practice feedback is an estimate. It does not predict the judges’ decision.
 
 ### 4. Run locally
 

@@ -98,7 +98,7 @@ export function extractRubric(text: string) {
   }
   return [...new Set(result.filter((x) => /\p{L}/u.test(x)))].slice(0, 15);
 }
-async function rubricFor(event: Event, pasted: string) {
+export async function rubricFor(event: Event, pasted: string) {
   const url = publicLink(event.url);
   if (pasted) return { origin: "pasted", rows: lines(pasted) };
   const saved = extractRubric(event.description || "");
@@ -151,7 +151,7 @@ const signals: [RegExp, RegExp, string][] = [
     "Rehearse one end-to-end example and keep a recording as backup.",
   ],
 ];
-function assess(criterion: string, idea: string) {
+export function assess(criterion: string, idea: string) {
   const signal = signals.find(([pattern]) => pattern.test(criterion));
   const keywords = normalize(criterion)
     .split(" ")

@@ -98,8 +98,14 @@
   .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@container (min-width: 32rem) {
-  .tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (min-width: 28rem) {
+  .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 42rem) {
+  .tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container (width < 69rem) {
+  .tabs button:last-child { grid-column: span 2; }
 }
 
 @container (min-width: 21rem) and (max-width: 25rem) {
@@ -110,8 +116,8 @@
   .stages { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-@container (min-width: 64rem) {
-  .tabs { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+@container (min-width: 69rem) {
+  .tabs { grid-template-columns: repeat(11, minmax(0, 1fr)); }
 }
 
 @container (min-width: 52rem) {

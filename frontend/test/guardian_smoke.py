@@ -59,7 +59,8 @@ def run():
             except OSError:
                 time.sleep(.2)
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel=os.getenv("CHROME_CHANNEL") or None)
+            browser = pw.chromium.launch(channel=os.getenv("CHROME_CHANNEL") or None,
+                args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.set_default_timeout(60000)
             cors = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "*",
@@ -82,7 +83,7 @@ def run():
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
                 if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport",
-                                    "/api/hackathons/demo/lft", "/api/hackathons/demo/compatibility", "/api/hackathons/demo/invites")):
+                                    "/api/hackathons/demo/lft", "/api/hackathons/demo/compatibility", "/api/hackathons/demo/invites", "/api/hackathons/demo/pitch")):
                     upstream = handler.fetch(url=prize_origin+path, max_retries=1 if req.method == "GET" else 0)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
@@ -395,6 +396,60 @@ def run():
             assert not errors,errors
             page.set_viewport_size({"width":1366,"height":900})
             print("Matching opt-in, reasons, reload, mobile editing, simulated invitation and opt-out passed",flush=True)
+            page.set_viewport_size({"width":1366,"height":900})
+            page.get_by_role("tab",name="Pitch practice").click()
+            practice = page.get_by_role("region",name="Pitch practice")
+            practice.get_by_label("Project name").fill("RainRoute")
+            practice.get_by_role("button",name="Use general practice criteria").click()
+            practice.get_by_label("Pitch rubric").fill("Impact 60%\nTechnical execution 40%")
+            practice.get_by_label("Pitch length").select_option("30")
+            practice.get_by_label("Use AI judge").check()
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                practice.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/pitch.png")
+            practice.get_by_role("button", name="Prepare pitch").click()
+            draft="RainRoute helps students find covered paths in the rain. It uses a cached graph."
+            practice.get_by_role("textbox",name="Your pitch",exact=True).fill(draft)
+            practice.get_by_role("button",name="Record voice").click()
+            practice.get_by_role("button",name="Stop & transcribe").wait_for(timeout=8000)
+            page.wait_for_timeout(1200)
+            practice.get_by_role("button",name="Stop & transcribe").click()
+            practice.get_by_text("Voice quota reached",exact=False).wait_for(timeout=8000)
+            assert practice.get_by_role("textbox",name="Your pitch",exact=True).input_value()==draft
+            practice.get_by_role("button",name="Ask me questions").click()
+            practice.get_by_text("AI unavailable",exact=False).wait_for(timeout=8000)
+            practice.get_by_role("button",name="Record voice").click()
+            practice.get_by_role("button",name="Stop & transcribe").wait_for(timeout=8000)
+            page.wait_for_timeout(1100)
+            practice.get_by_role("button",name="Stop & transcribe").click()
+            practice.get_by_role("button",name="Record voice").wait_for(timeout=8000)
+            answer = practice.get_by_role("textbox",name="Your answer",exact=True)
+            assert "tap a building" in answer.input_value()
+            answer.fill("We show the path on a map after choosing a building.")
+            practice.get_by_role("button",name="Next question").click()
+            practice.get_by_label("Your answer",exact=True).fill("Maybe")
+            practice.get_by_role("button",name="Next question").click()
+            practice.get_by_role("button",name="Get feedback").click()
+            practice.get_by_text("Skipped.",exact=False).first.wait_for()
+            assert practice.get_by_text("Needs work",exact=True).count()>=2
+            assert "RainRoute" in practice.get_by_label("Revised pitch",exact=True).input_value()
+            page.set_viewport_size({"width":390,"height":844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                practice.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/pitch-mobile.png")
+            practice.get_by_role("button",name="Rehearse again").click()
+            page.clock.install()
+            practice.get_by_role("button",name="Start timer").click()
+            page.clock.fast_forward(31000)
+            practice.get_by_text("Time’s up.",exact=False).wait_for(timeout=5000)
+            assert practice.get_by_role("button",name="Record voice").is_disabled()
+            practice.get_by_role("button",name="Restart timer").click()
+            practice.get_by_role("button",name="Record voice").click()
+            practice.get_by_role("button",name="Stop & transcribe").wait_for(timeout=8000)
+            page.get_by_role("tab",name="Overview",exact=True).click()
+            page.get_by_role("tab",name="Pitch practice").click()
+            practice.get_by_role("button",name="Record voice").wait_for(timeout=5000)
+            assert not errors,errors
+            print("Pitch, simulated voice quota, AI fallback, mobile feedback, timer and tab exit passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("link", name="Opportunity Radar").click()
             page.get_by_label("What are you looking for?").fill("Free online student hackathons for teams of 3 with travel support")

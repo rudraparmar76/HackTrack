@@ -32,13 +32,18 @@ async function startFixture(withRadar = false,withMatching = false) {
     SUPABASE_URL: "https://db.example.test",
     SUPABASE_SERVICE_ROLE_KEY: "fixture",
     VERCEL_ENV: "test",
+    GROQ_API_KEY: "fixture",
   });
   let allowed = true;
+  let voiceAttempts = 0;
   global.fetch = async (input, options) => {
     const req = new Request(input, options),
       url = new URL(req.url);
     if (passport && (url.hostname === "api.github.com" || (url.hostname === "db.example.test" && /\/passport_(action|public)$/.test(url.pathname)))) return passport.route(req,url);
     if (matching && (url.hostname === "api.resend.com" || (url.hostname === "db.example.test" && /\/(teammate_posts|compatibility_pool|lft_posts|consume_request_budget|team_invites|email_deliveries)$/.test(url.pathname)))) return matching.route(req,url);
+    if (url.hostname === "api.groq.com" && url.pathname.endsWith("/audio/transcriptions") && ++voiceAttempts > 1)
+      return Response.json({text:"Students can tap a building to preview the path."});
+    if (url.hostname === "api.groq.com") return Response.json({error:{message:"quota",type:"rate_limit_error"}},{status:429});
     if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");
     const path = url.pathname;
     const user = req.headers.get("authorization")?.slice(7);
@@ -110,6 +115,7 @@ async function startFixture(withRadar = false,withMatching = false) {
     origin,
     id,
     manual,
+    event,
     budget: (value) => (allowed = value),
     close: async () => {
       global.fetch = original;
