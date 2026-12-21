@@ -47,8 +47,14 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
-| 2026-12-21 · 2. Hackathon Change Detection | Follow an event from Overview, compare changes and open alerts from Notifications. | [Source extraction](backend/src/event-snapshot.ts), [scheduled checks](backend/src/event-changes.ts) and [atomic delivery](backend/supabase/migrations/008_event_changes.sql) share snapshots per URL and refresh Guardian rules. | [Database and API tests](backend/test/event-changes.test.cjs) verified concurrent runs, two replays, an outage and opt-out. [Browser tests](frontend/test/guardian_smoke.py) verified following, comparisons, inbox navigation and unfollowing. | Verified locally with simulated accounts and changes. In-app alerts only. Saved dates and personal reminders stay under user control. |
+| 2026-12-21 · 2. Hackathon Change Detection | Follow an event from Overview, compare changes and open alerts from Notifications. | [Source extraction](backend/src/event-snapshot.ts), [scheduled checks](backend/src/event-changes.ts) and [atomic delivery](backend/supabase/migrations/008_event_changes.sql) share snapshots per URL and refresh Guardian rules. | [Database and API tests](backend/test/event-changes.test.cjs) verified concurrent runs, two replays, an outage and opt-out. [Browser tests](frontend/test/guardian_smoke.py) verified following, comparisons, inbox navigation and unfollowing. | [Live](https://www.hack-track.tech/dashboard) in `0de4933`. In-app alerts only. Saved dates and personal reminders stay under user control. |
 | 2026-12-21 · 1. Submission Guardian | Check team or guest submissions, fix issues, rerun checks and revoke shared reports. | [Rules and comparisons](backend/src/guardian.ts), [workspace and guest API](backend/src/guardian-api.ts), [private storage](backend/supabase/migrations/007_guardian.sql) and [checklist UI](frontend/src/components/guardian.tsx). | [API and database tests](backend/test/guardian.test.cjs) covered different video limits, stale results, link failures, team access and revocation. [Browser checks](frontend/test/guardian_smoke.py) covered mobile and desktop with a simulated team. | [Live](https://www.hack-track.tech/check) in `d02bb6e`. Blocked sources and missing evidence require confirmation. |
+
+**Verification for release `0de4933`**
+
+- Makeathon’s public page and overview yielded the same eight fields. The [production schedule](backend/supabase/migrations/009_event_change_schedule.sql) checks for due work every 15 minutes. Each monitored URL is due about every three hours.
+- The production worker returned HTTP 200 to an authenticated Supabase request with an empty queue. Both endpoints rejected signed-out requests, and both tables denied direct client reads.
+- Simulated accounts received one alert for a deadline extension across concurrent checks and two replays. No production user was subscribed for testing. Delivery after a real organizer edit has yet to be observed.
 
 **Verification for release `d02bb6e`**
 
