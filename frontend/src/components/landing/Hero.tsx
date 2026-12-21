@@ -71,7 +71,7 @@ export default function Hero() {
 
         {/* Pill Buttons */}
         <motion.div variants={fadeUp} className="hero-cta-row">
-          <Link href="/login" className="btn-primary-lg">
+          <Link href="/login?mode=signup" className="btn-primary-lg">
             Start Your Journey →
           </Link>
           <a href="#walkthrough" className="btn-ghost-lg gap-2">

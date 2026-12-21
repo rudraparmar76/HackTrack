@@ -62,7 +62,7 @@ type Room = {
     reviews: { title: string; message: string }[];
   };
 };
-type Props = { workspace: string; openTab: (value: string) => void };
+type Props = { workspace: string; onHandoff?: () => void; openTab: (value: string) => void };
 const panel = styles.panel + " space-y-4";
 const row = "flex flex-wrap items-center gap-2";
 const muted = "text-sm leading-6 text-[#506672]";
@@ -127,7 +127,7 @@ async function request(workspace: string, signal: AbortSignal, body?: object) {
   return response;
 }
 
-export default function WarRoom({ workspace, openTab }: Props) {
+export default function WarRoom({ workspace, openTab, onHandoff }: Props) {
   const [room, setRoom] = useState<Room>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState("");
@@ -527,7 +527,7 @@ export default function WarRoom({ workspace, openTab }: Props) {
         </button>
       )}
       <div className={styles.panel + " grid gap-5 sm:grid-cols-3"}>
-        <Meter title="Tasks submitted" data={room.tasks} />
+        <Meter title="Tasks done" data={room.tasks} />
         <Meter title="Team checklist" data={room.list} />
         <Meter title="Event requirements" data={guardian} />
       </div>
@@ -570,9 +570,10 @@ export default function WarRoom({ workspace, openTab }: Props) {
                 {finalAt ? "Start upload by " + format(finalAt) : "Final handoff"} · {duration(buffer)}
               </h4>
               <p className="text-sm leading-6">
-                Workspace owner · Upload the final build, verify the submitted links and keep the receipt.
-                Mark the event submitted after confirmation.
+                {closed ? "This event is closed in HackTrack. Keep a copy of any submission receipt." :
+                  "Upload the final build, verify the submitted links and keep the receipt."}
               </p>
+              {!closed && onHandoff && <button className={styles.primary} onClick={onHandoff}>Submission steps</button>}
             </div>
           </div>
           {cuts.length > 0 && (

@@ -247,6 +247,7 @@ export default function NewHackathonPage() {
                     </select>
                   </label>
                 </div>
+                <p className="text-sm text-[#526672]">Choose the stage you’ve already reached. Register and submit on the organizer’s site.</p>
                 <label>Description<textarea className={styles.field} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="What are you building?" /></label>
                 <div className={styles.split}>
                   <label>Prize pool<input className={styles.field} value={prizePool} onChange={e => setPrizePool(e.target.value)} /></label>

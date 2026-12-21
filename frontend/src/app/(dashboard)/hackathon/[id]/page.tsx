@@ -66,6 +66,7 @@ import Intelligence from "@/components/intelligence";
 import IdeaCheck from "@/components/idea-check";
 import FindTeammates from "@/components/find-teammates";
 import { HackathonPipeline, PipelineStatus } from "@/components/hackathon-pipeline";
+import { stageIndex } from "@/lib/event-stages";
 
 interface Hackathon {
   id: string; name: string; url: string | null; platform: string | null;
@@ -128,7 +129,7 @@ const KANBAN_COLUMNS = [
   { key: "design", label: "Design", color: "bg-[#7859a1]" },
   { key: "building", label: "Building", color: "bg-[#28617a]" },
   { key: "testing", label: "Testing", color: "bg-[#d48645]" },
-  { key: "submitted", label: "Submitted", color: "bg-[#398065]" },
+  { key: "submitted", label: "Done", color: "bg-[#398065]" },
 ];
 
 const priorities: Record<string, string> = {
@@ -528,15 +529,12 @@ export default function HackathonDetailPage() {
     setSavingIdeaIdx(null);
   };
 
-  const updateHackathonStatus = async (statusData: { status: PipelineStatus; won?: boolean; placement?: string }) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-    
-    // Optimistic update
-    setHackathon(prev => prev ? { ...prev, ...statusData } : null);
-
+  const [pendingStage, setPendingStage] = useState<PipelineStatus | null>(null);
+  const updateHackathonStatus = async (statusData: { status: PipelineStatus; won: boolean; placement: string | null }) => {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sign in again to update the stage.");
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
       const res = await fetch(`${apiUrl}/api/hackathons/${hackathonId}`, {
         method: "PUT",
         headers: {
@@ -549,10 +547,12 @@ export default function HackathonDetailPage() {
       
       const updated = await res.json();
       setHackathon(updated);
-      toast({ title: "Status updated", description: `Hackathon marked as ${statusData.status}` });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-      fetchAll(); // Revert
+      toast({ title: "Stage saved in HackTrack", description: statusData.status === "submitted"
+        ? "Find this event under Submitted on the dashboard." : "Team stage updated to " + statusData.status + "." });
+      return true;
+    } catch {
+      toast({ title: "Stage update failed", description: "Check your connection or sign in again and retry.", variant: "destructive" });
+      return false;
     }
   };
 
@@ -587,7 +587,10 @@ export default function HackathonDetailPage() {
     { label: "Results", date: hackathon.result_date, Icon: Award },
   ].filter(d => d.date && Number.isFinite(Date.parse(d.date)))
     .sort((a, b) => Date.parse(a.date!) - Date.parse(b.date!));
-  const nextIndex = timeline.findIndex(d => Date.parse(d.date!) > now);
+  const step = stageIndex(hackathon.status);
+  const acceptingSubmission = step < stageIndex("submitted");
+  const nextIndex = timeline.findIndex(d => Date.parse(d.date!) > now &&
+    (d.Icon !== ClipboardCheck || step === 0) && (d.Icon !== Send || acceptingSubmission));
   const { team_size_min: min, team_size_max: max } = hackathon;
   const teamSize = max === 1 ? "Solo" : max && min === max ? `${max} members`
     : max ? `${min ?? 1}\u2013${max} members` : min ? `At least ${min}` : "Not specified";
@@ -683,7 +686,14 @@ export default function HackathonDetailPage() {
             </a>
           )}
         </div>
-        <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus} />
+        <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus}
+          pending={pendingStage} onPending={setPendingStage} website={website} reviewChecklist={() => openTool("checklist")} />
+        {step === 0 && <p className="border-t border-[#eee4db] px-5 py-3 text-sm text-[#475f6b]">
+          Tracking saves this event in HackTrack. <button className="font-bold underline" onClick={()=>setPendingStage("registered")}>Register with the organizer</button> to participate.
+        </p>}
+        {hackathon.status === "submitted" && <p className="border-t border-[#eee4db] px-5 py-3 text-sm text-[#22563d]">
+          Marked as submitted in HackTrack. Keep your organizer’s receipt. <button className="font-bold underline" onClick={()=>openTool("passport")}>Create a Passport entry</button>
+        </p>}
       </header>
 
       <Tabs id="event-tools" value={activeTab} onValueChange={changeTab} className="w-full">
@@ -700,7 +710,8 @@ export default function HackathonDetailPage() {
         </TabsList>
 
         <TabsContent value="war-room" className="mt-5">
-          <WarRoom key={hackathonId} workspace={hackathonId} openTab={changeTab} />
+          <WarRoom key={hackathonId+hackathon.status} workspace={hackathonId} openTab={changeTab}
+            onHandoff={acceptingSubmission ? ()=>setPendingStage("submitted") : undefined} />
         </TabsContent>
         <TabsContent value="overview" className="mt-5 space-y-5">
           <WorkspaceTip account={account} recommended={recommended} onPick={openTool} />
@@ -1024,6 +1035,13 @@ export default function HackathonDetailPage() {
         <TabsContent value="checklist" className="mt-5 space-y-5">
           <Guardian key={hackathonId} workspace={hackathonId} />
           <div id="team-checklist" className="scroll-mt-20"><SubmissionChecklist hackathonId={hackathonId} /></div>
+          {acceptingSubmission && <div className={styles.panel+" flex flex-wrap items-center justify-between gap-3"}>
+            <div>
+              <h3 className="font-display text-lg">Ready to submit?</h3>
+              <p className="text-sm text-[#526672]">Send your project to the organizer, then record the confirmation here.</p>
+            </div>
+            <button className={styles.primary} onClick={()=>setPendingStage("submitted")}>Submission steps</button>
+          </div>}
         </TabsContent>
 
         {/* Find Teammates Tab */}
@@ -1137,7 +1155,7 @@ export default function HackathonDetailPage() {
 
         <TabsContent value="progress" className="mt-5 space-y-4">
           <section className={`${styles.panel} space-y-4`}>
-            <WorkspaceHeader icon={LayoutDashboard} title="Task board" subtitle={`${submitted} of ${tasks.length} tasks submitted`}
+            <WorkspaceHeader icon={LayoutDashboard} title="Task board" subtitle={`${submitted} of ${tasks.length} tasks done · Update the event stage separately.`}
               action={
                 <Dialog open={showAddTask} onOpenChange={setShowAddTask}>
                   <DialogTrigger asChild>
@@ -1164,7 +1182,7 @@ export default function HackathonDetailPage() {
                   </DialogContent>
                 </Dialog>
               } />
-            <Completion label="Tasks submitted" completed={submitted} total={tasks.length} />
+            <Completion label="Tasks done" completed={submitted} total={tasks.length} />
           </section>
 
           <div className={styles.board}>

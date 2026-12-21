@@ -57,6 +57,9 @@ def check_guide(page, origin, events, errors):
     assert not page.get_by_text("Track your first hackathon",exact=True).count()
     page.get_by_role("link",name="Discover",exact=True).click()
     page.get_by_role("button",name="Track Coast Jam").click()
+    page.get_by_text("Could not track this event",exact=True).first.wait_for()
+    assert len(events)==1
+    page.get_by_role("button",name="Track Coast Jam").click()
     page.wait_for_url("**/hackathon/coast")
     page.get_by_role("heading",name="Coast Jam",exact=True).wait_for()
     page.goto(origin+"/dashboard")

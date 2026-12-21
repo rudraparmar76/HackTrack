@@ -2,14 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import {
-  CheckCircle2,
-  Circle,
-  Trophy,
-  XCircle,
-  LogOut,
-  Loader2
-} from "lucide-react";
+import { CheckCircle2, Circle, Trophy, XCircle, LogOut, Loader2, ExternalLink } from "lucide-react";
 import styles from "./workspace.module.css";
 import { stages, stageIndex } from "@/lib/event-stages";
 import confetti from "canvas-confetti";
@@ -36,53 +29,73 @@ export type PipelineStatus =
 
 interface HackathonPipelineProps {
   currentStatus: PipelineStatus;
-  onUpdate: (data: { status: PipelineStatus; won?: boolean; placement?: string }) => Promise<void>;
+  onUpdate: (data: { status: PipelineStatus; won: boolean; placement: string | null }) => Promise<boolean>;
+  pending: PipelineStatus | null;
+  onPending: (stage: PipelineStatus | null) => void;
+  website?: string;
+  reviewChecklist: () => void;
 }
 
-export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipelineProps) {
+export function HackathonPipeline({
+  currentStatus,
+  onUpdate,
+  pending,
+  onPending,
+  website,
+  reviewChecklist,
+}: HackathonPipelineProps) {
   const [loading, setLoading] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const submitting = pending === "submitted";
+  const external = submitting || pending === "registered";
   const [resultDialogOpen, setResultDialogOpen] = useState(false);
   const [placement, setPlacement] = useState("");
   const [resultType, setResultType] = useState<"won" | "lost" | "withdrew" | null>(null);
 
   const currentIndex = stageIndex(currentStatus);
 
-  const handleStageClick = async (stageId: string) => {
+  const handleStageClick = (stageId: string) => {
     if (loading) return;
-
+    setFailed(false);
     if (stageId === "result") {
+      setResultType(null);
+      setPlacement("");
       setResultDialogOpen(true);
-      return;
-    }
-
-    setLoading(stageId);
-    try {
-      await onUpdate({ status: stageId as PipelineStatus });
-    } finally {
-      setLoading(null);
+    } else if (stageId !== currentStatus) {
+      const stage = stageId as PipelineStatus;
+      if (stage === "registered" || stage === "submitted" || currentIndex >= stageIndex("submitted")) {
+        onPending(stage);
+      } else {
+        void saveStage(stage);
+      }
     }
   };
 
-  const submitResult = async () => {
-    if (!resultType) return;
-    setLoading("result");
-
+  const saveStage = async (stage: PipelineStatus) => {
+    const result = stageIndex(stage) === stageIndex("won");
+    setLoading(result ? "result" : stage);
+    setFailed(false);
     try {
-      if (resultType === "won") {
+      const saved = await onUpdate({
+        status: stage,
+        won: stage === "won",
+        placement: stage === "won" ? placement.trim() || null : null,
+      });
+      if (!saved) {
+        setFailed(true);
+        return;
+      }
+      setResultDialogOpen(false);
+      onPending(null);
+      if (stage === "won") {
         confetti({
+          disableForReducedMotion: true,
           particleCount: 150,
           spread: 70,
           origin: { y: 0.6 },
-          colors: ['#F4A573', '#9DB67A', '#B0A5D1', '#F5867B']
+          colors: ["#F4A573", "#9DB67A", "#B0A5D1", "#F5867B"],
         });
       }
-
-      await onUpdate({
-        status: resultType,
-        won: resultType === "won",
-        placement: resultType === "won" ? placement : undefined,
-      });
-      setResultDialogOpen(false);
     } finally {
       setLoading(null);
     }
@@ -90,7 +103,11 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
 
   return (
     <>
-      <div role="group" aria-label="Hackathon stage" className={`${styles.stages} gap-1 border-t border-[#eee4db] p-2 sm:px-4`}>
+      <div
+        role="group"
+        aria-label="Hackathon stage"
+        className={`${styles.stages} gap-1 border-t border-[#eee4db] p-2 sm:px-4`}
+      >
         {stages.map((stage, idx) => {
           const isCompleted = idx <= currentIndex;
           const isCurrent = idx === currentIndex;
@@ -133,7 +150,9 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
           }
 
           return (
-            <button key={stage.id} aria-pressed={isCurrent}
+            <button
+              key={stage.id}
+              aria-pressed={isCurrent}
               onClick={() => handleStageClick(stage.id)}
               disabled={loading !== null}
               className={`flex items-center justify-center min-h-11 gap-2 px-1 py-2 rounded-xl text-[13px] font-medium transition-colors ${pillBg}`}
@@ -153,7 +172,109 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
         })}
       </div>
 
-      <Dialog open={resultDialogOpen} onOpenChange={setResultDialogOpen}>
+      <Dialog
+        open={!!pending}
+        onOpenChange={(open) => {
+          if (!loading && !open) {
+            setFailed(false);
+            onPending(null);
+          }
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl border-[#ebdaca] bg-white text-[#1b3a47] sm:max-w-md">
+          <DialogHeader className="text-left">
+            <DialogTitle className="pr-5">
+              {submitting
+                ? "Submit your project"
+                : external
+                  ? "Register for the event"
+                  : "Reopen this event?"}
+            </DialogTitle>
+            <DialogDescription className="text-[#526672] leading-6">
+              {external
+                ? "HackTrack only updates your team’s tracker. Complete this step with the organizer first."
+                : "This will move the event back to " + pending + " in your team’s tracker."}
+            </DialogDescription>
+          </DialogHeader>
+          {external && (
+            <div className="space-y-3 rounded-xl bg-[#fff7ef] p-4 text-sm leading-6">
+              <p>
+                {submitting
+                  ? "Upload the final build on the organizer’s portal. Check your links and keep the submission receipt."
+                  : "Follow the organizer’s registration instructions. Return here once your place is confirmed."}
+              </p>
+              {website ? (
+                <a href={website} target="_blank" rel="noopener noreferrer" className={styles.secondary}>
+                  Open event website <ExternalLink size={16} aria-hidden="true" />
+                </a>
+              ) : (
+                <p className="font-semibold">
+                  No event link saved. Use the original invitation or ask the workspace owner to add a URL
+                  under Edit.
+                </p>
+              )}
+              {submitting && (
+                <button
+                  disabled={!!loading}
+                  className="block min-h-11 font-bold underline"
+                  onClick={() => {
+                    setFailed(false);
+                    onPending(null);
+                    reviewChecklist();
+                  }}
+                >
+                  Review submission checklist
+                </button>
+              )}
+            </div>
+          )}
+          {currentIndex >= stageIndex("submitted") && (
+            <p className="text-sm text-[#8d4015]">
+              This replaces the current status and clears any saved result and placement.
+            </p>
+          )}
+          {failed && (
+            <p role="alert" className="text-sm text-red-800">
+              Couldn’t save the stage. Check your connection and try again.
+            </p>
+          )}
+          <DialogFooter className="gap-2">
+            <button
+              disabled={!!loading}
+              className={styles.secondary}
+              onClick={() => {
+                setFailed(false);
+                onPending(null);
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              disabled={!!loading}
+              className={styles.primary}
+              onClick={() => pending && saveStage(pending)}
+            >
+              {loading
+                ? "Saving…"
+                : submitting
+                  ? "I’ve submitted"
+                  : external
+                    ? "I’ve registered"
+                    : "Reopen event"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={resultDialogOpen}
+        onOpenChange={(open) => {
+          if (!loading) {
+            setFailed(false);
+            setResultDialogOpen(open);
+          }
+        }}
+      >
         <DialogContent className="bg-white border-[#F0D5BA] sm:max-w-md rounded-2xl shadow-xl">
           <DialogHeader>
             <DialogTitle className="text-[#1B3A47] font-bold text-lg">Hackathon Result</DialogTitle>
@@ -204,10 +325,11 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
               animate={{ opacity: 1, height: "auto" }}
               className="space-y-3"
             >
-              <label className="text-sm font-medium text-[#1B3A47]">
+              <label htmlFor="placement" className="text-sm font-medium text-[#1B3A47]">
                 What place did you finish? (Optional)
               </label>
               <Input
+                id="placement"
                 placeholder="e.g. 1st Place, Best UI/UX"
                 value={placement}
                 onChange={(e) => setPlacement(e.target.value)}
@@ -216,16 +338,25 @@ export function HackathonPipeline({ currentStatus, onUpdate }: HackathonPipeline
             </motion.div>
           )}
 
+          {failed && (
+            <p role="alert" className="text-sm text-red-800">
+              Couldn’t save your result. Please try again.
+            </p>
+          )}
           <DialogFooter className="mt-4 gap-2">
             <Button
               variant="outline"
-              onClick={() => setResultDialogOpen(false)}
+              disabled={!!loading}
+              onClick={() => {
+                setFailed(false);
+                setResultDialogOpen(false);
+              }}
               className="border-[#F0D5BA] text-[#5C6B7A] hover:bg-[#FFF5EA] hover:text-[#1B3A47] rounded-full"
             >
               Cancel
             </Button>
             <Button
-              onClick={submitResult}
+              onClick={() => resultType && saveStage(resultType)}
               disabled={!resultType || loading === "result"}
               className="bg-[#F4A573] hover:bg-[#F2945B] text-white font-medium rounded-full shadow-sm hover:shadow"
             >

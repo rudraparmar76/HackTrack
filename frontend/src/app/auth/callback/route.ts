@@ -15,5 +15,8 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/login`);
+  const retry = new URL("/login", origin);
+  retry.searchParams.set("error", "confirmation");
+  retry.searchParams.set("next", next);
+  return NextResponse.redirect(retry);
 }

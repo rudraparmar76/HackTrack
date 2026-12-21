@@ -12,6 +12,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 from guide_checks import check_guide
+from journey_checks import check_signup, check_submission
 
 root = Path(__file__).resolve().parents[1]
 user = {"id": "fixture", "email": "guardian@example.test", "user_metadata": {}}
@@ -23,6 +24,18 @@ report = {"checked": sample["checked"], "findings": [
 
 
 class AuthStub(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if not self.path.startswith("/auth/v1/token?grant_type=pkce"):
+            return self.send_error(404)
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if body.get("auth_code") != "sample" or not body.get("code_verifier"):
+            return self.send_error(400)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({"user": user, "access_token": "fixture", "refresh_token": "fixture",
+                                     "expires_in": 3600, "token_type": "bearer"}).encode())
+
     def do_GET(self):
         if self.path != "/auth/v1/user" or self.headers.get("Authorization") != "Bearer fixture":
             return self.send_error(404)
@@ -36,7 +49,8 @@ def run():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    origin = f"http://127.0.0.1:{port}"
+    # Next normalizes loopback to localhost on redirect. Keep the auth cookies on that same host.
+    origin = f"http://localhost:{port}"
     auth = ThreadingHTTPServer(("127.0.0.1",0),AuthStub)
     Thread(target=auth.serve_forever,daemon=True).start()
     env = dict(os.environ, NEXT_PUBLIC_SUPABASE_URL=f"http://127.0.0.1:{auth.server_port}",
@@ -64,7 +78,7 @@ def run():
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.set_default_timeout(60000)
             cors = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "*",
-                    "Access-Control-Allow-Methods": "GET, POST, DELETE, PATCH, OPTIONS"}
+                    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS"}
             viewer, owner = "a"*64, "b"*64
             links = set()
             ticks = set()
@@ -72,6 +86,7 @@ def run():
             monitor = {"source": sample["source"], "following": False, "fields": 0, "history": []}
             notifications = []
             events = []
+            failures = {"track", "submitted"}
             page.on("pageerror", lambda err: errors.append(str(err)))
 
             def route(handler):
@@ -114,7 +129,7 @@ def run():
                     if req.post_data_json["viewer"] not in links:
                         return handler.fulfill(status=404, json={"error": "Report revoked."}, headers=cors)
                     return handler.fulfill(json=report, headers=cors)
-                if path == "/api/guardian/check" or path.endswith("/demo/guardian"):
+                if path == "/api/guardian/check" or path.endswith(("/demo/guardian", "/coast/guardian", "/river/guardian")):
                     fields = req.post_data_json
                     if "hackathons" in path:
                         assert req.headers["authorization"] == "Bearer fixture"
@@ -129,6 +144,20 @@ def run():
                         links.add(viewer)
                         result["share"] = {"viewer": viewer, "owner": owner, "expires": "2099-12-21T10:00:00Z"}
                     return handler.fulfill(json=result, headers=cors)
+                if path == "/auth/v1/signup":
+                    if req.post_data_json["email"] == "instant@example.test":
+                        return handler.fulfill(json={**session, "expires_in":3600, "token_type":"bearer"},headers=cors)
+                    return handler.fulfill(json=user,headers=cors)
+                if path == "/auth/v1/resend":
+                    return handler.fulfill(json={},headers=cors)
+                if path == "/api/hackathons/coast" and req.method == "PUT":
+                    assert req.headers["authorization"] == "Bearer fixture"
+                    event = next(e for e in events if e["id"] == "coast")
+                    if req.post_data_json["status"] in failures:
+                        failures.remove(req.post_data_json["status"])
+                        return handler.fulfill(status=503,json={"error":"temporary"},headers=cors)
+                    event.update(req.post_data_json)
+                    return handler.fulfill(json=event,headers=cors)
                 if path == "/auth/v1/user":
                     return handler.fulfill(json=user, headers=cors)
                 if path == "/auth/v1/token":
@@ -146,6 +175,9 @@ def run():
                     return handler.fulfill(json={"hackathons":[{"id":"1","name":"Coast Jam","platform":"devfolio","source_url":sample["source"]}],"pagination":{"page":1,"total":1,"totalPages":1,"limit":20}},headers=cors)
                 if path=="/api/hackathons":
                     if req.method=="POST":
+                        if "track" in failures:
+                            failures.remove("track")
+                            return handler.fulfill(status=503, body="Unavailable", headers=cors)
                         saved={**req.post_data_json,"id":"coast","user_id":"fixture"}
                         events.append(saved)
                         return handler.fulfill(json=saved,headers=cors)
@@ -202,7 +234,10 @@ def run():
             assert page.get_by_role("textbox",name="Search hackathons").input_value()=="Coast Jam"
             assert not events
             print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
+            page.close()
+            page = check_signup(browser, origin, route, user, errors)
             check_guide(page,origin,events,errors)
+            check_submission(page, origin, events, sample, errors)
             page.set_viewport_size({"width": 1366, "height": 900})
             page.goto(origin+"/hackathon/demo")
             page.get_by_role("button", name="Follow changes").press("Enter")

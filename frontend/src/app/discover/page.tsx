@@ -396,11 +396,11 @@ function DiscoverContent() {
         const saved = await res.json().catch(() => null);
         router.push(saved?.id ? "/hackathon/" + encodeURIComponent(saved.id) : "/dashboard");
       } else {
-        const data = await res.json();
-        toast({ title: "Could not track this event", description: data.error, variant: "destructive" });
+        toast({ title: "Could not track this event", description: res.status === 401
+          ? "Sign in again to save this event." : "Try again in a moment.", variant: "destructive" });
       }
     } catch {
-      alert("Failed to track hackathon. Please try again.");
+      toast({ title: "Couldn’t confirm the save", description: "Check your dashboard before trying again.", variant: "destructive" });
     } finally {
       setTrackingId(null);
     }
@@ -715,16 +715,8 @@ function DiscoverContent() {
               <Logo size="md" showText />
             </Link>
             <div className="hidden sm:flex items-center gap-3">
-              <Link href="/login">
-                <Button variant="outline" className="rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm">
-                  Sign In
-                </Button>
-              </Link>
-              <Link href="/login">
-                <Button className="rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">
-                  Get Started <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
+              <Link href="/login?next=%2Fdiscover" className="inline-flex min-h-11 items-center justify-center px-4 rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm">Sign In</Link>
+              <Link href="/login?mode=signup&next=%2Fdiscover" className="inline-flex min-h-11 items-center justify-center px-4 rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">Get Started <ArrowRight className="w-4 h-4" /></Link>
             </div>
 
             <div className="sm:hidden flex items-center">
@@ -745,16 +737,8 @@ function DiscoverContent() {
               className="sm:hidden overflow-hidden border-b backdrop-blur-xl absolute top-[73px] left-0 right-0 z-40 bg-white/95 border-[#F4A573]/25 shadow-warm-lg"
             >
               <div className="px-4 py-4 flex flex-col gap-3">
-                <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button variant="outline" className="w-full justify-start rounded-pill border-[#F4A573]/30 text-[#1B3A47] font-bold text-xs">
-                    Sign In
-                  </Button>
-                </Link>
-                <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button className="w-full justify-start rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">
-                    Get Started <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </Link>
+                <Link href="/login?next=%2Fdiscover" onClick={() => setIsMobileMenuOpen(false)} className="inline-flex min-h-11 items-center justify-center px-4 w-full justify-start rounded-pill border-[#F4A573]/30 text-[#1B3A47] font-bold text-xs">Sign In</Link>
+                <Link href="/login?mode=signup&next=%2Fdiscover" onClick={() => setIsMobileMenuOpen(false)} className="inline-flex min-h-11 items-center justify-center px-4 w-full justify-start rounded-pill bg-[#F4A573] hover:bg-[#E89460] text-[#1B3A47] font-bold text-xs shadow-warm gap-1.5">Get Started <ArrowRight className="w-4 h-4" /></Link>
               </div>
             </motion.div>
           )}

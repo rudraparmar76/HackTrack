@@ -73,6 +73,12 @@ function isDashboardParticipatedHackathon(hackathon: Hackathon): boolean {
   return hackathon.won || DASHBOARD_PARTICIPATED_STATUSES.has(normalizedStatus);
 }
 
+function nextDeadline(event: Hackathon) {
+  if (isDashboardParticipatedHackathon(event)) return Number.MAX_SAFE_INTEGER;
+  const registration = stageIndex(event.status || "interested") === 0 ? event.registration_deadline : null;
+  return Math.min(daysUntil(registration) ?? Number.MAX_SAFE_INTEGER, daysUntil(event.submission_deadline) ?? Number.MAX_SAFE_INTEGER);
+}
+
 const grid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-5";
 const filters = [
   ["all", "Active"], ["building", "Building"], ["participated", "Participated"],
@@ -117,7 +123,7 @@ function TrackedEvent({ event }: { event: Hackathon }) {
                 <time dateTime={date!} title={new Date(date!).toLocaleString()} className="text-sm font-bold text-[#1b3a47]">{formatDate(date)}</time>
               </div>
             </div>
-            <CountdownTimer deadline={date} compact />
+            {!isDashboardParticipatedHackathon(event) && (label === "Submission" || step === 0) && <CountdownTimer deadline={date} compact />}
           </div>
         )) : <p className="flex items-center gap-2 text-sm text-[#526672]"><CalendarDays size={16} />No deadlines set</p>}
         <div className="flex gap-1 pt-1" role="img" aria-label={`Stage ${step + 1} of ${stages.length}, ${status}`}>
@@ -158,6 +164,7 @@ export default function DashboardPage() {
   const [sortBy, setSortBy] = useState("deadline");
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const participated = hackathons.filter(isDashboardParticipatedHackathon).length;
+  const submittedCount = hackathons.filter(h => h.status === "submitted").length;
   const stats = {
     total: hackathons.length,
     active: hackathons.length - participated,
@@ -286,10 +293,7 @@ export default function DashboardPage() {
     result = [...result].sort((a, b) => {
       switch (sortBy) {
         case "deadline":
-          return (
-            Math.min(daysUntil(a.registration_deadline) ?? Number.MAX_SAFE_INTEGER, daysUntil(a.submission_deadline) ?? Number.MAX_SAFE_INTEGER) -
-            Math.min(daysUntil(b.registration_deadline) ?? Number.MAX_SAFE_INTEGER, daysUntil(b.submission_deadline) ?? Number.MAX_SAFE_INTEGER)
-          );
+          return nextDeadline(a) - nextDeadline(b);
         case "added":
           return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
         case "prize":
@@ -308,7 +312,8 @@ export default function DashboardPage() {
         const threshold = 48 * 60 * 60 * 1000;
         const urgent: { name: string; label: string; deadline: string }[] = [];
         hackathons.forEach((h) => {
-          if (h.registration_deadline) {
+          if (isDashboardParticipatedHackathon(h)) return;
+          if (h.registration_deadline && stageIndex(h.status || "interested") === 0) {
             const diff = new Date(h.registration_deadline).getTime() - now;
             if (diff > 0 && diff <= threshold) urgent.push({ name: h.name, label: "registration", deadline: h.registration_deadline });
           }
@@ -380,7 +385,14 @@ export default function DashboardPage() {
       </dl>
 
       <section aria-labelledby="tracked-title">
-        <h2 id="tracked-title" className="mb-3 font-display text-xl">My hackathons</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="tracked-title" className="font-display text-xl">My hackathons</h2>
+          {submittedCount > 0 && filter === "all" && (
+            <button onClick={()=>{setFilter("submitted");setSearch("")}} className="min-h-11 text-sm font-bold text-[#783c19] underline">
+              View submitted ({submittedCount})
+            </button>
+          )}
+        </div>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Filter hackathons" className="hidden flex-wrap gap-1 rounded-2xl border border-[#ebdaca] bg-white p-1 sm:flex">
             {filters.map(([key, label]) => (

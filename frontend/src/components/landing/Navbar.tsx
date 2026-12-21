@@ -55,7 +55,7 @@ export default function Navbar() {
           <Link href="/login" className="btn-ghost-sm">
             Sign In
           </Link>
-          <Link href="/login" className="btn-primary-sm">
+          <Link href="/login?mode=signup" className="btn-primary-sm">
             Get Started →
           </Link>
         </div>
@@ -109,7 +109,7 @@ export default function Navbar() {
                 <Link href="/login" className="btn-ghost-sm" onClick={() => setMobileOpen(false)} style={{ textAlign: "center" }}>
                   Sign In
                 </Link>
-                <Link href="/login" className="btn-primary-sm" onClick={() => setMobileOpen(false)} style={{ textAlign: "center" }}>
+                <Link href="/login?mode=signup" className="btn-primary-sm" onClick={() => setMobileOpen(false)} style={{ textAlign: "center" }}>
                   Get Started →
                 </Link>
               </div>
