@@ -60,6 +60,8 @@ def run():
             links = set()
             ticks = set()
             errors = []
+            monitor = {"source": sample["source"], "following": False, "fields": 0, "history": []}
+            notifications = []
             page.on("pageerror", lambda err: errors.append(str(err)))
 
             def route(handler):
@@ -67,6 +69,24 @@ def run():
                 path = urlparse(req.url).path
                 if req.method == "OPTIONS":
                     return handler.fulfill(status=204, headers=cors)
+                if path == "/api/hackathons/demo/changes":
+                    assert req.headers["authorization"] == "Bearer fixture"
+                    if req.method == "POST":
+                        if req.post_data_json["action"] == "follow":
+                            monitor.update(following=True, fields=5, lastChecked=sample["checked"])
+                        else:
+                            assert monitor["following"]
+                            monitor["history"] = [{"detected": sample["checked"], "changes": [
+                                {"label": "Registration deadline", "before": "2027-01-05", "after": "2027-01-09"}]}]
+                            notifications.append({"id":"example", "hackathon_id":"demo", "read":False,
+                                "created_at":sample["checked"],"message":"Sample · Updated Registration deadline"})
+                    if req.method == "DELETE":
+                        monitor["following"] = False
+                    return handler.fulfill(json=monitor, headers=cors)
+                if path == "/rest/v1/notifications":
+                    if req.method == "HEAD":
+                        return handler.fulfill(status=200, headers={**cors,"Content-Range":"*/"+str(len(notifications))})
+                    return handler.fulfill(json=notifications, headers=cors)
                 if path == "/api/guardian/report":
                     if req.method == "DELETE":
                         assert req.post_data_json["owner"] == owner
@@ -134,6 +154,23 @@ def run():
             page.context.add_cookies([{"url": origin, "name": "sb-"+project+"-auth-token", "value": "base64-"+value}])
             page.set_viewport_size({"width": 1366, "height": 900})
             page.goto(origin+"/hackathon/demo")
+            page.get_by_role("button", name="Follow changes").press("Enter")
+            page.get_by_role("button", name="Check now").click()
+            page.get_by_text("2027-01-09",exact=True).wait_for()
+            assert page.get_by_text("2027-01-05",exact=True).is_visible()
+            assert page.get_by_role("link",name="Official source").get_attribute("href")==sample["source"]
+            page.set_viewport_size({"width":390,"height":844})
+            page.locator("#event-changes").scroll_into_view_if_needed()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/changes.png")
+            page.set_viewport_size({"width":1366,"height":900})
+            page.get_by_role("link",name="Notifications").click()
+            page.get_by_role("link",name="Review changes").click()
+            page.get_by_role("button", name="Unfollow").click()
+            page.get_by_role("button", name="Follow changes").wait_for()
+            assert not monitor["following"]
+            print("Follow, event diff, notifications, deep link and opt-out passed",flush=True)
             page.get_by_role("tab", name="Checklist").click()
             page.get_by_role("checkbox", name="Demo video",exact=False).check()
             page.get_by_label("Video length in seconds").fill("150")

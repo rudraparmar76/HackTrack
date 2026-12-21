@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   PlusCircle,
   Bell,
+  Inbox,
   User as UserIcon,
   Settings,
   HelpCircle,
@@ -36,6 +37,7 @@ const navSections = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
       { href: "/hackathon/new", label: "Track New", icon: PlusCircle },
       { href: "/reminders", label: "Reminders", icon: Bell },
+      { href: "/notifications", label: "Notifications", icon: Inbox },
     ],
   },
   {
@@ -59,6 +61,24 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
   const pathname = usePathname();
   const supabase = createClient();
   const [user, setUser] = useState<User | null>(null);
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const refresh = async () => {
+      const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true })
+        .eq("user_id", user.id).eq("read", false);
+      if (active && !error) setUnread(count || 0);
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("hacktrack-notifications", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("hacktrack-notifications", refresh);
+    };
+  }, [user?.id, pathname, supabase]);
 
   useEffect(() => {
     const getUser = async () => {
@@ -126,6 +146,9 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
                     >
                       <item.icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                       <span className={collapsed ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
+                      {item.href === "/notifications" && unread > 0 && <span className={collapsed ? "sr-only" : "rounded-full bg-[#1b3a47] px-2 py-0.5 text-xs font-bold text-white"}>
+                        {unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span>
+                      </span>}
                     </Link>
                   );
                 })}

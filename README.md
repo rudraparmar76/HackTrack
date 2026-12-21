@@ -15,6 +15,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 
 | Feature | Description |
 |---------|-------------|
+| **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
 | **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
 | **Live Hackathon Discovery** | Browse open hackathons scraped directly from the web—no hunting required. Real-time updates ensure you never miss an opportunity. |
@@ -218,6 +219,14 @@ Apply [007_guardian.sql](backend/supabase/migrations/007_guardian.sql) after the
 Team inputs are visible to authorized workspace members. Guests can run six checks per ten minutes per network address. Optional sharing creates a fixed snapshot with no submitted URLs or rule text. Anyone holding the viewer link can read it for 24 hours. Use the originating browser to revoke it early. The browser stores the separate revocation key locally.
 
 Run `npm test` in `backend` for the API and database tests. Run `frontend/test/guardian_smoke.py` using the scraper test environment with Playwright Chromium installed. It starts local Next.js and authentication fixtures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
+
+### Hackathon Change Detection
+
+Apply [008_event_changes.sql](backend/supabase/migrations/008_event_changes.sql) after workspace security and Guardian. Deploy the API, then apply [009_event_change_schedule.sql](backend/supabase/migrations/009_event_change_schedule.sql) with the existing Supabase Vault scheduler setup. No additional provider keys are needed.
+
+Following is personal. The first successful fetch sets a baseline. The scheduler checks for due sources every 15 minutes and processes up to 16 distinct URLs per batch. Each source is due again after three hours, or after an hour if unavailable. Manual refreshes are limited to one per source per five minutes. A recent matching Devpost directory record can supply dates, prizes and tracks when direct HTML is blocked.
+
+Overview keeps the last 20 updates per source. The timestamp is when HackTrack detected the change. Missing fields retain their previous values. In-app notifications group fields from one check into one alert per follower. Check the organizer’s instructions before editing your saved dates or reminders. Changing the event URL ends existing subscriptions for that workspace.
 
 ### 4. Run locally
 

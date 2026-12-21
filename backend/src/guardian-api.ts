@@ -11,25 +11,13 @@ import {
   submission,
   type Rules,
 } from "./guardian";
-import { markup, providerDetails, canonicalEvent } from "./overviews";
-import { publicPage } from "./organizer";
+import { canonicalEvent } from "./overviews";
+import { eventRules, readEvent } from "./event-snapshot";
 
 type Event = { url?: string; description?: string; team_size_min?: number; team_size_max?: number };
 const token = () => randomBytes(32).toString("hex");
 const validToken = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
-
-async function readRules(source: string) {
-  if (
-    /^https:\/\/(?:www\.)?(?:unstop\.com|mlh\.com|mlh\.io|hack2skill\.com|internshala\.com)\//.test(source)
-  ) {
-    const data = await providerDetails(source).catch(() => undefined);
-    if (data?.description) return data.description;
-  }
-  const { html } = await publicPage(source);
-  if (!html || /<title>[^<]*(?:access denied|just a moment|sign in|captcha)/i.test(html)) return "";
-  return markup(html);
-}
 
 async function getRules(db: SupabaseClient, source: string, event: Event, manual: string, refresh: boolean) {
   if (manual) return extractRules(manual, source, "manual");
@@ -43,9 +31,9 @@ async function getRules(db: SupabaseClient, source: string, event: Event, manual
     if (error) throw error;
     const cached: Rules | undefined = data?.rules;
     if (cached && !refresh && Date.now() - Date.parse(cached.checked) < 3600000) return cached;
-    const text = await readRules(source).catch(() => "");
-    if (text) {
-      const rules = extractRules(text, source, "organizer");
+    const fetched = await readEvent(source).catch(() => undefined);
+    if (fetched) {
+      const rules = eventRules(source, fetched);
       if (rules.items.length) {
         const write = await db
           .from("guardian_rules")

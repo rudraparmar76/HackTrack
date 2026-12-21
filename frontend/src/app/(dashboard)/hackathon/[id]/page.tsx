@@ -54,6 +54,7 @@ import {
 import { motion } from "framer-motion";
 import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
+import EventChanges from "@/components/event-changes";
 import FindTeammates from "@/components/find-teammates";
 import { HackathonPipeline, PipelineStatus } from "@/components/hackathon-pipeline";
 
@@ -638,6 +639,7 @@ export default function HackathonDetailPage() {
         </TabsList>
 
         <TabsContent value="overview" className="mt-5 space-y-5">
+          <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
           <div className={styles.overview}>
             <section className={`${panel} min-w-0 p-5 sm:p-7`}>
               <h2 className="mb-4 font-display text-xl">About the event</h2>

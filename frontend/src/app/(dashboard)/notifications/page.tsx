@@ -1,6 +1,7 @@
 "use client";
 
 import LoadingState from "@/components/loading-state";
+import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -39,6 +40,7 @@ export default function NotificationsPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     await supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false);
+    window.dispatchEvent(new Event("hacktrack-notifications"));
     fetchNotifications();
   };
 
@@ -97,11 +99,14 @@ export default function NotificationsPage() {
               }`}
             >
               <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${!n.read ? "bg-[#F4A573]" : "bg-[#D5C2AF]"}`} />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <p className={`text-sm ${!n.read ? "text-[#1B3A47] font-semibold" : "text-[#5C6B7A]"}`}>
                   {n.message}
                 </p>
                 <p className="text-xs text-[#8C9BA8] mt-0.5">{formatDate(n.created_at)}</p>
+                {n.hackathon_id && <Link className="inline-flex min-h-10 items-center text-sm font-bold text-[#834119] underline" href={"/hackathon/"+n.hackathon_id+(n.message.includes(" · Updated ")?"#event-changes":"")}>
+                  {n.message.includes(" · Updated ")?"Review changes":"Open event"}
+                </Link>}
               </div>
             </motion.div>
           ))}
