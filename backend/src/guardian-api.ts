@@ -62,6 +62,13 @@ async function getRules(db: SupabaseClient, source: string, event: Event, manual
   );
 }
 
+export function rulesVersion(rules: Rules) {
+  return hash(JSON.stringify([
+    rules.source, rules.origin, rules.min, rules.max, rules.maxSeconds, rules.exclusive,
+    rules.items.map(item => item.id)
+  ]));
+}
+
 function guestIdentity(req: Request) {
   const vercel = process.env.VERCEL === "1" && req.get("x-vercel-forwarded-for");
   return (vercel || req.socket.remoteAddress || "unknown").split(",")[0].trim();
@@ -130,10 +137,7 @@ export function registerGuardian(app: Express, db: SupabaseClient) {
       }
       // Never display an old pass against a different event or revised requirements.
       // JSONB may reorder object keys on read, so fingerprint an ordered list.
-      const version = hash(JSON.stringify([
-        rules.source, rules.origin, rules.min, rules.max, rules.maxSeconds, rules.exclusive,
-        rules.items.map(item => item.id)
-      ]));
+      const version = rulesVersion(rules);
       if (prepare) {
         if (previous && previous.report.version !== version) previous.report = null;
         return res.json({ rules, done, previous });

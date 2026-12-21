@@ -18,6 +18,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
+| **Hackathon War Room** | See team progress, blockers and submission readiness. Allocate time and owners, protect essential work and defer optional tasks. |
 | **AI Judge & Pitch Simulator** | Rehearse a timed demo by voice or text, answer three follow-ups, and refine a draft against the event rubric. |
 | **Teammate Compatibility** | Find opted-in participants who cover missing skills, compare shared working hours and goals, and invite someone directly from a recommendation. |
 | **Hackathon Passport** | Publish a personal case study, attach contribution evidence, collect teammate endorsements and optionally feature it on your public profile. |
@@ -298,6 +299,18 @@ Open a tracked event and choose **Pitch practice**. Verify the extracted judging
 Voice is a separate choice. It requires a secure browser context and microphone permission. Stopping a recording or reaching its limit sends the clip to Groq for transcription. Cancel before stopping to discard the clip. The pitch uses the chosen time limit and each answer allows up to 60 seconds. Type instead if the microphone or voice service is unavailable.
 
 The API uses the backend `GROQ_API_KEY` and the existing `guardian_budget` function. Per user, separate ten-minute limits allow 8 clips up to 3 MiB each, 12 AI requests and 20 rubric lookups. Text practice with rule-based feedback remains available if AI requests fail or the key is absent. Practice feedback is an estimate. It does not predict the judges’ decision.
+
+### Hackathon War Room
+
+Apply [015_war_room.sql](backend/supabase/migrations/015_war_room.sql) after workspace security and Submission Guardian. It adds a private team plan and two backend-only database functions. No new provider, key or scheduled job is needed.
+
+Open a tracked hackathon → **War Room** beside Overview. Check the organizer’s cutoff and enter the exact deadline in your local time zone. The workspace date alone does not specify an hour. The team shares one instant, and a changed submission date requires reconfirmation. The default buffer reserves 30 minutes for upload, link verification and the receipt.
+
+The room refreshes when opened, on return to the browser and every 30 seconds while visible. It reads the current Progress board, team checklist, Guardian requirements, completion ticks and last report. Rerun Guardian from Checklist after a failed check, a changed rubric or one hour. Review items require team confirmation for the current report. A green readiness indicator still requires a human to submit and verify the receipt.
+
+Use the pencil to set remaining minutes, assign a plan owner or flag a blocker. Automatic assignments use existing assignees before balancing estimated work across the roster. The plan assumes concurrent availability and reserves a final Guardian check when needed. Estimates are editable and do not count down as completed work. Update tasks and checklist items in their original tabs.
+
+Every task starts protected. Mark only non-urgent Progress tasks as optional. The planner defers optional work that does not fit. **Emergency mode** defers all optional work and keeps blockers, urgent tasks, requirements and checklist items. Leaving emergency mode restores optional work that still fits. Replanning never deletes work or changes the original board. If two people edit the plan at once, the later save must be reviewed against the latest version.
 
 ### 4. Run locally
 

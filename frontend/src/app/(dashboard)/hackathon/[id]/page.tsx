@@ -56,6 +56,7 @@ import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
 import PrizeMatcher from "@/components/prize-matcher";
+import WarRoom from "@/components/war-room";
 import PitchSimulator from "@/components/pitch-simulator";
 import Passport from "@/components/passport";
 import Intelligence from "@/components/intelligence";
@@ -252,6 +253,11 @@ export default function HackathonDetailPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
+
+  const changeTab = (tab: string) => {
+    if (activeTab === "war-room" && (tab === "team" || tab === "progress" || tab === "checklist")) void fetchAll();
+    setActiveTab(tab);
+  };
 
   const handleDelete = async () => {
     if (!isOwner) return;
@@ -631,10 +637,10 @@ export default function HackathonDetailPage() {
         <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus} />
       </header>
 
-      <Tabs defaultValue="overview" onValueChange={setActiveTab} className="w-full">
+      <Tabs value={activeTab} onValueChange={changeTab} className="w-full">
         <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
           {[
-            ["overview", "Overview"], ["intelligence", "Intelligence"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
+            ["overview", "Overview"], ["war-room", "War Room"], ["intelligence", "Intelligence"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
             ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"], ["pitch", "Pitch practice"], ["passport", "Passport"],
           ].map(([id, label]) => (
             <TabsTrigger key={id} value={id}
@@ -644,6 +650,9 @@ export default function HackathonDetailPage() {
           ))}
         </TabsList>
 
+        <TabsContent value="war-room" className="mt-5">
+          <WarRoom key={hackathonId} workspace={hackathonId} openTab={changeTab} />
+        </TabsContent>
         <TabsContent value="overview" className="mt-5 space-y-5">
           <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
           <div className={styles.overview}>

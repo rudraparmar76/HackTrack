@@ -5,7 +5,7 @@ const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { once } = require("node:events");
 
-async function startFixture(withRadar = false,withMatching = false) {
+async function startFixture(withRadar = false,withMatching = false,withRoom = false) {
   const db = new PGlite();
   const id = "10000000-0000-4000-8000-000000000001";
   const query = async (sql, ...args) => (await db.query(sql, args)).rows;
@@ -26,6 +26,8 @@ async function startFixture(withRadar = false,withMatching = false) {
   const radar = withRadar ? await require("./radar-fixture.cjs").radarFixture(db,query) : null;
   const passport = radar ? await require("./passport-fixture.cjs").passportFixture(db,query,id) : null;
   const matching = withMatching ? await require("./compatibility-fixture.cjs").compatibilityFixture(db,query,id,radar.a,radar.b) : null;
+  const room = withRoom === true ? await require("./war-room-fixture.cjs").roomFixture(db,query,id,radar) : null;
+  let browserRoom;
   if (matching) process.env.RESEND_API_KEY = "fixture";
   if (radar) process.env.CRON_SECRET = "test-job";
   Object.assign(process.env, {
@@ -39,6 +41,11 @@ async function startFixture(withRadar = false,withMatching = false) {
   global.fetch = async (input, options) => {
     const req = new Request(input, options),
       url = new URL(req.url);
+    if (withRoom && url.hostname === "db.example.test" && /\/(war_room_snapshot|save_war_room)$/.test(url.pathname)) {
+      // Seed the active-event scenario after the browser finishes the submitted Passport scenario.
+      browserRoom ??= room || require("./war-room-fixture.cjs").roomFixture(db,query,id,radar);
+      return (await browserRoom).route(req,url);
+    }
     if (passport && (url.hostname === "api.github.com" || (url.hostname === "db.example.test" && /\/passport_(action|public)$/.test(url.pathname)))) return passport.route(req,url);
     if (matching && (url.hostname === "api.resend.com" || (url.hostname === "db.example.test" && /\/(teammate_posts|compatibility_pool|lft_posts|consume_request_budget|team_invites|email_deliveries)$/.test(url.pathname)))) return matching.route(req,url);
     if (url.hostname === "api.groq.com" && url.pathname.endsWith("/audio/transcriptions") && ++voiceAttempts > 1)
@@ -110,6 +117,7 @@ async function startFixture(withRadar = false,withMatching = false) {
     radar,
     passport,
     matching,
+    room,
     query,
     original,
     origin,
@@ -125,4 +133,4 @@ async function startFixture(withRadar = false,withMatching = false) {
   };
 }
 module.exports = { startFixture };
-if (require.main === module) startFixture(true,true).then((f) => console.log(f.origin));
+if (require.main === module) startFixture(true,true,"lazy").then((f) => console.log(f.origin));

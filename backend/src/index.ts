@@ -16,6 +16,7 @@ import { compatibility, registerCompatibility } from "./compatibility";
 import { registerPassport, listedPassports } from "./passport";
 import { registerIntelligence } from "./intelligence";
 import { registerPitch } from "./pitch";
+import { registerWarRoom } from "./war-room";
 import { registerIdeaCheck } from "./idea-check";
 import { registerRadar } from "./radar-api";
 
@@ -532,6 +533,7 @@ registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerIdeaCheck(app, supabase);
 registerPitch(app, supabase, groq);
+registerWarRoom(app, supabase);
 registerIntelligence(app, supabase);
 registerPassport(app, supabase);
 registerCompatibility(app, supabase);

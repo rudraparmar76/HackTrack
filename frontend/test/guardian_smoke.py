@@ -83,7 +83,7 @@ def run():
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
                 if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport",
-                                    "/api/hackathons/demo/lft", "/api/hackathons/demo/compatibility", "/api/hackathons/demo/invites", "/api/hackathons/demo/pitch")):
+                                    "/api/hackathons/demo/lft", "/api/hackathons/demo/compatibility", "/api/hackathons/demo/invites", "/api/hackathons/demo/pitch", "/api/hackathons/demo/war-room")):
                     upstream = handler.fetch(url=prize_origin+path, max_retries=1 if req.method == "GET" else 0)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
@@ -396,6 +396,61 @@ def run():
             assert not errors,errors
             page.set_viewport_size({"width":1366,"height":900})
             print("Matching opt-in, reasons, reload, mobile editing, simulated invitation and opt-out passed",flush=True)
+            page.clock.install()
+            war = page.get_by_role("tab",name="War Room",exact=True)
+            war.click()
+            room = page.get_by_role("region",name="Hackathon War Room")
+            room.get_by_role("heading",name="Restore the live deployment",exact=True).wait_for(timeout=12000)
+            room.get_by_role("button",name="Set deadline").click()
+            cutoff = time.strftime("%Y-%m-%dT%H:%M",time.localtime(time.time()+10800))
+            room.get_by_label("Submission cutoff").fill(cutoff)
+            room.get_by_label("Upload buffer in minutes").fill("30")
+            room.get_by_role("button",name="Save for team").click()
+            room.get_by_role("button",name="Edit deadline").wait_for()
+            assert room.get_by_role("timer").inner_text().startswith("02:59:")
+            room.get_by_role("button",name="Plan Package source code").click()
+            assert room.get_by_label("Optional",exact=False).count()==0
+            room.get_by_label("Blocker (clear when resolved)").fill("Waiting on build")
+            room.get_by_role("button",name="Save for team").click()
+            room.get_by_text("Waiting on build",exact=True).wait_for()
+            room.get_by_role("button",name="Plan Polish icons").click()
+            room.get_by_label("Minutes remaining").fill("20")
+            room.get_by_label("Plan owner").select_option(label="Sam · DevOps")
+            room.get_by_label("Optional",exact=False).check()
+            room.get_by_role("button",name="Save for team").click()
+            room.get_by_text("Optional",exact=True).wait_for()
+            room.get_by_role("button",name="Emergency mode",exact=True).click()
+            room.get_by_text("Deferred scope (1)",exact=True).wait_for()
+            assert room.get_by_role("heading",name="Package source code",exact=True).is_visible()
+            assert room.get_by_role("heading",name="Demo video",exact=True).is_visible()
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                room.evaluate("e=>e.scrollIntoView({block:'start'})")
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/war.png")
+            page.reload()
+            war.click()
+            room.get_by_text("Deferred scope (1)",exact=True).wait_for()
+            room.get_by_text("Waiting on build",exact=True).wait_for()
+            page.set_viewport_size({"width":390,"height":844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            room.get_by_role("button",name="Plan Package source code").click()
+            room.get_by_label("Blocker (clear when resolved)").fill("")
+            room.get_by_role("button",name="Save for team").click()
+            room.get_by_text("1 blocker to resolve",exact=True).wait_for()
+            room.get_by_role("button",name="Exit emergency mode").click()
+            room.get_by_role("button",name="Emergency mode",exact=True).wait_for()
+            # A second teammate changes the plan. The first screen must update without a reload.
+            shared = prize_origin+"/api/hackathons/demo/war-room"
+            headers = {"Authorization":"Bearer member"}
+            version = page.request.get(shared,headers=headers).json()["revision"]
+            assert page.request.post(shared,headers=headers,data={"action":"mode","emergency":True,"revision":version}).status==204
+
+            page.clock.fast_forward(31000)
+            room.get_by_role("button",name="Exit emergency mode").wait_for(timeout=7000)
+            assert room.get_by_role("heading",name="1 blocker to resolve").evaluate("e=>getComputedStyle(e).color")=="rgb(255, 255, 255)"
+            room.get_by_role("button",name="Open checklist").click()
+            assert page.get_by_role("tab",name="Checklist").get_attribute("aria-selected")=="true"
+            assert not errors, errors
+            print("War Room three-hour recovery, protected tasks, scope cuts, reload and mobile handoff passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("tab",name="Pitch practice").click()
             practice = page.get_by_role("region",name="Pitch practice")
@@ -437,7 +492,7 @@ def run():
             if os.getenv("GUARDIAN_SCREENSHOTS"):
                 practice.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/pitch-mobile.png")
             practice.get_by_role("button",name="Rehearse again").click()
-            page.clock.install()
+            # Advance past the pitch time limit.
             practice.get_by_role("button",name="Start timer").click()
             page.clock.fast_forward(31000)
             practice.get_by_text("Time’s up.",exact=False).wait_for(timeout=5000)
