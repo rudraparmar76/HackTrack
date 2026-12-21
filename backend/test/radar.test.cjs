@@ -47,13 +47,26 @@ test("missing policy cannot qualify. Conflicts, expired listings and explicit ex
     "Is travel support provided?",
     "Travel support is not guaranteed.",
     "Travel policy to be announced.",
+    "Do you offer travel reimbursement?",
+    "We hope to offer travel reimbursement in the future.",
   ]) {
     assert.equal(run({ description: one.description + " " + policy }, filter)[0].travel, "unknown");
   }
   const withSupport = { description: one.description + " Travel grants are available." };
   assert.equal(run(withSupport, filter)[0].missing.length, 0);
+  assert.equal(
+    run(
+      {
+        description:
+          one.description + " We work with student clubs and offer travel reimbursement to participants.",
+      },
+      filter,
+    )[0].travel,
+    "yes",
+  );
   for (const description of [
     "No travel reimbursement.",
+    "No TA/DA (travelling allowance / daily allowance).",
     "Travel expenses will not be covered.",
     "Teams do not cover travel costs.",
   ]) {

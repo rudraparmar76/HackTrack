@@ -232,22 +232,26 @@ export function facts(e: Listing) {
     .replace(/\bdon['’]t\b/g, "do not");
   const all = normalize([e.name, e.platform, ...tags, text].join(" "));
   const explicitNo =
+    /\b(?:no ta\s*\/\s*da|no travel(?:ling|ing)? allowance|(?:cannot|unable to|not able to) (?:offer|provide|cover|reimburse) travel)\b/.test(
+      text,
+    ) ||
     /\b(?:do not|will not) (?:offer|provide|reimburse|cover) (?:any )?travel\b/.test(text) ||
     /\b(?:(?:no|without) (?:financial )?travel (?:support|grants?|reimbursement|assistance|stipend|funding|coverage)|travel (?:costs?|expenses?|reimbursement|support|assistance|grants?|funding|stipends?)?[: ]*(?:will |is |are |be |can |shall )*(?:not (?:be )?(?:provided|covered|reimbursed|offered|available|supported)|never|unavailable|no)|(?:do|will|can) not (?:be )?(?:cover|reimburse|provide) travel|travel (?:at|on) (?:your|their) own)\b/.test(
       text,
     );
   const policy = text
+    .replace(/(?:^|[.!?])[^.!?]*\?/g, ".")
     .split(/[.!?]/)
     .filter(
       (sentence) =>
-        !/\b(?:if|whether|may|might|pending|tbd|unconfirmed|not guaranteed|subject to|possible|possibly|not yet|can we|do you|will you|is travel|are travel)\b/.test(
+        !/\b(?:if|whether|may|might|pending|tbd|unconfirmed|not|never|cannot|unable|subject to|possible|possibly|hope to|plan to|can we|do you|will you|is travel|are travel)\b/.test(
           sentence,
         ),
     )
     .join(". ");
   const travel = explicitNo
     ? "no"
-    : /\b(?:travel (?:support|expenses?|costs?|reimbursement|grants?|funding|stipend|assistance) (?:is |are |will be )?(?:provided|offered|available|covered|reimbursed)|(?:we |organizers? )(?:will )?(?:cover|reimburse|provide) travel (?:costs?|expenses?|reimbursement|grants?|support|assistance)|travel (?:reimbursement|support|assistance|grants?)\s*:\s*yes)\b/.test(
+    : /\b(?:travel (?:support|expenses?|costs?|reimbursement|grants?|funding|stipend|assistance) (?:is |are |will be )?(?:provided|offered|available|covered|reimbursed)|(?:we |organizers? |and )(?:will )?(?:cover|reimburse|provide|offer) travel (?:costs?|expenses?|reimbursements?|grants?|support|assistance|allowance)|travel (?:reimbursement|support|assistance|grants?)\s*:\s*yes)\b/.test(
           policy,
         )
       ? "yes"
