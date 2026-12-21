@@ -18,6 +18,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
 | **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Idea Reality Check** | Open **Idea check** to compare a pitch with judging criteria, available hours and related public projects. Refine the scope and add the chosen plan to your Notes draft. |
+| **Hackathon Intelligence** | Research previous editions in a tracked event, inspect projects, awards, judging criteria and technology counts, and save references in Notes. |
 | **Personal Opportunity Radar** | [Describe the events you want](https://www.hack-track.tech/radar), review the filters, preview the directory and save a search for new matches in Notifications. |
 | **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
 | **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
@@ -254,6 +255,14 @@ Open **Opportunity Radar** from the sidebar or Discover. Try “Free online hack
 The [matcher](backend/src/radar.ts) reads Discover’s combined public directory. Listings with missing required details appear under **Needs verification** and cannot trigger alerts. Saving or updating establishes a quiet baseline. A subsequent match produces one in-app notification per event URL for the lifetime of the radar. **Stop alerts** removes the saved search and its seen history. Prior notifications stay in the inbox.
 
 Apply [011_opportunity_radar.sql](backend/supabase/migrations/011_opportunity_radar.sql) after the directory, workspace security and Guardian migrations. Deploy the [API](backend/src/radar-api.ts), then install [012_radar_schedule.sql](backend/supabase/migrations/012_radar_schedule.sql) using the existing Vault setup. The scheduler runs at minutes 12 and 42 UTC and skips HTTP calls when no radar is due. The worker processes the oldest 100 due searches per run, so larger queues can take additional cycles. Discovery schedules, paid API usage and email delivery are unchanged.
+
+### Hackathon Intelligence
+
+Open **Intelligence** in a tracked hackathon and select **Research past editions**. The [report](frontend/src/components/intelligence.tsx) shows the evidence for each edition, the projects with documented awards, the number with technology tags and any explicitly labeled judging criteria. **Add reference to notes** appends the project and source links to your editable draft. Save from Notes to keep it.
+
+The [research service](backend/src/intelligence.ts) checks up to 100 recent finished public directory candidates across platforms. It compares normalized series names, dates and edition numbers, skips explicit first editions, and merges repeat URLs and matching editions. It recognizes labeled project and winner lines with HTTPS links. For Devfolio it also tries up to three prior event addresses based on the current URL and a small index of known public pages. It reads the published project data and checks the linked edition before counting a result. You can supply up to three more Devfolio project URLs per report. No private workspace notes or ideas are sent to providers.
+
+Counts describe the available sample. Missing pages, name changes, unknown dates and client-rendered galleries can leave gaps. Project tags are self-reported and awards include sponsor prizes. Current criteria come from the saved description. Reports are on demand, limited to ten requests per user per ten minutes using the existing Guardian budget function. They require no new keys, scheduled jobs or schema changes.
 
 ### 4. Run locally
 

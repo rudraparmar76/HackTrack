@@ -56,6 +56,7 @@ import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
 import PrizeMatcher from "@/components/prize-matcher";
+import Intelligence from "@/components/intelligence";
 import IdeaCheck from "@/components/idea-check";
 import FindTeammates from "@/components/find-teammates";
 import { HackathonPipeline, PipelineStatus } from "@/components/hackathon-pipeline";
@@ -630,7 +631,7 @@ export default function HackathonDetailPage() {
       <Tabs defaultValue="overview" className="w-full">
         <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
           {[
-            ["overview", "Overview"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
+            ["overview", "Overview"], ["intelligence", "Intelligence"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
             ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"],
           ].map(([id, label]) => (
             <TabsTrigger key={id} value={id}
@@ -938,6 +939,12 @@ export default function HackathonDetailPage() {
           </div>
         </TabsContent>
 
+        <TabsContent value="intelligence" forceMount className="mt-5 data-[state=inactive]:hidden">
+          <Intelligence key={hackathonId} workspace={hackathonId} append={summary => setDraft(current => {
+            const existing = current ?? note?.content ?? "";
+            return existing.includes(summary) ? existing : [existing, summary].filter(Boolean).join("\n\n");
+          })} />
+        </TabsContent>
         <TabsContent value="idea-check" forceMount className="mt-5 data-[state=inactive]:hidden">
           <IdeaCheck key={hackathonId} workspace={hackathonId} members={team.length} ideas={aiIdeas}
             append={summary => setDraft(current => {

@@ -21,7 +21,7 @@ async function startFixture(withRadar = false) {
   await db.exec(sql);
   await db.exec(sql);
   const manual = "## Best use of Gemini\nMust use Gemini API.\nSubmit a separate sponsor form.";
-  const event = { id: "demo", user_id: "fixture", url: null, description: manual };
+  const event = { id: "demo", user_id: "fixture", url: null, description: manual, name: "Sample 2027", start_date: "2027-03-01" };
   const original = global.fetch;
   const radar = withRadar ? await require("./radar-fixture.cjs").radarFixture(db,query) : null;
   if (radar) process.env.CRON_SECRET = "test-job";
@@ -40,6 +40,15 @@ async function startFixture(withRadar = false) {
     if (path === "/auth/v1/user") return Response.json({ id: user });
     if (path.endsWith("/hackathons"))
       return Response.json(req.headers.get("accept")?.includes("object") ? event : [event]);
+    if (path.endsWith("/public_hackathons") && url.searchParams.get("name") === "ilike.%sample%") {
+      if (url.searchParams.get("is_public") !== "eq.true" || !url.searchParams.get("end_date")?.startsWith("lt."))
+        throw Error("Public past editions only");
+      const old = {
+        name:"Sample 2025", source_url:"https://example.org/sample-2025", end_date:"2025-02-23",
+        description:"Winner: City Compass | https://example.org/compass | Built with: React, Flask\nProject: Trail Map | https://example.org/trail | Stack: React\nJudging criteria: Practical impact, Accessibility",
+      };
+      return Response.json([old, {...old,source_url:old.source_url+"?ref=repeat"}]);
+    }
     if (path.endsWith("/team_members"))
       return Response.json(url.searchParams.get("member_user_id") === "eq.member" ? [{ id: "member" }] : []);
     if (path.endsWith("/guardian_budget")) return Response.json(allowed);

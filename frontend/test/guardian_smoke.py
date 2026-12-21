@@ -79,7 +79,7 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
-                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check")):
+                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence")):
                     upstream = handler.fetch(url=prize_origin+path)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
@@ -284,6 +284,32 @@ def run():
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/idea-mobile.png")
             assert not errors, errors
             print("Idea check, references, revisions, notes draft, no-match and mobile passed",flush=True)
+            page.set_viewport_size({"width":1366,"height":900})
+            intelligence = page.get_by_role("tab", name="Intelligence")
+            intelligence.click()
+            page.get_by_role("button",name="Research past editions").press("Enter")
+            page.get_by_text("City Compass",exact=True).wait_for()
+            assert page.get_by_text("2 of 2",exact=True).count()==1
+            assert page.get_by_role("link",name="Project source").first.get_attribute("href")=="https://example.org/compass"
+            assert page.get_by_text("Sample 2025",exact=True).count()==1
+            assert page.get_by_text("Practical impact",exact=True).is_visible()
+            page.get_by_role("heading",name="Hackathon Intelligence").evaluate("e=>e.scrollIntoView({block:'start'})")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/intelligence.png")
+            page.get_by_role("button",name="Add reference to notes").first.click()
+            page.get_by_role("tab", name="Notes").click()
+            assert "https://example.org/compass" in notes.input_value() and "Keep our original plan" in notes.input_value()
+            intelligence.click()
+            page.set_viewport_size({"width":390,"height":844})
+            assert page.get_by_text("City Compass", exact=True).is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_text("Include public project links",exact=True).click()
+            page.get_by_label("Add up to three Devfolio",exact=False).fill("https://example.org/unrelated")
+            page.get_by_role("button",name="Refresh research").click()
+            page.get_by_text("Use up to three public Devfolio",exact=False).wait_for()
+            assert not errors, errors
+            print("Intelligence research, source links, sample counts, notes draft and mobile validation passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("link", name="Opportunity Radar").click()
             page.get_by_label("What are you looking for?").fill("Free online student hackathons for teams of 3 with travel support")

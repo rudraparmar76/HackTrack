@@ -12,6 +12,7 @@ import { generateIdeas } from "./ideas";
 import { registerGuardian } from "./guardian-api";
 import { registerEventChanges } from "./event-changes";
 import { registerPrizes } from "./prize-api";
+import { registerIntelligence } from "./intelligence";
 import { registerIdeaCheck } from "./idea-check";
 import { registerRadar } from "./radar-api";
 
@@ -527,6 +528,7 @@ registerGuardian(app, supabase);
 registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerIdeaCheck(app, supabase);
+registerIntelligence(app, supabase);
 registerRadar(app, supabase, getUserFromToken, isCronAuthorized);
 app.use("/api/tasks/:id", guardWorkspace);
 app.use("/api/checklist/:id", guardWorkspace);
