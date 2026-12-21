@@ -43,7 +43,13 @@ def run():
                NEXT_PUBLIC_SUPABASE_ANON_KEY="fixture", NEXT_PUBLIC_API_URL="http://localhost:4000")
     server = subprocess.Popen([shutil.which("node"), "node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", str(port)],
                               env=env,cwd=root, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    prizes = None
     try:
+        prizes = subprocess.Popen([shutil.which("node"), "backend/test/prize-fixture.cjs"],
+                                  cwd=root.parent, stdout=subprocess.PIPE, text=True,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        prize_origin = prizes.stdout.readline().strip()
+        assert prize_origin.startswith("http://127.0.0.1:"), prize_origin
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=.5).close()
@@ -69,6 +75,10 @@ def run():
                 path = urlparse(req.url).path
                 if req.method == "OPTIONS":
                     return handler.fulfill(status=204, headers=cors)
+                if path.startswith(("/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist")):
+                    upstream = handler.fetch(url=prize_origin+path)
+                    return handler.fulfill(status=upstream.status, body=upstream.body(),
+                                           headers={**cors, "Content-Type":"application/json"})
                 if path == "/api/hackathons/demo/changes":
                     assert req.headers["authorization"] == "Bearer fixture"
                     if req.method == "POST":
@@ -171,7 +181,44 @@ def run():
             page.get_by_role("button", name="Follow changes").wait_for()
             assert not monitor["following"]
             print("Follow, event diff, notifications, deep link and opt-out passed",flush=True)
+            page.get_by_role("tab", name="Prizes").click()
+            page.get_by_label("Project idea", exact=True).fill("Quiet campus map")
+            page.get_by_label("Tech stack", exact=True).fill("React, Gemini API")
+            page.get_by_label("Implementation evidence", exact=True).fill("We integrated the Gemini API for summaries.")
+            page.get_by_role("button", name="Find prize matches").click()
+            page.get_by_text("Potential", exact=True).wait_for()
+            page.get_by_role("button", name="1 of 2 conditions met").click()
+            add = page.get_by_role("button", name="Add 1 task to checklist")
+            add.click()
+            page.get_by_text("1 task added", exact=False).wait_for()
+            add.click()
+            page.get_by_text("already on your checklist", exact=False).wait_for()
+            page.set_viewport_size({"width":390,"height":844})
+            add.scroll_into_view_if_needed()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/prize.png")
+            select = page.get_by_role("combobox", name="Review Submit a separate sponsor form.", exact=True)
+            select.select_option("blocked")
+            page.get_by_text("Incompatible", exact=True).wait_for()
+            select.select_option("met")
+            page.get_by_text("Confirmed", exact=True).wait_for()
+            page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("tab", name="Checklist").click()
+            page.get_by_text("[Best use of Gemini] Complete submission step", exact=False).wait_for()
+            page.get_by_role("tab", name="Prizes").click()
+            page.get_by_text("Confirmed", exact=True).wait_for()
+            page.get_by_label("Use pasted prize rules", exact=False).check()
+            pasted = page.get_by_label("Prize rules", exact=True)
+            pasted.fill("No prize data")
+            page.get_by_role("button", name="Refresh matches").click()
+            page.get_by_text("No prize headings found.", exact=False).wait_for()
+            pasted.fill("## Best campus tool\nMust not use Gemini.\n## Maps award\nMust use Maps.")
+            page.get_by_role("button", name="Refresh matches").click()
+            page.get_by_text("Incompatible", exact=True).wait_for()
+            page.get_by_text("Potential", exact=True).wait_for()
+            page.get_by_role("tab", name="Checklist").click()
+            print("Prize matching, mobile layout, team review and checklist imports passed",flush=True)
             page.get_by_role("checkbox", name="Demo video",exact=False).check()
             page.get_by_label("Video length in seconds").fill("150")
             page.get_by_role("button", name="Check submission").click()
@@ -183,6 +230,9 @@ def run():
             print("Team checklist, check and tick persistence passed",flush=True)
             browser.close()
     finally:
+        if prizes is not None:
+            prizes.terminate()
+            prizes.wait()
         auth.shutdown()
         auth.server_close()
         if os.name == "nt" and server.poll() is None:

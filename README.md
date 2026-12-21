@@ -16,6 +16,7 @@ See the [prioritized feature checklist](MOATS.md) for upcoming work, acceptance 
 | Feature | Description |
 |---------|-------------|
 | **Hackathon Change Detection** | Select **Follow changes** in a tracked event’s Overview. Open Notifications to compare previous and current details with the official source. |
+| **Prize & Sponsor Matcher** | Open **Prizes** in a tracked event to compare the team’s idea, tools and evidence with sponsor rules. Review conflicts and add missing steps to the shared checklist. |
 | **Submission Guardian** | Open the Checklist tab or use [the guest checker](https://www.hack-track.tech/check) to review event requirements, test signed-out access and compare video length and team size. |
 | **Smart Link Scraper** | Paste an event link (Devfolio, DevPost, Unstop) and our platform-aware scraper extracts all crucial details: deadlines, prize pools, tracks, teams, and more. |
 | **Live Hackathon Discovery** | Browse open hackathons scraped directly from the web—no hunting required. Real-time updates ensure you never miss an opportunity. |
@@ -227,6 +228,14 @@ Apply [008_event_changes.sql](backend/supabase/migrations/008_event_changes.sql)
 Following is personal. The first successful fetch sets a baseline. The scheduler checks for due sources every 15 minutes and processes up to 16 distinct URLs per batch. Each source is due again after three hours, or after an hour if unavailable. Manual refreshes are limited to one per source per five minutes. A recent matching Devpost directory record can supply dates, prizes and tracks when direct HTML is blocked.
 
 Overview keeps the last 20 updates per source. The timestamp is when HackTrack detected the change. Missing fields retain their previous values. In-app notifications group fields from one check into one alert per follower. Check the organizer’s instructions before editing your saved dates or reminders. Changing the event URL ends existing subscriptions for that workspace.
+
+### Prize & Sponsor Matcher
+
+Apply [010_prize_matcher.sql](backend/supabase/migrations/010_prize_matcher.sql) after Guardian and workspace security, before deploying the API. No new keys or background jobs are required. Build the backend before running the browser smoke test. Its prize workflow uses the local Express API and an ephemeral PostgreSQL database.
+
+Open **Prizes**, enter a project or choose an existing AI idea, and select **Find prize matches**. The matcher reads Devfolio prize listings, recognizable English prize sections on event pages, or the saved description. If the source is incomplete, paste the official rules with one `## Prize title` per award and shared restrictions under `General rules`. The report covers up to 30 prizes. Use **Refresh matches** to check again.
+
+The team shares the latest report. Stack overlap helps rank awards. Explicit implementation evidence or team review can satisfy conditions. A conflict makes the match incompatible. Confirmed means the extracted conditions were met according to your team. Check the original terms and submit any required forms yourself. Checklist imports preserve existing tasks, including completed ones.
 
 ### 4. Run locally
 

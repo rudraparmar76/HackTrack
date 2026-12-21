@@ -55,6 +55,7 @@ import { motion } from "framer-motion";
 import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
+import PrizeMatcher from "@/components/prize-matcher";
 import FindTeammates from "@/components/find-teammates";
 import { HackathonPipeline, PipelineStatus } from "@/components/hackathon-pipeline";
 
@@ -628,7 +629,7 @@ export default function HackathonDetailPage() {
       <Tabs defaultValue="overview" className="w-full">
         <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
           {[
-            ["overview", "Overview"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
+            ["overview", "Overview"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
             ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"],
           ].map(([id, label]) => (
             <TabsTrigger key={id} value={id}
@@ -936,6 +937,9 @@ export default function HackathonDetailPage() {
           </div>
         </TabsContent>
 
+        <TabsContent value="prizes" className="mt-5">
+          <PrizeMatcher workspace={hackathonId} ideas={aiIdeas} />
+        </TabsContent>
         {/* Checklist Tab */}
         <TabsContent value="checklist" className="mt-5 space-y-5">
           <Guardian key={hackathonId} workspace={hackathonId} />

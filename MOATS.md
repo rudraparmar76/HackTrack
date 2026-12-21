@@ -2,7 +2,7 @@
 
 Work from the top down. Each numbered checkbox represents a user-facing feature. Smaller checkboxes track milestones that can ship separately.
 
-**Progress** — 2 of 10 features verified. Prize & Sponsor Matcher is next.
+**Progress** — 3 of 10 features verified. Idea Reality Check is next.
 
 ## P0 · Prevent avoidable submission failures
 
@@ -18,9 +18,9 @@ These three features share the same event rules, sources and update history. Ext
   - [x] Compare successful snapshots of deadlines, venue, format, eligibility, team size, tracks and required deliverables. Ignore formatting changes and failed fetches.
   - [x] Show old and new values with the official source. Update affected checks and notify opted-in followers once per change. Replay a deadline extension twice and verify one alert. Check that a scraper outage sends none.
 
-- [ ] **3. Prize & Sponsor Matcher** — Find prizes a team could pursue with its current project.
-  - [ ] Extract sponsor requirements, exclusions, prize combinations and separate submission steps with references.
-  - [ ] Compare them with the team's idea, stack and evidence. Show confirmed, potential and incompatible matches with reasons. Verify missing requirements can be added to the checklist without duplicates.
+- [x] **3. Prize & Sponsor Matcher** — Find prizes a team could pursue with its current project.
+  - [x] Extract sponsor requirements, exclusions, prize combinations and separate submission steps with references.
+  - [x] Compare them with the team's idea, stack and evidence. Show confirmed, potential and incompatible matches with reasons. Verify missing requirements can be added to the checklist without duplicates.
 
 **Measure** how many confirmed blockers teams resolve before submitting, how many alerts they flag as incorrect and how often they share a report with a teammate.
 
@@ -47,6 +47,7 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
+| 2026-12-21 · 3. Prize & Sponsor Matcher | Open Prizes to rank awards, review sponsor conditions with teammates and add outstanding steps to Team tasks. | [Prize extraction](backend/src/prize-rules.ts), [evidence checks](backend/src/prize-matcher.ts) and [versioned checklist imports](backend/supabase/migrations/010_prize_matcher.sql) power the [team report](frontend/src/components/prize-matcher.tsx). | [Tests](backend/test/prizes.test.cjs) covered exclusions, combinations, access, concurrent imports and completed tasks. [Browser checks](frontend/test/guardian_smoke.py) covered all three statuses, saved reports, pasted rules and mobile layout. [Makeathon](https://makeathon-9.devfolio.co/prizes) yielded five awards and three Adaption conditions. | Verified locally. Team confirmations rely on self-reported evidence. Check official terms and submit forms separately. |
 | 2026-12-21 · 2. Hackathon Change Detection | Follow an event from Overview, compare changes and open alerts from Notifications. | [Source extraction](backend/src/event-snapshot.ts), [scheduled checks](backend/src/event-changes.ts) and [atomic delivery](backend/supabase/migrations/008_event_changes.sql) share snapshots per URL and refresh Guardian rules. | [Database and API tests](backend/test/event-changes.test.cjs) verified concurrent runs, two replays, an outage and opt-out. [Browser tests](frontend/test/guardian_smoke.py) verified following, comparisons, inbox navigation and unfollowing. | [Live](https://www.hack-track.tech/dashboard) in `0de4933`. In-app alerts only. Saved dates and personal reminders stay under user control. |
 | 2026-12-21 · 1. Submission Guardian | Check team or guest submissions, fix issues, rerun checks and revoke shared reports. | [Rules and comparisons](backend/src/guardian.ts), [workspace and guest API](backend/src/guardian-api.ts), [private storage](backend/supabase/migrations/007_guardian.sql) and [checklist UI](frontend/src/components/guardian.tsx). | [API and database tests](backend/test/guardian.test.cjs) covered different video limits, stale results, link failures, team access and revocation. [Browser checks](frontend/test/guardian_smoke.py) covered mobile and desktop with a simulated team. | [Live](https://www.hack-track.tech/check) in `d02bb6e`. Blocked sources and missing evidence require confirmation. |
 

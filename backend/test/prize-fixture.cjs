@@ -1,0 +1,97 @@
+// Isolated Supabase REST fixture. Exercise the real app and the actual SQL
+// function against an ephemeral Postgres database without production access.
+const { PGlite } = require("@electric-sql/pglite");
+const { readFileSync } = require("node:fs");
+const { resolve } = require("node:path");
+const { once } = require("node:events");
+
+async function startFixture() {
+  const db = new PGlite();
+  const id = "10000000-0000-4000-8000-000000000001";
+  const query = async (sql, ...args) => (await db.query(sql, args)).rows;
+  await db.exec(
+    "create role anon; create role authenticated; create role service_role bypassrls; create table hackathons(id uuid primary key); create table checklist_items(id uuid primary key default gen_random_uuid(),hackathon_id uuid,label text,checked boolean,order_index integer)",
+  );
+  await query("insert into hackathons values($1)", id);
+  await query(
+    "insert into checklist_items(hackathon_id,label,checked,order_index) values($1,'Team-owned task',true,3)",
+    id,
+  );
+  const sql = readFileSync(resolve(__dirname, "../supabase/migrations/010_prize_matcher.sql"), "utf8");
+  await db.exec(sql);
+  await db.exec(sql);
+  const manual = "## Best use of Gemini\nMust use Gemini API.\nSubmit a separate sponsor form.";
+  const event = { id: "demo", user_id: "fixture", url: null, description: manual };
+  const original = global.fetch;
+  Object.assign(process.env, {
+    SUPABASE_URL: "https://db.example.test",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture",
+    VERCEL_ENV: "test",
+  });
+  let allowed = true;
+  global.fetch = async (input, options) => {
+    const req = new Request(input, options),
+      url = new URL(req.url);
+    if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");
+    const path = url.pathname;
+    const user = req.headers.get("authorization")?.slice(7);
+    if (path === "/auth/v1/user") return Response.json({ id: user });
+    if (path.endsWith("/hackathons"))
+      return Response.json(req.headers.get("accept")?.includes("object") ? event : [event]);
+    if (path.endsWith("/team_members"))
+      return Response.json(url.searchParams.get("member_user_id") === "eq.member" ? [{ id: "member" }] : []);
+    if (path.endsWith("/guardian_budget")) return Response.json(allowed);
+    if (path.endsWith("/checklist_items"))
+      return Response.json(await query("select * from checklist_items order by order_index"));
+    if (path.endsWith("/prize_reports")) {
+      if (req.method === "GET")
+        return Response.json(
+          await query("select report,version from prize_reports where hackathon_id=$1", id),
+        );
+      const row = await req.json();
+      const data =
+        req.method === "POST"
+          ? await query(
+              "insert into prize_reports(hackathon_id,report,version) values($1,$2,$3) returning version",
+              id,
+              JSON.stringify(row.report),
+              row.version,
+            )
+          : await query(
+              "update prize_reports set report=$2,version=$3 where hackathon_id=$1 and version=$4 returning version",
+              id,
+              JSON.stringify(row.report),
+              row.version,
+              url.searchParams.get("version").slice(3),
+            );
+      return Response.json(data);
+    }
+    if (path.endsWith("/add_prize_tasks")) {
+      const { expected, prize_id, workspace } = await req.json();
+      if (workspace !== "demo") throw Error("Wrong workspace");
+      const [row] = await query("select add_prize_tasks($1,$2,$3) as n", id, expected, prize_id);
+      return Response.json(row.n);
+    }
+    throw Error("Unknown test route");
+  };
+  const app = require("../dist/index").default;
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const origin = "http://127.0.0.1:" + server.address().port;
+  return {
+    db,
+    query,
+    original,
+    origin,
+    id,
+    manual,
+    budget: (value) => (allowed = value),
+    close: async () => {
+      global.fetch = original;
+      server.close();
+      await db.close();
+    },
+  };
+}
+module.exports = { startFixture };
+if (require.main === module) startFixture().then((f) => console.log(f.origin));
