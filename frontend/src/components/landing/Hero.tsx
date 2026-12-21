@@ -16,7 +16,7 @@ const fadeUp = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 1, 0.5, 1] as const } },
 };
 
-export default function Hero() {
+export default function Hero({ watchDemo }: { watchDemo: () => void }) {
   return (
     <section className="hero-section">
       {/* Background Soft Pastel Blobs & Gradients */}
@@ -74,7 +74,7 @@ export default function Hero() {
           <Link href="/login?mode=signup" className="btn-primary-lg">
             Start Your Journey →
           </Link>
-          <a href="#walkthrough" className="btn-ghost-lg gap-2">
+          <a href="#walkthrough" className="btn-ghost-lg gap-2" onClick={watchDemo}>
             <CirclePlay size={21} aria-hidden="true" />
             Watch demo
           </a>

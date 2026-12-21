@@ -36,7 +36,7 @@ async def main():
             except OSError:
                 await asyncio.sleep(.25)
         async with async_playwright() as pw:
-            browser = await pw.chromium.launch()
+            browser = await pw.chromium.launch(channel=os.getenv("CHROME_CHANNEL") or None)
             page = await browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
             auth_ready = asyncio.Event()
             attempts = 0
@@ -186,6 +186,48 @@ async def main():
             await links.first.focus()
             await page.keyboard.press("Tab")
             assert await links.nth(1).evaluate("a => document.activeElement === a")
+            for width,version in [(1440,"demo"),(375,"mobile")]:
+                await page.set_viewport_size({"width":width,"height":844})
+                await page.goto(origin + "/")
+                video = page.locator("#walkthrough video")
+                assert await video.get_attribute("src") is None
+                await page.get_by_role("link",name="Watch demo",exact=True).click()
+                await page.wait_for_url("**/#walkthrough")
+                await page.wait_for_function("""() => {
+                  const v=document.querySelector('#walkthrough video')
+                  return !v.paused && v.currentTime > .3 && v.textTracks[0]?.activeCues?.length
+                }""")
+                assert (await video.evaluate("v=>v.currentSrc")).endswith("/"+version+".mp4")
+                assert await video.evaluate("v=>v.duration===100 && v.controls")
+                pos = await video.bounding_box()
+                assert 0 <= pos["y"] < 390 and pos["y"]+pos["height"] <= 844, pos
+                await page.get_by_role("button",name="Passport",exact=False).click()
+                await page.wait_for_function("""() => {
+                  const v=document.querySelector('#walkthrough video')
+                  return !v.paused && !v.seeking && v.currentTime>90.6 && v.currentTime<94
+                }""")
+                chapter=page.get_by_role("button",name="Passport",exact=False)
+                await page.wait_for_function("""() =>
+                  document.querySelector('[aria-label="Video chapters"] [aria-current=true]')?.textContent.includes("Passport")""")
+                assert await chapter.evaluate("el=>getComputedStyle(el).backgroundColor") == "rgb(225, 243, 235)"
+                await page.goto(origin + "/")
+                await page.reload()
+                await page.get_by_role("button",name="Find teammates",exact=False).click()
+                await page.wait_for_function("""() => {
+                  const v=document.querySelector('#walkthrough video')
+                  return !v.paused && !v.seeking && v.currentTime>56.7 && v.currentTime<62
+                }""")
+                await page.reload()
+                if width < 640:
+                    await page.get_by_role("button",name="Toggle navigation").click()
+                await page.get_by_role("link",name="Demo",exact=True).or_(
+                    page.get_by_role("link",name="DEMO",exact=True)).click()
+                await page.wait_for_url("**/#walkthrough")
+                await page.wait_for_function("""() => {
+                  const v=document.querySelector('#walkthrough video')
+                  return !v.paused && v.currentTime > .25 && v.getBoundingClientRect().top < innerHeight
+                }""")
+            print("Landing demo, captions and chapter jumps passed for mobile and desktop.")
             await browser.close()
             print("Passed location permissions, city detection, mobile discovery, keyboard retry, menu, viewport and skip-link checks.")
     finally:

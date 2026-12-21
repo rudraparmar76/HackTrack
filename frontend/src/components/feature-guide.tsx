@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { flushSync } from "react-dom";
+import DemoPlayer, { type DemoHandle } from "./demo-player";
+import guide from "./feature-guide.module.css";
 import { useState, useSyncExternalStore, useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -196,6 +199,19 @@ export default function FeatureGuide({
   query = "",
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const demo = useRef<DemoHandle>(null);
+  const watch = useRef<HTMLButtonElement>(null);
+
+  function watchDemo() {
+    flushSync(() => setWatching(true));
+    demo.current?.play();
+  }
+
+  function backToGuide() {
+    setWatching(false);
+    requestAnimationFrame(() => watch.current?.focus());
+  }
   const [selected, setSelected] = useState("");
   const [loaded, setLoaded] = useState<EventChoice[]>();
   const [failed, setFailed] = useState(false);
@@ -237,6 +253,7 @@ export default function FeatureGuide({
   }, [open, workspace, events]);
   function show(value: boolean) {
     if (value) {
+      setWatching(false);
       selecting.current = false;
       setGroup(findTool(recommended || null)?.group ?? 0);
       setTour(startWithTour ? 0 : null);
@@ -256,7 +273,7 @@ export default function FeatureGuide({
     setOpen(false);
     onPick?.(key);
   }
-  function action(key: ToolKey, text: string, compact = false) {
+  function action(key: ToolKey, text: string, compact = false, tone = 0) {
     const tool = findTool(key)!;
     const href =
       tool.path ||
@@ -268,19 +285,17 @@ export default function FeatureGuide({
       </>
     ) : (
       <>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff0e3] text-[#914014]">
-          <tool.icon size={19} />
+        <span className={guide.tile} data-tone={tone % 4}>
+          <tool.icon size={22} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-bold">{text}</span>
-          <span className={"block " + muted}>{tool.detail}</span>
+          <span className="block text-base font-extrabold">{text}</span>
+          <span className="mt-1 block text-sm leading-5 text-[#506672]">{tool.detail}</span>
         </span>
-        <ChevronRight size={17} className="shrink-0" />
+        <ChevronRight size={18} className={guide.arrow + " shrink-0"} aria-hidden />
       </>
     );
-    const css = compact
-      ? styles.primary
-      : "flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-[#fff8f2] focus-visible:bg-[#fff8f2]";
+    const css = compact ? styles.primary : guide.tool;
     return href ? (
       <Link prefetch={false} key={key} href={href} onClick={() => setOpen(false)} className={css}>
         {content}
@@ -308,170 +323,215 @@ export default function FeatureGuide({
         )}
       </DialogTrigger>
       <DialogContent
-        className="flex max-h-[90dvh] w-[94vw] max-w-xl flex-col gap-3 overflow-y-auto rounded-2xl border-[#ead5c4] bg-white p-4 text-[#1b3a47] sm:rounded-[20px] sm:p-6 [&>button:last-child]:right-1 [&>button:last-child]:top-1 [&>button:last-child]:p-3.5"
+        className={guide.guide}
+        data-watching={watching}
+        onOpenAutoFocus={(e) => {
+          if (input.current && window.matchMedia("(pointer: fine)").matches) {
+            e.preventDefault();
+            input.current.focus();
+          } else {
+            e.preventDefault();
+            (e.target as HTMLElement).focus();
+          }
+        }}
+        onEscapeKeyDown={(e) => {
+          if (watching) {
+            e.preventDefault();
+            backToGuide();
+          }
+        }}
         aria-describedby={undefined}
         onCloseAutoFocus={(e) => {
           if (selecting.current) e.preventDefault();
         }}
       >
-        <DialogTitle className="pr-7 text-xl">{step ? "Quick tour" : "Feature guide"}</DialogTitle>
-        {!workspace && choices && choices.length > 0 && (
-          <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">
-            Workspace
-            <select
-              className={styles.field + " flex-1 basis-40"}
-              value={event?.id}
-              onChange={(e) => setSelected(e.target.value)}
+        <header className={guide.banner}>
+          <DialogTitle className={guide.title}>
+            {watching ? "HackTrack demo" : step ? "Quick tour" : "Feature guide"}
+          </DialogTitle>
+          <p>
+            {watching
+              ? "1 min 40 sec · English captions"
+              : step
+                ? "Three steps to get started"
+                : "What would you like to do?"}
+          </p>
+        </header>
+        {watching && (
+          <div className="p-3 sm:p-5">
+            <button
+              type="button"
+              onClick={backToGuide}
+              className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold hover:underline"
             >
-              {choices.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {workspace && <p className="truncate text-sm text-[#506672]">{workspace.name}</p>}
-        {failed && (
-          <p role="alert">
-            Couldn’t load events.{" "}
-            <Link href="/dashboard" className="underline">
-              Open dashboard
-            </Link>
-          </p>
-        )}
-        {!workspace && !choices && !failed && (
-          <p role="status" className={muted}>
-            Loading your events…
-          </p>
-        )}
-        {locked && !event ? (
-          <div className="space-y-4 rounded-xl bg-[#fff7ef] p-4">
-            <h3 className="font-bold">{findTool(locked)?.title}</h3>
-            <p className={muted}>
-              This tool lives in each event workspace. Track a hackathon, then open Feature guide there.
-            </p>
-            <div className={row}>
-              <Link href="/discover" className={styles.primary}>
-                Find an event
-              </Link>
-              <Link href="/hackathon/new" className={styles.secondary}>
-                Track New
-              </Link>
-            </div>
-            <button className="min-h-11 font-bold underline" onClick={() => setLocked(undefined)}>
+              <ArrowLeft size={17} />
               Back to guide
             </button>
+            <DemoPlayer ref={demo} />
           </div>
-        ) : step && tour !== null ? (
-          <div className="space-y-4" aria-live="polite">
-            <div className="space-y-3 rounded-2xl bg-[#fff7ef] p-5">
-              <p className="flex items-center gap-2 text-sm font-bold text-[#8a431c]">
-                <step.icon size={19} />
-                Step {tour + 1} of {steps.length}
-              </p>
-              <h3 className="text-xl font-bold">{step.title}</h3>
-              <p className={muted}>{step.text}</p>
-              {action(step.key, step.action, true)}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button className="min-h-11 text-sm font-bold underline" onClick={() => setTour(null)}>
-                All features
-              </button>
-              <div className={row}>
-                {tour > 0 && (
-                  <button className={styles.secondary} onClick={() => setTour(tour - 1)}>
-                    <ArrowLeft size={15} />
-                    Back
-                  </button>
-                )}
-                {tour < steps.length - 1 ? (
-                  <button className={styles.primary} onClick={() => setTour(tour + 1)}>
-                    Next <ArrowRight size={15} />
-                  </button>
-                ) : (
-                  <button className={styles.primary} onClick={() => setOpen(false)}>
-                    <Check size={16} />
-                    Done
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="relative">
-              <Search aria-hidden size={17} className="absolute left-3 top-3.5 text-[#526672]" />
-              <input
-                ref={input}
-                type="search"
-                aria-label="Search features"
-                value={search}
-                placeholder="Try “pitch”, “deadline” or “team”"
-                className={styles.field + " !pl-10"}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  list.current?.scrollTo(0, 0);
-                }}
-              />
-            </div>
-            {!search.trim() && (
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Choose a goal">
-                {groups.map((name, i) => (
-                  <button
-                    key={name}
-                    onClick={() => {
-                      setGroup(i);
-                      list.current?.scrollTo(0, 0);
-                    }}
-                    aria-pressed={i === group}
-                    className="min-h-10 rounded-xl bg-[#f7f3ef] px-3 text-sm font-semibold aria-pressed:bg-[#1b3a47] aria-pressed:text-white"
-                  >
-                    {name}
-                  </button>
+        )}
+        <div className={guide.body} style={watching ? { display: "none" } : undefined}>
+          {!workspace && choices && choices.length > 0 && (
+            <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">
+              Workspace
+              <select
+                className={styles.field + " flex-1 basis-40"}
+                value={event?.id}
+                onChange={(e) => setSelected(e.target.value)}
+              >
+                {choices.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
                 ))}
-              </div>
-            )}
-            <div
-              ref={list}
-              className="min-h-28 overflow-y-auto overscroll-contain border-y border-[#f0e5dc] py-1 [overflow-wrap:anywhere]"
-            >
-              <p aria-live="polite" className="sr-only">
-                {results.length} features
+              </select>
+            </label>
+          )}
+          {workspace && <p className="truncate text-sm text-[#506672]">{workspace.name}</p>}
+          {failed && (
+            <p role="alert">
+              Couldn’t load events.{" "}
+              <Link href="/dashboard" className="underline">
+                Open dashboard
+              </Link>
+            </p>
+          )}
+          {!workspace && !choices && !failed && (
+            <p role="status" className={muted}>
+              Loading your events…
+            </p>
+          )}
+          {locked && !event ? (
+            <div className={guide.locked + " space-y-4"}>
+              <h3 className="font-bold">{findTool(locked)?.title}</h3>
+              <p className={muted}>
+                This tool lives in each event workspace. Track a hackathon, then open Feature guide there.
               </p>
-              {results.map(([key, tool]) => action(key, tool.title))}
-              {!results.length && (
-                <div className="p-3">
-                  <p>No matching features.</p>
-                  <button
-                    className="min-h-11 font-bold underline"
-                    onClick={() => {
-                      setSearch("");
-                      input.current?.focus();
-                    }}
-                  >
-                    Clear search
-                  </button>
+              <div className={row}>
+                <Link href="/discover" className={styles.primary}>
+                  Find an event
+                </Link>
+                <Link href="/hackathon/new" className={styles.secondary}>
+                  Track New
+                </Link>
+              </div>
+              <button className="min-h-11 font-bold underline" onClick={() => setLocked(undefined)}>
+                Back to guide
+              </button>
+            </div>
+          ) : step && tour !== null ? (
+            <div className="space-y-4" aria-live="polite">
+              <div className={guide.tour + " space-y-3"}>
+                <div aria-hidden className="flex gap-1.5">
+                  {steps.map((item, i) => (
+                    <span
+                      key={item.key}
+                      className={"h-1.5 flex-1 rounded-full " + (i <= tour ? "bg-[#ab561f]" : "bg-[#eed6bf]")}
+                    />
+                  ))}
+                </div>
+                <p className="flex items-center gap-2 text-sm font-bold text-[#8a431c]">
+                  <step.icon size={19} />
+                  Step {tour + 1} of {steps.length}
+                </p>
+                <h3 className="text-xl font-bold">{step.title}</h3>
+                <p className={muted}>{step.text}</p>
+                {action(step.key, step.action, true)}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button className="min-h-11 text-sm font-bold underline" onClick={() => setTour(null)}>
+                  All features
+                </button>
+                <div className={row}>
+                  {tour > 0 && (
+                    <button className={styles.secondary} onClick={() => setTour(tour - 1)}>
+                      <ArrowLeft size={15} />
+                      Back
+                    </button>
+                  )}
+                  {tour < steps.length - 1 ? (
+                    <button className={styles.primary} onClick={() => setTour(tour + 1)}>
+                      Next <ArrowRight size={15} />
+                    </button>
+                  ) : (
+                    <button className={styles.primary} onClick={() => setOpen(false)}>
+                      <Check size={16} />
+                      Done
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className={guide.search}>
+                <Search aria-hidden size={19} className="absolute left-4 top-3.5 text-[#526672]" />
+                <input
+                  ref={input}
+                  type="search"
+                  aria-label="Search features"
+                  value={search}
+                  placeholder="Try “pitch”, “deadline” or “team”"
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    list.current?.scrollTo(0, 0);
+                  }}
+                />
+              </div>
+              {!search.trim() && (
+                <div className={guide.goals} role="group" aria-label="Choose a goal">
+                  {groups.map((name, i) => (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        setGroup(i);
+                        list.current?.scrollTo(0, 0);
+                      }}
+                      aria-pressed={i === group}
+                    >
+                      {name}
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-              <button className={row + " min-h-11"} onClick={() => setTour(0)}>
-                <Map size={16} />
-                Quick tour
-              </button>
-              {account && (
-                <button className="min-h-11 underline" onClick={toggle}>
-                  {off ? "Show suggestions" : "Hide suggestions"}
+              <div ref={list} className={guide.list}>
+                <p aria-live="polite" className="sr-only">
+                  {results.length} features
+                </p>
+                {results.map(([key, tool], i) => action(key, tool.title, false, i))}
+                {!results.length && (
+                  <div className="p-3">
+                    <p>No matching features.</p>
+                    <button
+                      className="min-h-11 font-bold underline"
+                      onClick={() => {
+                        setSearch("");
+                        input.current?.focus();
+                      }}
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className={guide.actions}>
+                <button onClick={() => setTour(0)}>
+                  <Map size={17} />
+                  Quick tour
                 </button>
-              )}
-              <Link className={row + " min-h-11"} href="/#walkthrough" onClick={() => setOpen(false)}>
-                <PlayCircle size={16} />
-                Watch demo
-              </Link>
-            </div>
-          </>
-        )}
+                {account && (
+                  <button onClick={toggle}>
+                    <Lightbulb size={17} />
+                    {off ? "Show suggestions" : "Hide suggestions"}
+                  </button>
+                )}
+                <button ref={watch} type="button" className={guide.watch} onClick={watchDemo}>
+                  <PlayCircle size={19} /> Watch demo
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

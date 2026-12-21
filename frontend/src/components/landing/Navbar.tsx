@@ -13,7 +13,7 @@ const navLinks = [
   { label: "GITHUB", href: "https://github.com/rudraparmar76/HackTrack", external: true },
 ];
 
-export default function Navbar() {
+export default function Navbar({ watchDemo }: { watchDemo: () => void }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -42,6 +42,8 @@ export default function Navbar() {
               >
                 {link.label}
               </a>
+            ) : link.href === "#walkthrough" ? (
+              <a key={link.label} href={link.href} onClick={watchDemo} className="navbar-link">{link.label}</a>
             ) : (
               <Link key={link.label} href={link.href} className="navbar-link">
                 {link.label}
@@ -99,7 +101,10 @@ export default function Navbar() {
                     key={link.label}
                     href={link.href}
                     className="navbar-mobile-link"
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => {
+                      if (link.href === "#walkthrough") watchDemo();
+                      setMobileOpen(false);
+                    }}
                   >
                     {link.label}
                   </Link>

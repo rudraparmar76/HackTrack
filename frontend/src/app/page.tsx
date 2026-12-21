@@ -1,6 +1,8 @@
 "use client";
 
 import Navbar from "@/components/landing/Navbar";
+import { useRef } from "react";
+import type { DemoHandle } from "@/components/demo-player";
 import Hero from "@/components/landing/Hero";
 import Walkthrough from "@/components/landing/Walkthrough";
 import Schedule from "@/components/landing/Schedule";
@@ -13,6 +15,10 @@ import DiscordCTA from "@/components/landing/DiscordCTA";
 import Footer from "@/components/landing/Footer";
 
 export default function LandingPage() {
+  const demo = useRef<DemoHandle>(null);
+  function watchDemo() {
+    demo.current?.play();
+  }
   return (
     <div className="landing-page min-h-screen bg-[#FFEDD5] text-[#1B3A47]">
       <script
@@ -31,17 +37,17 @@ export default function LandingPage() {
         }}
       />
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <Navbar />
+      <Navbar watchDemo={watchDemo} />
       <main id="main-content" tabIndex={-1}>
-      <Hero />
-      <Walkthrough />
-      <Schedule />
-      <Features />
-      <BreathingWidget />
-      <About />
-      <Tracks />
-      <FAQ />
-      <DiscordCTA />
+        <Hero watchDemo={watchDemo} />
+        <Walkthrough player={demo} />
+        <Schedule />
+        <Features />
+        <BreathingWidget />
+        <About />
+        <Tracks />
+        <FAQ />
+        <DiscordCTA />
       </main>
       <Footer />
     </div>

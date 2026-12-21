@@ -21,6 +21,38 @@ def check_guide(page, origin, events, errors):
     dialog=page.get_by_role("dialog")
     search=dialog.get_by_role("searchbox",name="Search features")
     guide.press("Enter")
+    def check_demo(version):
+        watch = dialog.get_by_role("button", name="Watch demo", exact=True)
+        watch.click()
+        video = dialog.locator("video")
+        page.wait_for_function("""() => {
+           const v = document.querySelector('[role="dialog"] video')
+           return v && !v.paused && v.currentTime > 0.25 && v.textTracks[0]?.cues?.length
+        }""")
+        assert video.evaluate("v=>v.currentSrc").endswith("/"+version+".mp4")
+        assert video.evaluate("v=>v.duration") == 100
+        dialog.get_by_role("button", name="Prepare to submit", exact=False).click()
+        page.wait_for_function("""() => {
+          const v=document.querySelector("video")
+          return !v.seeking && v.currentTime > 62.65 && v.currentTime < 68 && !v.paused
+            && v.textTracks[0].activeCues[0]?.text.includes('three hours')
+        }""")
+        assert page.url == origin+"/dashboard"
+        shot("watch-"+version)
+        if version == "mobile":
+            page.keyboard.press("Escape")
+        else:
+            dialog.get_by_role("button", name="Back to guide").click()
+        watch.wait_for()
+        page.wait_for_function("document.activeElement.textContent.includes('Watch demo')")
+        assert not page.locator('video').count()
+
+    dialog.get_by_role("button", name="Watch demo").wait_for()
+    shot("guide-portrait")
+    search.fill("pitch")
+    check_demo("mobile")
+    assert search.input_value()=="pitch"
+    search.fill("")
     dialog.get_by_role("button",name="Quick tour").click()
     dialog.get_by_text("Step 1 of 3").wait_for()
     dialog.get_by_role("button",name="Next").click()
@@ -33,6 +65,15 @@ def check_guide(page, origin, events, errors):
     page.set_viewport_size({"width":1366,"height":900})
     dialog.wait_for(state="hidden")
     shot("start")
+    guide.click()
+    dialog.get_by_role("button", name="Watch demo").wait_for()
+    shot("guide-home")
+    assert dialog.get_by_role("heading", name="Feature guide").evaluate(
+        "el => getComputedStyle(el).color == 'rgb(255, 255, 255)'")
+    check_demo("demo")
+    page.keyboard.press("Escape")
+    dialog.wait_for(state="hidden")
+    print("Guide video, both formats, chapters, captions, Back, Escape and restored search passed",flush=True)
     page.get_by_role("link",name="I have an event").click()
     page.get_by_label("Hackathon name",exact=True).fill("River Jam")
     page.get_by_role("button",name="Track hackathon",exact=True).click()
