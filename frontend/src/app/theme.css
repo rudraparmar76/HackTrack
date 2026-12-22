@@ -5,8 +5,23 @@ body,
   color: #193b49;
   background: #fffcf7 radial-gradient(ellipse 95% 500px at 68% 0%, #fff0dc, transparent) no-repeat;
 }
+/* The signed-in shell owns the viewport. Only its sidebar and main pane scroll.
+   Keep this scoped so public pages and the landing page still scroll normally. */
+html:has(.ht-shell),
+body:has(.ht-shell) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior-y: none;
+}
 .ht-shell {
+  position: relative;
   background-color: #fbf8f2;
+}
+.ht-shell #workspace-content,
+.ht-shell .ht-nav {
+  min-height: 0;
+  overscroll-behavior-y: contain;
 }
 .ht-serif {
   font:
@@ -74,7 +89,7 @@ body,
   letter-spacing: -0.04em;
 }
 .ht-event-header > div:first-child {
-  border-radius: 20px 20px 0 0;
+  border-radius: inherit;
   background:
     linear-gradient(105deg, #fffdf9 12%, #fff7e9eb 55%, #fff8eb26),
     url("/walkthrough/valley.svg") right bottom/90% 73% no-repeat,

@@ -16,7 +16,8 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceNav } from "@/components/workspace-nav";
 import { Completion, EmptyPanel, WorkspaceHeader } from "@/components/workspace-ui";
 import CountdownTimer from "@/components/countdown-timer";
 import {
@@ -578,13 +579,6 @@ export default function HackathonDetailPage() {
     else if(window.location.hash==="#event-changes") focusTool("event-changes");
   },[loading,selected]);
 
-  useEffect(()=>{
-    const list=document.querySelector<HTMLElement>('#event-tools [role="tablist"]');
-    const tab=list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if(list&&tab&&list.scrollWidth>list.clientWidth) {
-      list.scrollLeft+=tab.getBoundingClientRect().left-list.getBoundingClientRect().left-(list.clientWidth-tab.offsetWidth)/2;
-    }
-  },[activeTab,loading]);
 
   if (loading) return <LoadingState label="Loading hackathon" />;
 
@@ -687,7 +681,7 @@ export default function HackathonDetailPage() {
         )}
       </div>
 
-      <header className={panel + " ht-event-header"}>
+      <header className={panel + " ht-event-header overflow-hidden"}>
         <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
           <EventMark large name={hackathon.name} url={hackathon.banner_url} />
           <div className="min-w-0 flex-[1_1_10rem]">
@@ -696,15 +690,17 @@ export default function HackathonDetailPage() {
             </div>
             <h1 className="font-display text-2xl leading-tight text-[#1b3a47] [overflow-wrap:anywhere] sm:text-3xl">{hackathon.name}</h1>
           </div>
-          {website && (
-            <a href={website} target="_blank" rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1b3a47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
-              Event website <ExternalLink size={16} />
-            </a>
-          )}
+          <div className={styles.eventActions}>
+            <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus}
+              pending={pendingStage} onPending={setPendingStage} website={website} reviewChecklist={() => openTool("checklist")} />
+            {website && (
+              <a href={website} target="_blank" rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1b3a47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
+                Event website <ExternalLink size={16} />
+              </a>
+            )}
+          </div>
         </div>
-        <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus}
-          pending={pendingStage} onPending={setPendingStage} website={website} reviewChecklist={() => openTool("checklist")} />
         {step === 0 && <p className="border-t border-[#eee4db] px-5 py-3 text-sm text-[#475f6b]">
           Tracking saves this event in HackTrack. <button className="font-bold underline" onClick={()=>setPendingStage("registered")}>Register with the organizer</button> to participate.
         </p>}
@@ -714,17 +710,7 @@ export default function HackathonDetailPage() {
       </header>
 
       <Tabs id="event-tools" value={activeTab} onValueChange={changeTab} className="w-full">
-        <TabsList aria-label="Event workspace" className={`${styles.tabs} !grid h-auto gap-1 rounded-2xl border border-[#ead5c4] bg-white/70 p-1.5`}>
-          {[
-            ["overview", "Overview"], ["war-room", "War Room"], ["intelligence", "Intelligence"], ["idea-check", "Idea check"], ["prizes", "Prizes"], ["checklist", "Checklist"], ["teammates", "Find teammates"],
-            ["team", `Team (${team.length})`], ["progress", "Progress"], ["notes", "Notes"], ["pitch", "Pitch practice"], ["passport", "Passport"],
-          ].map(([id, label]) => (
-            <TabsTrigger key={id} value={id}
-              className="min-h-11 whitespace-normal rounded-xl px-1.5 text-[13px] font-bold text-[#445b66] transition-colors hover:bg-white data-[state=active]:bg-[#1b3a47] data-[state=active]:text-white">
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <WorkspaceNav active={activeTab} members={team.length} select={changeTab} />
 
         <TabsContent value="war-room" className="mt-5">
           <WarRoom key={hackathonId+hackathon.status} workspace={hackathonId} openTab={changeTab}

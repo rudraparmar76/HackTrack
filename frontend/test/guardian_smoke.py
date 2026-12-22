@@ -12,6 +12,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 from guide_checks import check_guide
+from workspace_checks import check_scroll, open_tool
 from journey_checks import check_signup, check_submission
 
 root = Path(__file__).resolve().parents[1]
@@ -105,7 +106,7 @@ def run():
                     upstream = handler.fetch(url=prize_origin+path, max_retries=1 if req.method == "GET" else 0)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
                                            headers={**cors, "Content-Type":"application/json"})
-                if path == "/api/hackathons/demo/changes":
+                if path in ("/api/hackathons/demo/changes", "/api/hackathons/long/changes"):
                     assert req.headers["authorization"] == "Bearer fixture"
                     if req.method == "POST":
                         if req.post_data_json["action"] == "follow":
@@ -236,6 +237,7 @@ def run():
             assert page.get_by_role("textbox",name="Search hackathons").input_value()=="Coast Jam"
             assert not events
             print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
+            check_scroll(page, origin, events)
             page.close()
             page = check_signup(browser, origin, route, user, errors)
             check_guide(page,origin,events,errors)
@@ -261,18 +263,18 @@ def run():
             page.get_by_label("Your core idea").wait_for()
             assert "Flashcards for revision" in page.get_by_label("Your core idea").input_value()
             assert page.get_by_label("Extra features").input_value()=="Offline quiz"
-            page.get_by_role("tab",name="Prizes").press("Enter")
+            open_tool(page, "Prizes")
             page.get_by_role("tab",name="Prizes",selected=True).wait_for()
             assert page.get_by_role("textbox",name="Tech stack").input_value()=="React"
-            page.get_by_role("tab",name="Checklist").press("Enter")
+            open_tool(page, "Checklist")
             assert page.get_by_label("Repository",exact=True).input_value()=="https://github.com/example/study"
-            page.get_by_role("tab",name="Pitch practice").press("Enter")
+            open_tool(page, "Pitch practice")
             assert "Flashcards for revision" in page.get_by_label("Pitch draft").input_value()
-            page.get_by_role("tab",name="Passport").press("Enter")
+            open_tool(page, "Passport")
             page.get_by_role("button",name="Start case study from project").click()
             assert page.get_by_label("What we built").input_value()=="Flashcards for revision"
             assert page.get_by_label("My contribution",exact=True).input_value()==""
-            page.get_by_role("tab",name="Overview",exact=True).press("Enter")
+            open_tool(page, "Overview")
             page.once("dialog",lambda dialog: dialog.accept())
             project.get_by_text("Remove project").click()
             project.get_by_text("Set up project").wait_for()
@@ -295,7 +297,7 @@ def run():
             page.get_by_role("button", name="Follow changes").wait_for()
             assert not monitor["following"]
             print("Follow, event diff, notifications, deep link and opt-out passed",flush=True)
-            page.get_by_role("tab", name="Prizes").click()
+            open_tool(page, "Prizes")
             page.get_by_label("Project idea", exact=True).fill("Quiet campus map")
             page.get_by_label("Tech stack", exact=True).fill("React, Gemini API")
             page.get_by_label("Implementation evidence", exact=True).fill("We integrated the Gemini API for summaries.")
@@ -318,9 +320,9 @@ def run():
             select.select_option("met")
             page.get_by_text("Confirmed", exact=True).wait_for()
             page.set_viewport_size({"width":1366,"height":900})
-            page.get_by_role("tab", name="Checklist").click()
+            open_tool(page, "Checklist")
             page.get_by_text("[Best use of Gemini] Complete submission step", exact=False).wait_for()
-            page.get_by_role("tab", name="Prizes").click()
+            open_tool(page, "Prizes")
             page.get_by_text("Confirmed", exact=True).wait_for()
             page.get_by_label("Use pasted prize rules", exact=False).check()
             pasted = page.get_by_label("Prize rules", exact=True)
@@ -331,7 +333,7 @@ def run():
             page.get_by_role("button", name="Refresh matches").click()
             page.get_by_text("Incompatible", exact=True).wait_for()
             page.get_by_text("Potential", exact=True).wait_for()
-            page.get_by_role("tab", name="Checklist").click()
+            open_tool(page, "Checklist")
             print("Prize matching, mobile layout, team review and checklist imports passed",flush=True)
             page.get_by_role("checkbox", name="Demo video",exact=False).check()
             page.get_by_label("Video length in seconds").fill("150")
@@ -343,11 +345,10 @@ def run():
             assert ticks and not errors, errors
             print("Team checklist, check and tick persistence passed",flush=True)
             page.set_default_timeout(12000)
-            page.get_by_role("tab", name="Notes").click()
+            open_tool(page, "Notes")
             notes = page.get_by_role("textbox", name="Workspace notes")
             notes.fill("Keep our original plan")
-            check = page.get_by_role("tab", name="Idea check")
-            check.click()
+            open_tool(page, "Idea check")
             idea = page.get_by_label("Your core idea", exact=False)
             page.get_by_role("combobox",name="Start with an AI project idea").select_option(label="Study buddy")
             assert "Flashcards for revision" in idea.input_value()
@@ -366,10 +367,10 @@ def run():
             if os.getenv("GUARDIAN_SCREENSHOTS"):
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/idea.png")
             page.get_by_role("button", name="Add plan to Notes draft").click()
-            page.get_by_role("tab", name="Notes").click()
+            open_tool(page, "Notes")
             assert notes.input_value().startswith("Keep our original plan\n\nIdea Reality Check")
             assert "actualbudget/actual" in notes.input_value()
-            check.click()
+            open_tool(page, "Idea check")
             page.get_by_text("Trim the scope", exact=True).wait_for()
             page.set_viewport_size({"width":390,"height":844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -395,8 +396,7 @@ def run():
             assert not errors, errors
             print("Idea check, references, revisions, notes draft, no-match and mobile passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
-            intelligence = page.get_by_role("tab", name="Intelligence")
-            intelligence.click()
+            open_tool(page, "Intelligence")
             page.get_by_role("button",name="Research past editions").press("Enter")
             page.get_by_text("City Compass",exact=True).wait_for()
             assert page.get_by_text("2 of 2",exact=True).count()==1
@@ -408,9 +408,9 @@ def run():
             if os.getenv("GUARDIAN_SCREENSHOTS"):
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/intelligence.png")
             page.get_by_role("button",name="Add reference to notes").first.click()
-            page.get_by_role("tab", name="Notes").click()
+            open_tool(page, "Notes")
             assert "https://example.org/compass" in notes.input_value() and "Keep our original plan" in notes.input_value()
-            intelligence.click()
+            open_tool(page, "Intelligence")
             page.set_viewport_size({"width":390,"height":844})
             page.get_by_text("City Compass", exact=True).wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -420,8 +420,7 @@ def run():
             page.get_by_text("Use up to three public Devfolio",exact=False).wait_for()
             assert not errors, errors
             print("Intelligence research, source links, sample counts, notes draft and mobile validation passed",flush=True)
-            passport = page.get_by_role("tab",name="Passport")
-            passport.click()
+            open_tool(page, "Passport")
             page.get_by_role("button",name="Create case study").click()
             page.get_by_label("Project name", exact=True).fill("Quiet campus")
             page.get_by_label("Public name or alias").fill("Riley")
@@ -463,8 +462,7 @@ def run():
             guest.close()
             assert not errors, errors
             print("Passport draft, verification, public view, endorsement, mobile and retired links passed",flush=True)
-            find=page.get_by_role("tab",name="Find teammates")
-            find.click()
+            open_tool(page, "Find teammates")
             page.get_by_role("button",name="Set up matching").click()
             gap=page.get_by_role("combobox",name="Missing skills")
             gap.fill("React")
@@ -479,8 +477,8 @@ def run():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if os.getenv("GUARDIAN_SCREENSHOTS"):
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/compatibility.png")
-            page.get_by_role("tab",name="Overview").click()
-            find.click()
+            open_tool(page, "Overview")
+            open_tool(page, "Find teammates")
             page.get_by_text("Covers React",exact=True).wait_for()
             page.set_viewport_size({"width":390,"height":844})
             page.get_by_role("button",name="Edit preferences").click()
@@ -503,8 +501,7 @@ def run():
             page.set_viewport_size({"width":1366,"height":900})
             print("Matching opt-in, reasons, reload, mobile editing, simulated invitation and opt-out passed",flush=True)
             page.clock.install()
-            war = page.get_by_role("tab",name="War Room",exact=True)
-            war.click()
+            open_tool(page, "War Room")
             room = page.get_by_role("region",name="Hackathon War Room")
             room.get_by_role("heading",name="Restore the live deployment",exact=True).wait_for(timeout=12000)
             room.get_by_role("button",name="Set deadline").click()
@@ -533,7 +530,7 @@ def run():
                 room.evaluate("e=>e.scrollIntoView({block:'start'})")
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/war.png")
             page.reload()
-            war.click()
+            open_tool(page, "War Room")
             room.get_by_text("Deferred scope (1)",exact=True).wait_for()
             room.get_by_text("Waiting on build",exact=True).wait_for()
             page.set_viewport_size({"width":390,"height":844})
@@ -558,7 +555,7 @@ def run():
             assert not errors, errors
             print("War Room three-hour recovery, protected tasks, scope cuts, reload and mobile handoff passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
-            page.get_by_role("tab",name="Pitch practice").click()
+            open_tool(page, "Pitch practice")
             practice = page.get_by_role("region",name="Pitch practice")
             practice.get_by_label("Project name").fill("RainRoute")
             practice.get_by_role("button",name="Use general practice criteria").click()
@@ -606,8 +603,8 @@ def run():
             practice.get_by_role("button",name="Restart timer").click()
             practice.get_by_role("button",name="Record voice").click()
             practice.get_by_role("button",name="Stop & transcribe").wait_for(timeout=8000)
-            page.get_by_role("tab",name="Overview",exact=True).click()
-            page.get_by_role("tab",name="Pitch practice").click()
+            open_tool(page, "Overview")
+            open_tool(page, "Pitch practice")
             practice.get_by_role("button",name="Record voice").wait_for(timeout=5000)
             assert not errors,errors
             print("Pitch, simulated voice quota, AI fallback, mobile feedback, timer and tab exit passed",flush=True)

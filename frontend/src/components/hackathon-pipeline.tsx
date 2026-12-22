@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Circle, Trophy, XCircle, LogOut, Loader2, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, Trophy, XCircle, LogOut, Loader2, ExternalLink } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
 import styles from "./workspace.module.css";
 import { stages, stageIndex } from "@/lib/event-stages";
 import confetti from "canvas-confetti";
@@ -102,74 +103,47 @@ export function HackathonPipeline({
 
   return (
     <>
-      <div
-        role="group"
-        aria-label="Hackathon stage"
-        className={`${styles.stages} gap-1 border-t border-[#eee4db] p-2 sm:px-4`}
-      >
-        {stages.map((stage, idx) => {
-          const isCompleted = idx <= currentIndex;
-          const isCurrent = idx === currentIndex;
-
-          let StatusIcon = Circle;
-          let iconColor = "text-[#667987]";
-          let textColor = "text-[#5C6B7A]";
-          let pillBg = "hover:bg-[#FFF5EA]";
-
-          if (isCompleted) {
-            StatusIcon = CheckCircle2;
-            iconColor = "text-[#336838]";
-            textColor = "text-[#1B3A47] font-semibold";
-          }
-
-          if (isCurrent && stage.id !== "result") {
-            pillBg = "bg-[#ffebda]";
-            textColor = "text-[#1B3A47] font-bold";
-            iconColor = "text-[#a34b19]";
-          }
-
-          // Special handling for result stage
-          if (stage.id === "result" && isCompleted) {
-            if (currentStatus === "won") {
-              StatusIcon = Trophy;
-              iconColor = "text-[#336838]";
-              pillBg = "bg-[#EAF3DE] text-[#336838]";
-              textColor = "text-[#2D5A27] font-bold";
-            } else if (currentStatus === "lost") {
-              StatusIcon = XCircle;
-              iconColor = "text-[#F5867B]";
-              pillBg = "bg-[#FDE8E7] text-[#F5867B]";
-              textColor = "text-[#C23B22] font-bold";
-            } else if (currentStatus === "withdrew") {
-              StatusIcon = LogOut;
-              iconColor = "text-[#B0A5D1]";
-              pillBg = "bg-[#F3EBF9] text-[#6E59A8]";
-              textColor = "text-[#503E7B] font-bold";
-            }
-          }
-
-          return (
-            <button
-              key={stage.id}
-              aria-pressed={isCurrent}
-              onClick={() => handleStageClick(stage.id)}
-              disabled={loading !== null}
-              className={`flex items-center justify-center min-h-11 gap-2 px-1 py-2 rounded-xl text-[13px] font-medium transition-colors ${pillBg}`}
-            >
-              {loading === stage.id ? (
-                <Loader2 className={`w-3.5 h-3.5 animate-spin ${iconColor}`} />
-              ) : (
-                <StatusIcon className={`w-3.5 h-3.5 ${iconColor}`} />
-              )}
-              <span className={`tracking-wide capitalize ${textColor}`}>
-                {stage.id === "result" && isCompleted && currentStatus !== "submitted"
-                  ? currentStatus
-                  : stage.label}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button
+            disabled={!!loading}
+            className={styles.stageControl}
+            aria-label={"Change stage, current stage " + currentStatus}
+          >
+            <span className="grid gap-1.5">
+              <span className="flex items-center gap-2 font-extrabold capitalize">
+                {loading ? <Loader2 size={16} className="animate-spin" /> : currentStatus}
               </span>
-            </button>
-          );
-        })}
-      </div>
+              <span aria-hidden className="flex gap-1">
+                {stages.map(({id}, index) => (
+                  <span key={id} className={"h-1 flex-1 rounded-full " + (index <= currentIndex ? "bg-[#247053]" : "bg-[#dde5df]")} />
+                ))}
+              </span>
+            </span>
+            <ChevronDown size={16} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" collisionPadding={12} sideOffset={8}
+          className="w-60 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto rounded-2xl border-[#e8dfd3] bg-white p-2 text-[#193b49] shadow-xl">
+          <div className="flex items-center justify-between px-3 py-2 text-xs font-bold text-[#516875]">
+            <span>Event stage</span><span>{currentIndex + 1} of {stages.length}</span>
+          </div>
+          {stages.map(({id, label}, index) => (
+            <DropdownMenuItem
+              key={id}
+              onSelect={() => handleStageClick(id)}
+              aria-current={index === currentIndex ? "step" : undefined}
+              className="min-h-11 cursor-pointer gap-3 rounded-xl px-3 font-semibold focus:bg-[#fff2e6] focus:text-[#193b49] aria-[current=step]:bg-[#e6f4eb]"
+            >
+              <span aria-hidden className="grid size-6 place-items-center rounded-full border border-[#c5d5ce] bg-white text-xs font-bold text-[#286342]">
+                {index < currentIndex ? <Check size={14}/> : index + 1}
+              </span>
+              {label}
+              {index === currentIndex && <Check aria-hidden className="ml-auto" size={17}/>}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <Dialog
         open={!!pending}

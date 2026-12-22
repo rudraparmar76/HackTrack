@@ -2,6 +2,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
+from workspace_checks import open_tool
 
 
 def shot(page, name):
@@ -81,12 +82,13 @@ def check_signup(browser, origin, route, user, errors):
 
 def check_submission(page, origin, events, sample, errors):
     dialog = page.get_by_role("dialog")
-    pipeline = page.get_by_role("group", name="Hackathon stage")
+    pipeline = page.get_by_role("button", name="Change stage")
     def stage(label):
-        return pipeline.get_by_role("button", name=label, exact=True)
+        pipeline.click()
+        return page.get_by_role("menuitem", name=label, exact=True)
 
     def current(label):
-        pipeline.get_by_role("button", name=label, pressed=True, exact=True).wait_for()
+        page.get_by_role("button", name="Change stage, current stage "+label.lower(), exact=True).wait_for()
 
     stage("Registered").click()
     dialog.get_by_text("No event link saved", exact=False).wait_for()
@@ -106,7 +108,7 @@ def check_submission(page, origin, events, sample, errors):
     current("Ideating")
     stage("Building").click()
     current("Building")
-    page.get_by_role("tab", name="Progress").click()
+    open_tool(page, "Progress")
     page.get_by_text("Update the event stage separately.", exact=False).wait_for()
     stage("Submitted").click()
     dialog.get_by_role("button", name="Review submission checklist").click()
@@ -119,7 +121,7 @@ def check_submission(page, origin, events, sample, errors):
     steps.click()
     dialog.get_by_role("button", name="Cancel").click()
     assert event["status"] == "building"
-    page.get_by_role("tab", name="War Room").click()
+    open_tool(page, "War Room")
     steps.click()
     dialog.get_by_role("heading", name="Submit your project").wait_for()
     shot(page, "final-handoff")
