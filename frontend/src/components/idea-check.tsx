@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectPlan } from "./project-brief";
+
 import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -295,28 +297,32 @@ function Results({ report, save, added }: { report: Report; save: () => void; ad
 }
 
 export default function IdeaCheck({ workspace, members, ideas, append }: Props) {
-  const [form, setForm] = useState({
-    idea: "",
-    skills: "",
-    features: "",
-    people: String(Math.max(1, members)),
-    hours: "8",
+  const plan = useProjectPlan();
+  const defaults = {
+    idea: plan?.idea ?? "",
+    skills: plan?.brief.stack ?? "",
+    features: plan?.brief.features ?? "",
+    people: String(plan?.brief.people ?? Math.max(1, members)),
+    hours: String(plan?.brief.hours ?? 8),
     rubric: "",
     keywords: "",
-  });
+  };
+  const [edited, setForm] = useState<typeof defaults>();
+  const form = edited ?? defaults;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [added, setAdded] = useState(false);
   const [result, setResult] = useState<{ report: Report; input: typeof form }>();
   const output = useRef<HTMLElement>(null);
   const set = (patch: Partial<typeof form>) => {
-    setForm((prev) => ({ ...prev, ...patch }));
+    setForm({ ...form, ...patch });
     setError("");
   };
   const dirty = result && result.input !== form;
   async function run(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    setForm(form);
     setBusy(true);
     setError("");
     try {
@@ -372,6 +378,7 @@ export default function IdeaCheck({ workspace, members, ideas, append }: Props) 
           </div>
         </header>
         <form onSubmit={run}>
+          {plan && (edited ? <button type="button" className={styles.secondary} disabled={busy} onClick={() => set({...defaults, rubric:form.rubric, keywords:form.keywords})}>Use saved project</button> : <p className="text-sm">Filled from your shared project. Review the stack and time estimate.</p>)}
           <fieldset disabled={busy} className="grid min-w-0 gap-4 md:grid-cols-2">
             {ideas.length > 0 && (
               <label className={field + " md:col-span-2"}>

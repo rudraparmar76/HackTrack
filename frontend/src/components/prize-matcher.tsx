@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectPlan } from "./project-brief";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Award,
@@ -201,7 +203,10 @@ function Card({
 }
 
 export default function PrizeMatcher({ workspace, ideas }: { workspace: string; ideas: Idea[] }) {
-  const [project, setProject] = useState<Project>(initial);
+  const plan = useProjectPlan();
+  const [stored, setProject] = useState<Project>(initial);
+  const defaults = plan ? {...initial,idea:plan.idea, stack:plan.brief.stack} : initial;
+  const project = stored === initial ? defaults : stored;
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState<"loading" | "matching" | "saving" | null>("loading");
   const [error, setError] = useState("");
@@ -233,7 +238,7 @@ export default function PrizeMatcher({ workspace, ideas }: { workspace: string; 
     Object.keys(project).some((k) => project[k as keyof Project] !== report.project[k as keyof Project]);
   const disabled = !!busy || !!dirty;
   function update(key: keyof Project, value: string) {
-    setProject((p) => ({ ...p, [key]: value }));
+    setProject({ ...project, [key]: value });
     setError("");
     setNotice(undefined);
   }
@@ -300,6 +305,7 @@ export default function PrizeMatcher({ workspace, ideas }: { workspace: string; 
           </div>
         </header>
         <form onSubmit={submit}>
+          {plan && (stored !== initial ? <button type="button" className={styles.secondary} disabled={!!busy} onClick={()=>setProject({...defaults,manual:project.manual})}>Use saved project and reset evidence</button> : <p className="text-sm">Filled from your shared project. Confirm your stack before matching.</p>)}
           <fieldset disabled={!!busy} className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
             {ideas.length > 0 && (
               <label className="grid gap-1.5 font-semibold sm:col-span-2">

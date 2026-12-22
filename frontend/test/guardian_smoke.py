@@ -98,7 +98,9 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
-                if path.startswith(("/api/radar", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport",
+                if path.endswith("/brief") and path != "/api/hackathons/demo/brief":
+                    return handler.fulfill(json={"revision":None,"plan":None},headers=cors)
+                if path.startswith(("/api/radar", "/api/hackathons/demo/brief", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport",
                                     "/api/hackathons/demo/lft", "/api/hackathons/demo/compatibility", "/api/hackathons/demo/invites", "/api/hackathons/demo/pitch", "/api/hackathons/demo/war-room")):
                     upstream = handler.fetch(url=prize_origin+path, max_retries=1 if req.method == "GET" else 0)
                     return handler.fulfill(status=upstream.status, body=upstream.body(),
@@ -239,6 +241,42 @@ def run():
             check_guide(page,origin,events,errors)
             check_submission(page, origin, events, sample, errors)
             page.set_viewport_size({"width": 1366, "height": 900})
+            page.goto(origin+"/hackathon/demo")
+            project = page.get_by_role("region", name="Smart Project Workspace")
+            project.get_by_role("button",name="Set up project").wait_for()
+            page.get_by_role("button", name="Use this idea").first.click()
+            dialog = page.get_by_role("dialog")
+            assert dialog.get_by_label("Project title").input_value()=="Study buddy"
+            dialog.get_by_label("Problem to solve").fill("Students lose track of practice cards.")
+            dialog.get_by_text("Public links for Submission Guardian").click()
+            dialog.get_by_label("Repository").fill("https://github.com/example/study")
+            dialog.get_by_role("button", name="Save project").click()
+            project.get_by_text("Add selected to workspace").wait_for()
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                project.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/brief.png")
+            page.reload()
+            project.get_by_role("heading",name="Study buddy").wait_for()
+            project.get_by_role("button",name="Idea check").click()
+            page.get_by_role("tab",name="Idea check",selected=True).wait_for()
+            page.get_by_label("Your core idea").wait_for()
+            assert "Flashcards for revision" in page.get_by_label("Your core idea").input_value()
+            assert page.get_by_label("Extra features").input_value()=="Offline quiz"
+            page.get_by_role("tab",name="Prizes").press("Enter")
+            page.get_by_role("tab",name="Prizes",selected=True).wait_for()
+            assert page.get_by_role("textbox",name="Tech stack").input_value()=="React"
+            page.get_by_role("tab",name="Checklist").press("Enter")
+            assert page.get_by_label("Repository",exact=True).input_value()=="https://github.com/example/study"
+            page.get_by_role("tab",name="Pitch practice").press("Enter")
+            assert "Flashcards for revision" in page.get_by_label("Pitch draft").input_value()
+            page.get_by_role("tab",name="Passport").press("Enter")
+            page.get_by_role("button",name="Start case study from project").click()
+            assert page.get_by_label("What we built").input_value()=="Flashcards for revision"
+            assert page.get_by_label("My contribution",exact=True).input_value()==""
+            page.get_by_role("tab",name="Overview",exact=True).press("Enter")
+            page.once("dialog",lambda dialog: dialog.accept())
+            project.get_by_text("Remove project").click()
+            project.get_by_text("Set up project").wait_for()
+            print("Smart project from AI, saved inputs, Guardian, pitch and private Passport prefill passed",flush=True)
             page.goto(origin+"/hackathon/demo")
             page.get_by_role("button", name="Follow changes").press("Enter")
             page.get_by_role("button", name="Check now").click()
@@ -617,6 +655,22 @@ def run():
             page.get_by_role("heading",name="Personal Opportunity Radar").wait_for()
             assert not errors, errors
             print("Radar parsing, preview, uncertainty, save, reload, update, mobile and opt-out passed",flush=True)
+            page.goto(origin+"/hackathon/demo")
+            project.get_by_text("Set up project").click()
+            dialog.get_by_label("Project title").fill("Campus paths")
+            dialog.get_by_label("What will you build?").fill("A mobile map to find accessible routes.")
+            dialog.get_by_role("button",name="Save project").click()
+            project.get_by_text("Add selected to workspace").wait_for()
+            assert "OpenStreetMap" in project.inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            project.get_by_role("checkbox").first.uncheck()
+            project.get_by_text("Add selected to workspace").click()
+            project.get_by_text("Added 2 tasks",exact=False).wait_for()
+            project.get_by_role("button",name="Prizes").click()
+            page.get_by_text("Use saved project and reset evidence").click()
+            assert "Campus paths" in page.get_by_role("textbox",name="Project idea").input_value()
+            assert not errors,errors
+            print("Manual mobile project, suggested stack, selected import and prior report protection passed",flush=True)
             browser.close()
     finally:
         if prizes is not None:

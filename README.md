@@ -300,6 +300,14 @@ Voice is a separate choice. It requires a secure browser context and microphone 
 
 The API uses the backend `GROQ_API_KEY` and the existing `guardian_budget` function. Per user, separate ten-minute limits allow 8 clips up to 3 MiB each, 12 AI requests and 20 rubric lookups. Text practice with rule-based feedback remains available if AI requests fail or the key is absent. Practice feedback is an estimate. It does not predict the judges’ decision.
 
+### Smart Project Workspace
+
+Apply [016_project_brief.sql](backend/supabase/migrations/016_project_brief.sql) after the workspace migrations. The API uses one private record per event and checks membership at both the HTTP and database layers. `POST /api/hackathons/:id/brief` supports read, save, apply and clear. A stale revision returns HTTP 409.
+
+In Overview choose **Set up project** or **Use this idea** on an AI idea. Enter a title, solution and time budget. Optionally add the problem, your stack, extra features in priority order and public links. Saving shares the brief with teammates. HackTrack uses local rules and the saved event description to estimate scope, suggest a stack when omitted, and identify possible prizes. Run the full tools separately for fresh research and verification.
+
+Review suggestions and choose which to add to Progress and Checklist. Repeated imports skip matching titles. Removing the brief keeps existing board items and reports. Idea Check, Prizes and Guardian can reuse inputs. Pitch practice starts with an editable script. Creating a Passport case study copies the project details into a private draft and leaves personal credit, contribution and evidence for you to supply. Nothing is automatically submitted or published.
+
 ### Hackathon War Room
 
 Apply [015_war_room.sql](backend/supabase/migrations/015_war_room.sql) after workspace security and Submission Guardian. It adds a private team plan and two backend-only database functions. No new provider, key or scheduled job is needed.

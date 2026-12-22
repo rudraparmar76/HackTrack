@@ -27,6 +27,11 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
   const passport = radar ? await require("./passport-fixture.cjs").passportFixture(db,query,id) : null;
   const matching = withMatching ? await require("./compatibility-fixture.cjs").compatibilityFixture(db,query,id,radar.a,radar.b) : null;
   const room = withRoom === true ? await require("./war-room-fixture.cjs").roomFixture(db,query,id,radar) : null;
+  if (withRoom) {
+    const migration = readFileSync(resolve(__dirname,"../supabase/migrations/016_project_brief.sql"),"utf8");
+    await db.exec(migration);
+    await db.exec(migration);
+  }
   let browserRoom;
   if (matching) process.env.RESEND_API_KEY = "fixture";
   if (radar) process.env.CRON_SECRET = "test-job";
@@ -53,6 +58,12 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
     if (url.hostname === "api.groq.com") return Response.json({error:{message:"quota",type:"rate_limit_error"}},{status:429});
     if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");
     const path = url.pathname;
+    if (withRoom && path.endsWith("/project_brief_action")) {
+      const {workspace,actor,operation,expected,payload}=await req.json();
+      const [row]=await query("select project_brief_action($1,$2,$3,$4,$5) as data",
+        workspace==="demo"?id:null,actor==="fixture"?radar.a:actor==="member"?radar.b:null,operation,expected,JSON.stringify(payload));
+      return Response.json(row.data);
+    }
     const user = req.headers.get("authorization")?.slice(7);
     if (path === "/auth/v1/user") return Response.json({ id: user, email: "owner@example.test", email_confirmed_at:"2026-01-01" });
     if (passport && path.endsWith("/profiles") && url.searchParams.get("is_public") === "eq.true") {

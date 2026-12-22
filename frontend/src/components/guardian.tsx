@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectPlan } from "./project-brief";
+
 import { PageBanner } from "./page-banner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -168,7 +170,10 @@ function Shares({ links, update }: { links: Share[]; update: (s: Share[]) => voi
 export default function Guardian({ workspace }: { workspace?: string }) {
   const path = workspace ? "/api/hackathons/" + workspace + "/guardian" : "/api/guardian/check";
   const storage = "guardian.links." + (workspace || "guest");
-  const [values, setValues] = useState(empty);
+  const brief = useProjectPlan()?.brief;
+  const [entered, setValues] = useState(empty);
+  const saved = brief && workspace ? {repository:brief.repository, deployment:brief.deployment, video:brief.video, team:String(brief.people)} : null;
+  const values = entered===empty && saved ? {...empty,...saved} : entered;
   const [rules, setRules] = useState<Rules>();
   const [report, setReport] = useState<Report>();
   const [done, setDone] = useState<string[]>([]);
@@ -367,6 +372,10 @@ export default function Guardian({ workspace }: { workspace?: string }) {
             </div>
           )}
           <form onSubmit={run} className="space-y-4">
+            {saved && (entered!==empty ? <button type="button" disabled={loading} className={styles.secondary} onClick={()=>{
+              setValues({...values,...saved});
+              setReport(undefined);
+            }}>Use project links and team size</button> : <p className="text-sm">Review the links and team size from your shared project.</p>)}
             <fieldset disabled={busy || ticking} className="grid min-w-0 gap-4 sm:grid-cols-2">
               {fields.map(([key, label, example]) => {
                 if (key === "event" && workspace) return null;

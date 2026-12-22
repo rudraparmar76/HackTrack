@@ -1,4 +1,6 @@
 "use client";
+
+import { useProjectPlan } from "./project-brief";
 import { useState, useEffect, useRef } from "react";
 import {
   AudioLines,
@@ -52,11 +54,14 @@ function FeedbackRow({ title, item, answer }: { title: string; item: Feedback; a
 export default function PitchSimulator({ workspace, active }: { workspace: string; active: boolean }) {
   const [rubric, setRubric] = useState<Rubric>();
   const [raw, setRaw] = useState("");
-  const [project, setProject] = useState("");
+  const plan = useProjectPlan();
+  const [customProject, setProject] = useState<string>();
+  const project = customProject ?? plan?.brief.title ?? "";
   const [seconds, setSeconds] = useState(90);
   const [ai, setAi] = useState(false);
   const [phase, setPhase] = useState<Phase>("Setup");
-  const [pitch, setPitch] = useState("");
+  const [customPitch, setPitch] = useState<string>();
+  const pitch = customPitch ?? (customProject === undefined ? plan?.pitch : "") ?? "";
   const [turns, setTurns] = useState<Turn[]>([]);
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<Mode>("guided");
@@ -138,7 +143,7 @@ export default function PitchSimulator({ workspace, active }: { workspace: strin
   function update(value: string, append = false) {
     const combine = (old: string, max: number) =>
       (append ? [old.trim(), value].filter(Boolean).join(" ") : value).slice(0, max);
-    if (speaking) setPitch((prev) => combine(prev, 6000));
+    if (speaking) setPitch(combine(pitch, 6000));
     else
       setTurns((prev) => prev.map((t, i) => (i === index ? { ...t, answer: combine(t.answer, 1500) } : t)));
   }
@@ -232,6 +237,12 @@ export default function PitchSimulator({ workspace, active }: { workspace: strin
           {phase === "Setup" && (
             <div className={panel}>
               <h3 className="text-lg font-bold">Set up your rehearsal</h3>
+              {plan && <div className="my-3 space-y-2 text-sm">
+                <p>Review the pitch draft and replace the prompts before rehearsing. Start blank to record a fresh take.</p>
+                <textarea aria-label="Pitch draft" rows={5} className={styles.field} value={pitch} maxLength={6000} onChange={e=>setPitch(e.target.value)}/>
+                <button className={styles.secondary} onClick={()=>{setProject(plan.brief.title);setPitch(plan.pitch)}}>Use saved project</button>
+                <button className={styles.secondary} onClick={()=>setPitch("")}>Start blank</button>
+              </div>}
               <div className={styles.form}>
                 <div className={styles.split}>
                   <label>
@@ -241,7 +252,7 @@ export default function PitchSimulator({ workspace, active }: { workspace: strin
                       maxLength={100}
                       value={project}
                       placeholder="e.g. RainRoute"
-                      onChange={(e) => setProject(e.target.value)}
+                      onChange={(e) => {setPitch(pitch);setProject(e.target.value)}}
                     />
                   </label>
                   <label>

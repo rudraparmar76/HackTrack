@@ -104,6 +104,15 @@ export const tools = {
     icon: FileText,
     keywords: "description timeline registration",
   },
+  project: {
+    group: 1,
+    title: "Smart Project Workspace",
+    detail: "Describe your project once to prepare tasks, a submission checklist and a pitch draft.",
+    tab: "overview",
+    section: "project-brief",
+    icon: FileText,
+    keywords: "automation autofill brief stack project plan",
+  },
   teammates: {
     group: 2,
     title: "Find teammates · Teammate Compatibility",

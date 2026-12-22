@@ -57,6 +57,7 @@ import {
 import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
+import { ProjectProvider, ProjectBrief, UseProjectIdea } from "@/components/project-brief";
 import PrizeMatcher from "@/components/prize-matcher";
 import WarRoom from "@/components/war-room";
 import PitchSimulator from "@/components/pitch-simulator";
@@ -613,6 +614,7 @@ export default function HackathonDetailPage() {
   const submitted = tasks.filter(task => task.status === "submitted").length;
 
   return (
+    <ProjectProvider key={hackathonId + account} workspace={hackathonId} members={team.length} refresh={fetchAll} open={openTool}>
     <div className={`${styles.workspace} space-y-5`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#405968] hover:underline">
@@ -730,6 +732,7 @@ export default function HackathonDetailPage() {
         </TabsContent>
         <TabsContent value="overview" className="mt-5 space-y-5">
           <WorkspaceTip account={account} recommended={recommended} onPick={openTool} />
+          <div id="project-brief" tabIndex={-1} className="scroll-mt-20"><ProjectBrief /></div>
           <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
           <div className={styles.overview}>
             <section className={`${panel} min-w-0 p-5 sm:p-7`}>
@@ -983,7 +986,7 @@ export default function HackathonDetailPage() {
                           )}
 
                           {/* Bottom row: difficulty + hours + save */}
-                          <div className="flex items-center justify-between pt-1 border-t border-[#F0D5BA]/60">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F0D5BA]/60">
                             <div className="flex items-center gap-2">
                               <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${difficultyColors[idea.difficulty] || difficultyColors.intermediate}`}>
                                 {idea.difficulty}
@@ -992,6 +995,7 @@ export default function HackathonDetailPage() {
                                 ~{idea.feasibility_hours}h build time
                               </span>
                             </div>
+                            <UseProjectIdea idea={idea} />
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1266,5 +1270,6 @@ export default function HackathonDetailPage() {
         </TabsContent>
       </Tabs>
     </div>
+    </ProjectProvider>
   );
 }

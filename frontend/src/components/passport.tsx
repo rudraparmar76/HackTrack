@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectPlan } from "./project-brief";
+
 import { useEffect, useState } from "react";
 import {
   BookOpen,
@@ -67,6 +69,7 @@ async function request(workspace: string, body: object, signal?: AbortSignal): P
   return json;
 }
 export default function Passport({ workspace, active, stage, event }: Props) {
+  const brief = useProjectPlan()?.brief;
   const [data, setData] = useState<State>();
   const [draft, setDraft] = useState<Story | null>(null);
   const [busy, setBusy] = useState("");
@@ -129,7 +132,7 @@ export default function Passport({ workspace, active, stage, event }: Props) {
   }
   function edit() {
     setDraft(
-      mine?.story || { title: "", credit: "", event, problem: "", solution: "", contribution: "", link: "" },
+      mine?.story || { title: brief?.title ?? "", credit: "", event, problem: brief?.problem ?? "", solution: brief?.solution ?? "", contribution: "", link: "" },
     );
     setMessage("");
     setError("");
@@ -190,7 +193,7 @@ export default function Passport({ workspace, active, stage, event }: Props) {
                 : "You can publish after marking the event submitted or recording a win or loss."}
             </p>
             <button className={styles.primary} onClick={edit}>
-              Create case study
+              {brief ? "Start case study from project" : "Create case study"}
             </button>
           </div>
         )}

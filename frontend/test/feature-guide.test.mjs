@@ -10,7 +10,8 @@ test("every tool is reachable by goal, name and a fixed destination", () => {
     "utf8",
   );
   const tabs = [...page.matchAll(/<TabsContent value="([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(found.length, 24);
+  assert.equal(found.length, 25);
+  assert.equal(matches("autofill", 0)[0][1].section, "project-brief");
   assert.deepEqual(new Set(found.map(([, tool]) => tool.tab).filter(Boolean)), new Set(tabs));
   assert.equal(found.length, entries.length);
   for (const [id, tool] of entries) {
