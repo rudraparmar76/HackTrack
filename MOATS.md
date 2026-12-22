@@ -15,7 +15,7 @@ Work from the top down. Each numbered checkbox represents a user-facing feature.
 - [x] P1 · Automated pitch and Passport drafts. Check example prompts and evidence prefill while preserving personal credit.
 - [x] P2 · Email and calendar. Parse pasted organizer messages and download calendar dates without inbox access.
 - [x] P2 · AI Hackathon Copilot. Verify AI responses, data minimization and the local fallback with simulated provider responses.
-- [ ] Verify production rollout of the new automations.
+- [x] Verify production rollout of the new automations.
 
 ### Smart Project Workspace
 
@@ -81,6 +81,7 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
+| 2026-12-22 · Automation release | [Live on HackTrack](https://www.hack-track.tech/dashboard) since `978c5e7`. | Deployed migration 017, API and frontend. | Confirmed one active dispatcher, seven scheduled automatic reminders and zero duplicate slots. The live workspace displayed readiness and reminder controls. | GitHub and Groq responses were simulated in tests. No live email delivery test was performed. |
 | 2026-12-22 · Event automation | Follow changes in registration, submission and result reminders. Choose automatic alert channels and see the next step in Overview. | The [scheduler](backend/supabase/migrations/017_automation.sql) reconciles unsent automatic alerts. The [dispatcher](backend/src/automation.ts) adds readiness counts from War Room. | [Database tests](backend/test/automation.test.cjs) cover legacy scheduling, owner access, edits, result changes and manual reminder preservation. | Verified locally. Uses the existing dispatch interval. No real test email was requested or sent. |
 | 2026-12-22 · Imports and drafts | Import public or private GitHub metadata, organizer messages, PDFs and screenshots. Prepare a pitch from prioritized features and start Passport with a public evidence link. | [Repository preview](frontend/src/components/github-import.tsx) uses one browser request. [File reading](frontend/src/lib/read-document.ts) runs locally. Saving details remains explicit. | [Browser tests](frontend/test/automation_checks.py) exercised text and image PDFs, PNG, email and simulated private GitHub access. [Workspace tests](frontend/test/guardian_smoke.py) verified editable drafts. | Verified locally. Private access is a one-time token lookup. No real private repository was used. |
 | 2026-12-22 · Calendar and Copilot | Download dates for a calendar. Ask for help with outstanding work in Overview. | [Calendar](frontend/src/lib/calendar.ts) exports a snapshot. [Copilot](backend/src/automation.ts) sends a limited set of counts and the user's question only after a request. | [Tests](frontend/test/automation.test.mjs) cover dates and file escaping. API tests simulated model success, rate limits and quota failure. | Verified locally. No inbox access or two-way sync. AI responses depend on provider availability. |
