@@ -19,6 +19,7 @@ interface Reminder {
   remind_at: string;
   type: keyof typeof channels;
   sent: boolean;
+  automation_kind?: string | null;
   hackathons?: { name: string } | null;
 }
 
@@ -42,7 +43,7 @@ export default function RemindersPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return setFailed(true);
     const [list, hacks] = await Promise.all([
-      supabase.from("reminders").select("id,message,remind_at,type,sent,hackathons(name)").eq("user_id", user.id).order("remind_at"),
+      supabase.from("reminders").select("id,message,remind_at,type,sent,automation_kind,hackathons(name)").eq("user_id", user.id).order("remind_at"),
       supabase.from("hackathons").select("id,name").eq("user_id", user.id).order("name"),
     ]);
     if (list.error || hacks.error) return setFailed(true);
@@ -155,6 +156,7 @@ export default function RemindersPage() {
                 <div className="flex flex-wrap items-center gap-2 text-sm text-[#526672]">
                   <time dateTime={item.remind_at} className="font-medium">{format.format(new Date(item.remind_at))}</time>
                   {item.hackathons && <span>· {item.hackathons.name}</span>}
+                  {item.automation_kind && <span className="font-bold text-[#236448]">· Automatic</span>}
                 </div>
                 </div>
                 <div className="flex flex-wrap gap-2">

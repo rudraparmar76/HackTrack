@@ -13,7 +13,9 @@ const topics = [
   ["Why didn’t I receive a reminder email?", "Check the scheduled date, local time and delivery channel. In-app only skips email. HackTrack checks every 15 minutes, so allow time after the scheduled time. Check the address in Settings and look in spam. Processed means the reminder finished running, but inbox delivery is unconfirmed.", "/reminders", "Check reminders"],
   ["How do I change a reminder?", "Delete the scheduled reminder and create a new one. Choose Email or Email + in-app if you want a message in your inbox. Reminders are personal and never go to the whole team.", "/reminders", "Manage reminders"],
   ["How do I invite teammates?", "Open a tracked event and select Team. Invite a teammate by email and check their invitation status there. Use Find Teammates to look for collaborators.", "/dashboard", "Open dashboard"],
-  ["What if an event deadline changes?", "Check registration and submission times on the organizer’s website. Open the tracked event and choose Edit to correct a date. Review existing reminders after changing a deadline.", "/dashboard", "Open dashboard"],
+  ["What if an event deadline changes?", "Check the organizer’s website and use Edit to correct the saved date. HackTrack reschedules automatic reminders. Check your manual reminders and export a new calendar file if needed.", "/dashboard", "Open dashboard"],
+  ["How do I automate an event?", "In Overview open Automation & AI Copilot. Check readiness, choose automatic reminders as the owner, download a calendar or ask a question. You still submit directly to the organizer.", "/dashboard", "Open dashboard"],
+  ["Can I import an email, PDF or screenshot?", "Use Track New to paste organizer text or select a PDF or English screenshot. Review the suggested fields before saving. HackTrack never needs access to your inbox.", "/hackathon/new", "Track New"],
   ["Who can see my profile?", "My Profile shows your own tracking activity. To share a public page, set a username in Settings, select Make my profile public and save. The public page shows your bio, social links and public hackathons.", "/settings", "Profile settings"],
 ];
 

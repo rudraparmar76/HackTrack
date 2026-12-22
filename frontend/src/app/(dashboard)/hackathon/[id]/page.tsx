@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import { EventAutomation } from "@/components/event-automation";
 import { Completion, EmptyPanel, WorkspaceHeader } from "@/components/workspace-ui";
 import CountdownTimer from "@/components/countdown-timer";
 import {
@@ -718,6 +719,7 @@ export default function HackathonDetailPage() {
         </TabsContent>
         <TabsContent value="overview" className="mt-5 space-y-5">
           <WorkspaceTip account={account} recommended={recommended} onPick={openTool} />
+          <EventAutomation key={hackathonId} event={hackathon} open={openTool} />
           <div id="project-brief" tabIndex={-1} className="scroll-mt-20"><ProjectBrief /></div>
           <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
           <div className={styles.overview}>

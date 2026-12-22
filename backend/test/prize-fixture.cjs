@@ -42,6 +42,7 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
     GROQ_API_KEY: "fixture",
   });
   let allowed = true;
+  const copilot = { success:false, body:null };
   let voiceAttempts = 0;
   global.fetch = async (input, options) => {
     const req = new Request(input, options),
@@ -55,9 +56,19 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
     if (matching && (url.hostname === "api.resend.com" || (url.hostname === "db.example.test" && /\/(teammate_posts|compatibility_pool|lft_posts|consume_request_budget|team_invites|email_deliveries)$/.test(url.pathname)))) return matching.route(req,url);
     if (url.hostname === "api.groq.com" && url.pathname.endsWith("/audio/transcriptions") && ++voiceAttempts > 1)
       return Response.json({text:"Students can tap a building to preview the path."});
+    if (url.hostname === "api.groq.com" && copilot.success && url.pathname.endsWith("/chat/completions")) {
+      copilot.body=await req.json();
+      return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:"Open Checklist and rerun Guardian."}}]});
+    }
     if (url.hostname === "api.groq.com") return Response.json({error:{message:"quota",type:"rate_limit_error"}},{status:429});
     if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");
     const path = url.pathname;
+    if (withRoom && path.endsWith("/event_alerts")) {
+      const {workspace,actor,preference}=await req.json();
+      const [row]=await query("select event_alerts($1,$2,$3) as data",workspace==="demo"?id:null,
+        actor==="fixture"?radar.a:actor==="member"?radar.b:null,preference);
+      return Response.json(row.data);
+    }
     if (withRoom && path.endsWith("/project_brief_action")) {
       const {workspace,actor,operation,expected,payload}=await req.json();
       const [row]=await query("select project_brief_action($1,$2,$3,$4,$5) as data",
@@ -136,6 +147,7 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
     manual,
     event,
     budget: (value) => (allowed = value),
+    copilot,
     close: async () => {
       global.fetch = original;
       server.close();

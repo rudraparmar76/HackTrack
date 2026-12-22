@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { DashboardPage } from "@/components/dashboard-page";
 import { WorkspaceHeader } from "@/components/workspace-ui";
+import DocumentImport from "@/components/document-import";
 import styles from "@/components/workspace.module.css";
 import { Link2, Calendar, FileText, Users, Plus, Trash2, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -227,6 +228,19 @@ export default function NewHackathonPage() {
         {importError && <p role="alert" className="text-sm text-[#96332b]">{importError}</p>}
         {scraped && <p role="status" className="text-sm text-[#24614e]">Details imported. Check the dates and fill in anything missing.</p>}
       </form>
+      <DocumentImport disabled={scraping||saving} apply={fields=>{
+        let count=0;
+        for(const [key,value,set] of [
+          ["name",name,setName],["url",url,setUrl],["description",description,setDescription],
+          ["registration_deadline",registrationDeadline,setRegistrationDeadline],["submission_deadline",submissionDeadline,setSubmissionDeadline],
+          ["start_date",startDate,setStartDate],["end_date",endDate,setEndDate],["result_date",resultDate,setResultDate],
+          ["team_size_min",teamMin,setTeamMin],["team_size_max",teamMax,setTeamMax],["prize_pool",prizePool,setPrizePool]
+        ] as const){
+          const field=fields[key];
+          if(field&&!value.trim()&&(key!=="url"||safeWebUrl(field))){set(field);count++}
+        }
+        return count;
+      }}/>
       <form onSubmit={e => { e.preventDefault(); void handleSave(); }}>
         <fieldset disabled={scraping || saving} className="min-w-0 space-y-5">
           <div className={styles.overview}>

@@ -309,34 +309,36 @@ function update(
   }
 }
 
+export async function readWarRoom(db: SupabaseClient, workspace: string, actor: string) {
+  const { data, error } = await db.rpc("war_room_snapshot", { workspace, actor });
+  if (error) throw error;
+  if (!data) return;
+  const s: Snapshot = data;
+  const source = publicLink(s.url) || "";
+  let rules: Rules | undefined;
+  if (s.manual) rules = extractRules(s.manual, source, "manual");
+  else if (source) {
+    const cache = await db
+      .from("guardian_rules")
+      .select("rules")
+      .eq("event_hash", hash(source))
+      .maybeSingle();
+    if (cache.error) throw cache.error;
+    rules = cache.data?.rules;
+  }
+  rules ??= extractRules(
+    s.description || "",
+    source,
+    s.description || s.min || s.max ? "saved" : "unavailable",
+    s.min ?? undefined,
+    s.max ?? undefined,
+  );
+  return { s, plan: warPlan(s, rules) };
+}
+
 export function registerWarRoom(app: Express, db: SupabaseClient) {
   const path = "/api/hackathons/:id/war-room";
-  async function read(workspace: string, actor: string) {
-    const { data, error } = await db.rpc("war_room_snapshot", { workspace, actor });
-    if (error) throw error;
-    if (!data) return;
-    const s: Snapshot = data;
-    const source = publicLink(s.url) || "";
-    let rules: Rules | undefined;
-    if (s.manual) rules = extractRules(s.manual, source, "manual");
-    else if (source) {
-      const cache = await db
-        .from("guardian_rules")
-        .select("rules")
-        .eq("event_hash", hash(source))
-        .maybeSingle();
-      if (cache.error) throw cache.error;
-      rules = cache.data?.rules;
-    }
-    rules ??= extractRules(
-      s.description || "",
-      source,
-      s.description || s.min || s.max ? "saved" : "unavailable",
-      s.min ?? undefined,
-      s.max ?? undefined,
-    );
-    return { s, plan: warPlan(s, rules) };
-  }
+  const read = (workspace: string, actor: string) => readWarRoom(db, workspace, actor);
   app.get(path, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     const room = await read(req.params.id, res.locals.workspaceUser.id);

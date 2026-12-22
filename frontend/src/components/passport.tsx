@@ -132,7 +132,7 @@ export default function Passport({ workspace, active, stage, event }: Props) {
   }
   function edit() {
     setDraft(
-      mine?.story || { title: brief?.title ?? "", credit: "", event, problem: brief?.problem ?? "", solution: brief?.solution ?? "", contribution: "", link: "" },
+      mine?.story || { title: brief?.title ?? "", credit: "", event, problem: brief?.problem ?? "", solution: brief?.solution ?? "", contribution: "", link: brief?.repository || brief?.deployment || brief?.video || "" },
     );
     setMessage("");
     setError("");
@@ -207,6 +207,7 @@ export default function Passport({ workspace, active, stage, event }: Props) {
           }}
         >
           <h3 className="text-lg font-bold">Private draft</h3>
+          {!mine && brief && <p className={muted}>Started from your shared brief. Check what shipped and make sure your evidence is public. Add your name and personal contribution.</p>}
           <p className={muted}>
             All seven fields will appear if you publish. Use public information only. Leave out private links,
             contact details and team discussions.

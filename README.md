@@ -300,6 +300,18 @@ Voice is a separate choice. It requires a secure browser context and microphone 
 
 The API uses the backend `GROQ_API_KEY` and the existing `guardian_budget` function. Per user, separate ten-minute limits allow 8 clips up to 3 MiB each, 12 AI requests and 20 rubric lookups. Text practice with rule-based feedback remains available if AI requests fail or the key is absent. Practice feedback is an estimate. It does not predict the judges’ decision.
 
+### Event automation
+
+Apply [017_automation.sql](backend/supabase/migrations/017_automation.sql) after migrations 001–016. It replaces the insert-only reminder trigger. The existing 15-minute dispatcher handles all channels. Automatic alerts belong to the event owner. In **Overview → Automation & AI Copilot** choose email and in-app, in-app only or off. Changing this preference leaves manual reminders and separate digest subscriptions alone.
+
+Tracking or editing a workspace schedules future reminder times only. Registration alerts stop after leaving Interested. Submission alerts stop when the event is submitted. Result alerts stop after an outcome is recorded. The lead times are seven days, one day and zero days respectively. The scheduler interprets date-only values at midnight UTC. Saving fresh dates reschedules eligible alerts. Older pending alerts are matched by owner, template and exact timing. An alert that was manually edited or whose source date changed before the migration may need manual review.
+
+The expandable panel refreshes the War Room summary when opened with Overview, every five minutes while visible and on return to the browser. Scheduled submission reminders include counts from the team board, rules and the last Guardian report. Run Guardian explicitly to check live links. Copilot sends only a question, stage, submission date and counts or readiness flags to Groq on request. It cannot change the event. Without an available provider the response is a labeled local summary.
+
+Use **Track New → Import a PDF, screenshot or email** to review suggested fields. PDF.js and Tesseract run in the browser using assets prepared from local dependencies during dev and build. The parser accepts English month names with a year or ISO dates. A calendar download is an all-day snapshot. It does not subscribe an inbox or keep a calendar synchronized.
+
+Use **Set up project → Import from GitHub** for public or private repository metadata. For a private repository use a fine-grained token limited to that repository with read-only Metadata. It goes directly to GitHub for one request and never to the HackTrack API. Review imported details before sharing a brief. No source files or private links are imported. See [GitHub repository permissions](https://docs.github.com/en/rest/repos/repos#get-a-repository).
+
 ### Smart Project Workspace
 
 Apply [016_project_brief.sql](backend/supabase/migrations/016_project_brief.sql) after the workspace migrations. The API uses one private record per event and checks membership at both the HTTP and database layers. `POST /api/hackathons/:id/brief` supports read, save, apply and clear. A stale revision returns HTTP 409.

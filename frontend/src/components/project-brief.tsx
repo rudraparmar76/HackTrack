@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { ToolKey } from "@/lib/feature-guide";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import styles from "./workspace.module.css";
+import GithubImport from "./github-import";
 
 const blank = {
   title: "",
@@ -393,6 +394,7 @@ export function ProjectProvider({ workspace, members, refresh, open, children }:
                 });
               }}
             >
+              <GithubImport />
               <label>
                 Project title
                 <input

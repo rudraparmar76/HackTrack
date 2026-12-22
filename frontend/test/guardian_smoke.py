@@ -13,6 +13,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 from guide_checks import check_guide
 from workspace_checks import check_scroll, open_tool
+from automation_checks import check_automation
 from journey_checks import check_signup, check_submission
 
 root = Path(__file__).resolve().parents[1]
@@ -93,12 +94,24 @@ def run():
             def route(handler):
                 req = handler.request
                 path = urlparse(req.url).path
+                if urlparse(req.url).hostname=="api.github.com" and path=="/repos/team/sample":
+                    auth_cors={**cors, "Access-Control-Allow-Headers":"Authorization, Accept"}
+                    if req.method=="OPTIONS":
+                        return handler.fulfill(status=204,headers=auth_cors)
+                    assert req.headers.get("authorization")=="Bearer github_pat_"+"x"*25
+                    return handler.fulfill(json={"full_name":"team/sample","description":"A useful project","language":"Python","visibility":"private","private":True},headers=auth_cors)
                 if req.method == "OPTIONS":
                     return handler.fulfill(status=204, headers=cors)
                 if path == "/api/hackathons/demo/ideas":
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
+                if path.endswith("/automation"):
+                    if req.post_data_json["operation"]=="ask":
+                        return handler.fulfill(json={"ai":False,"answer":"Check outstanding tasks."},headers=cors)
+                    return handler.fulfill(json={"report":{"next":"Check outstanding tasks.","route":"checklist","blockers":1,"required":2,
+                        "tasks":{"done":0,"total":1},"list":{"done":0,"total":1}},
+                        "alerts":{"channel":req.post_data_json.get("channel","both"),"pending":[]}},headers=cors)
                 if path.endswith("/brief") and path != "/api/hackathons/demo/brief":
                     return handler.fulfill(json={"revision":None,"plan":None},headers=cors)
                 if path.startswith(("/api/radar", "/api/hackathons/demo/brief", "/api/hackathons/demo/prizes", "/api/hackathons/demo/checklist", "/api/hackathons/demo/idea-check", "/api/hackathons/demo/intelligence", "/api/hackathons/demo/passport",
@@ -172,7 +185,7 @@ def run():
                         return handler.fulfill(json=saved,headers=cors)
                     if "user_id=eq." in req.url or "id=eq." not in req.url:
                         return handler.fulfill(json=events,headers=cors)
-                    demo={"id":"demo","user_id":"fixture","name":"Sample","status":"building","url":sample["source"]}
+                    demo={"id":"demo","user_id":"fixture","name":"Sample","status":"building","url":sample["source"],"result_date":"2027-01-15"}
                     return handler.fulfill(json=next((e for e in events if "id=eq."+e["id"] in req.url),demo),headers=cors)
                 if path=="/api/public/hackathons":
                     return handler.fulfill(json={"hackathons":[{"id":"1","name":"Coast Jam","platform":"devfolio","source_url":sample["source"]}],"pagination":{"page":1,"total":1,"totalPages":1,"limit":20}},headers=cors)
@@ -237,6 +250,7 @@ def run():
             assert page.get_by_role("textbox",name="Search hackathons").input_value()=="Coast Jam"
             assert not events
             print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
+            check_automation(page,origin,browser,errors)
             check_scroll(page, origin, events)
             page.close()
             page = check_signup(browser, origin, route, user, errors)
@@ -251,7 +265,7 @@ def run():
             assert dialog.get_by_label("Project title").input_value()=="Study buddy"
             dialog.get_by_label("Problem to solve").fill("Students lose track of practice cards.")
             dialog.get_by_text("Public links for Submission Guardian").click()
-            dialog.get_by_label("Repository").fill("https://github.com/example/study")
+            dialog.get_by_label("Repository",exact=True).fill("https://github.com/example/study")
             dialog.get_by_role("button", name="Save project").click()
             project.get_by_text("Add selected to workspace").wait_for()
             if os.getenv("GUARDIAN_SCREENSHOTS"):
@@ -270,9 +284,11 @@ def run():
             assert page.get_by_label("Repository",exact=True).input_value()=="https://github.com/example/study"
             open_tool(page, "Pitch practice")
             assert "Flashcards for revision" in page.get_by_label("Pitch draft").input_value()
+            assert "Offline quiz" in page.get_by_label("Pitch draft").input_value()
             open_tool(page, "Passport")
             page.get_by_role("button",name="Start case study from project").click()
             assert page.get_by_label("What we built").input_value()=="Flashcards for revision"
+            assert page.get_by_label("Public evidence URL").input_value()=="https://github.com/example/study"
             assert page.get_by_label("My contribution",exact=True).input_value()==""
             open_tool(page, "Overview")
             page.once("dialog",lambda dialog: dialog.accept())

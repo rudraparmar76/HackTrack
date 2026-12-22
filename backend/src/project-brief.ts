@@ -87,7 +87,10 @@ function prepare(brief: ReturnType<typeof parse>, event: Parameters<typeof plan>
     problem,
     "Our project is " + title + ".",
     solution,
-    "[Show the main workflow with one example.]",
+    extras.find((x) => x.keep)
+      ? "[Demonstrate " + extras.find((x) => x.keep)!.label + " with a real example.]"
+      : "[Show the main workflow with one example.]",
+    !brief.suggested && "[Explain how " + stack + " supports the demo.]",
     "[Explain what changed for the user and what you measured.]",
   ]
     .filter(Boolean)

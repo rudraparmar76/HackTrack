@@ -13,6 +13,7 @@ import { registerGuardian } from "./guardian-api";
 import { registerEventChanges } from "./event-changes";
 import { registerPrizes } from "./prize-api";
 import { registerProjectBrief } from "./project-brief";
+import { registerAutomation, prepareAlert } from "./automation";
 import { compatibility, registerCompatibility } from "./compatibility";
 import { registerPassport, listedPassports } from "./passport";
 import { registerIntelligence } from "./intelligence";
@@ -168,6 +169,8 @@ async function getUserEmail(userId: string): Promise<string | null> {
 }
 
 type ReminderRow = {
+  automation_kind?: string;
+  readiness_at?: string;
   id: string;
   user_id: string;
   hackathon_id: string | null;
@@ -237,13 +240,18 @@ async function teammateEmails(ids: string[]) {
 
 async function sendDueReminderEmails() {
   const { data, error } = await supabase.from("reminders")
-    .select("id,user_id,hackathon_id,message,remind_at,type,hackathons(name)")
+    .select("id,user_id,hackathon_id,message,remind_at,type,automation_kind,readiness_at,hackathons(name)")
     .eq("sent", false).lte("remind_at", new Date().toISOString()).order("remind_at").limit(200);
   if (error) throw error;
   const reminders = (data || []) as ReminderRow[];
   let completed = 0, failed = 0;
   for (const reminder of reminders) {
     try {
+      if(reminder.automation_kind){
+        const current = await prepareAlert(supabase, reminder);
+        if(!current) continue;
+        reminder.message = current;
+      }
       if (reminder.type !== "in-app") {
         const owner = await getUserEmail(reminder.user_id);
         if (!owner) throw new Error("Missing reminder recipient");
@@ -298,7 +306,7 @@ async function sendDeadlines(mode: "digest" | "today") {
   const subject = mode === "digest" ? "HackTrack Daily Deadlines Digest" : "HackTrack deadlines today";
   for (const [email, rows] of recipients) {
     const deadlines = rows.flatMap(row => [
-      { label: "Registration", date: row.registration_deadline, name: row.name },
+      { label: "Registration", date: row.status && row.status !== "interested" ? null : row.registration_deadline, name: row.name },
       { label: "Submission", date: row.submission_deadline, name: row.name },
     ]).filter(item => item.date && (mode === "today" ? item.date.slice(0, 10) === today : item.date.slice(0, 10) >= today))
       .sort((a, b) => a.date!.localeCompare(b.date!) || a.name.localeCompare(b.name));
@@ -533,6 +541,7 @@ registerGuardian(app, supabase);
 registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerProjectBrief(app, supabase);
+registerAutomation(app, supabase, groq);
 registerIdeaCheck(app, supabase);
 registerPitch(app, supabase, groq);
 registerWarRoom(app, supabase);
