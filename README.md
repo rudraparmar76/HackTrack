@@ -310,7 +310,25 @@ The expandable panel refreshes the War Room summary when opened with Overview, e
 
 Use **Track New → Import a PDF, screenshot or email** to review suggested fields. PDF.js and Tesseract run in the browser using assets prepared from local dependencies during dev and build. The parser accepts English month names with a year or ISO dates. A calendar download is an all-day snapshot. It does not subscribe an inbox or keep a calendar synchronized.
 
-Use **Set up project → Import from GitHub** for public or private repository metadata. For a private repository use a fine-grained token limited to that repository with read-only Metadata. It goes directly to GitHub for one request and never to the HackTrack API. Review imported details before sharing a brief. No source files or private links are imported. See [GitHub repository permissions](https://docs.github.com/en/rest/repos/repos#get-a-repository).
+### Connected apps
+
+Open **Settings → Connected apps** to connect or disconnect providers. Stored connections use encrypted credentials on the backend. Disconnecting removes the saved credential and leaves previously imported information and calendar events in place. Revoke grants or personal tokens at the provider if needed.
+
+- **GitHub** — Grant the GitHub App access to selected repositories and connect your account. In a tracked event, open **Overview → Set up project** or **Edit project**, then **Import from GitHub → Browse my repositories**. Select a repository to load its languages. Review the preview before filling blank fields and sharing the project. Private links and source files are excluded. The optional saved fine-grained token in Settings goes to the backend. The separate one-time lookup in the project editor sends its token directly to GitHub. Use [read-only Metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user).
+- **Google Calendar** — Under **Overview → Automation & AI Copilot → Connect a calendar**, choose **Sync to Google Calendar**. Run it again after date changes. HackTrack adds, updates and removes its own all-day milestones for this event on a dedicated calendar. Calendar edits do not flow back to HackTrack.
+- **Live subscription** — For automatic updates instead, create a private link and subscribe by URL in your calendar app. The app controls refresh timing. Anyone with that URL can read the event name and dates. Replace or revoke it in the same panel. Cached calendar entries can remain after revocation.
+- **Copilot** — Ask a specific hackathon question in English. A response includes a short summary and numbered actions. Unrelated requests can be redirected and unvalidated model responses fall back to a local readiness summary.
+
+#### Deployment
+
+Apply [018_connections.sql](backend/supabase/migrations/018_connections.sql) after migration 017. Configure the following on the backend only. Keep secrets out of client variables, logs and version control.
+
+| Variable | Purpose |
+| --- | --- |
+| `HACKTRACK_CONNECTION_KEY` | 32 securely generated random bytes encoded as 64 hex characters. Preserve this key across deployments. Replacing it without migrating credentials makes existing connections unreadable. |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG` | Register the [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) with read-only Metadata access and callback `https://www.hack-track.tech/connect/github`. |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Enable the Calendar API and configure a web OAuth client with redirect URI `https://www.hack-track.tech/connect/google` and [calendar.app.created](https://developers.google.com/workspace/calendar/api/auth) access. Include test users while the consent screen is in testing. |
+| `CONNECTION_ORIGIN` | Optional non-production frontend origin. Defaults to `http://localhost:3000`. Register matching callback URLs for local tests. |
 
 ### Smart Project Workspace
 
