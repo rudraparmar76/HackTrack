@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { GitCommitHorizontal } from "lucide-react";
 import { connection } from "@/lib/connections";
 import GithubImport from "./github-import";
+import { ProgressAnalysis, type Analysis, type BoardProps } from "./progress-analysis";
 import styles from "./workspace.module.css";
 
 type Summary =
@@ -12,10 +13,11 @@ type Summary =
       name: string;
       checked: string;
       retrying: boolean;
+      analysis?: Analysis;
       activity: { days: number[]; count: number; limited: boolean; latest: string | null };
     };
 
-export function GithubProgress({ workspace }: { workspace: string }) {
+export function GithubProgress({ workspace, tasks, complete }: { workspace: string } & BoardProps) {
   const [summary, setSummary] = useState<Summary>();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,11 +48,12 @@ export function GithubProgress({ workspace }: { workspace: string }) {
       clearInterval(timer);
     };
   }, [workspace, revision]);
-  async function change(operation: "stop" | "track") {
+  async function change(operation: "stop" | "track" | "analysis", enabled?: boolean) {
     if (!summary?.linked) return;
     setBusy(true);
     try {
-      await connection({ operation, provider: "github", eventId: workspace, name: summary.name });
+      await connection({ operation, provider: "github", eventId: workspace, name: summary.name, enabled });
+      setSummary(undefined);
       setRevision((r) => r + 1);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Try again.");
@@ -134,6 +137,16 @@ export function GithubProgress({ workspace }: { workspace: string }) {
               Stop tracking
             </button>
           </div>
+          <ProgressAnalysis
+            key={summary.name + summary.analysis?.generated}
+            analysis={summary.analysis}
+            name={summary.name}
+            busy={busy}
+            limited={summary.activity.limited}
+            tasks={tasks}
+            complete={complete}
+            toggle={(enabled) => change("analysis", enabled)}
+          />
         </>
       )}
       {notice && <p role="status">{notice}</p>}

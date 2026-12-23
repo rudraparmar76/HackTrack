@@ -1,5 +1,7 @@
 import type { Express, Request } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type Groq from "groq-sdk";
+import type { RepoLink } from "./progress-analysis";
 import { hash } from "./guardian";
 import { randomUUID } from "node:crypto";
 import { calendar } from "./calendar";
@@ -33,6 +35,7 @@ export function registerConnections(
   authenticate: (header: string | undefined) => Promise<Actor | null>,
   role: (id: string, user: Actor) => Promise<string | null>,
   cron: (req: Request) => boolean = () => false,
+  client: Groq | null = null,
 ) {
   async function readEvent(id: string) {
     const { data, error } = await db.from("hackathons").select(fields).eq("id", id).single();
@@ -42,7 +45,7 @@ export function registerConnections(
   app.post("/api/cron/provider-sync", async (req, res) => {
     if (!cron(req)) return res.sendStatus(401);
     try {
-      const result = await dispatchSync(db, readEvent, role);
+      const result = await dispatchSync(db, readEvent, role, client);
       return res.status(result.failed ? 503 : 200).json(result);
     } catch {
       return res.sendStatus(503);
@@ -128,24 +131,41 @@ export function registerConnections(
       }
       const jobs = () => db.from("provider_sync");
       const target = { ...selector, hackathon_id: eventId };
-      if (provider === "github" && ["activity", "stop", "track"].includes(operation)) {
+      if (provider === "github" && ["activity", "stop", "track", "analysis"].includes(operation)) {
         if (typeof eventId !== "string" || !(await role(eventId, user))) return res.sendStatus(404);
         if (operation === "stop") {
           const removed = await jobs().delete().match(target);
           if (removed.error) throw removed.error;
           return res.json({ linked: false });
         }
-        if (operation === "activity") {
+        if (operation === "analysis" && typeof req.body.enabled !== "boolean") return res.sendStatus(422);
+        if (operation === "activity" || (operation === "analysis" && !req.body.enabled)) {
           const { data, error } = await jobs()
-            .select("repository,activity,checked_at,failures")
+            .select("repository,activity,checked_at,failures,version")
             .match(target)
             .maybeSingle();
           if (error) throw error;
           if (!data) return res.json({ linked: false });
-          const { name } = unseal<{ name: string }>(data.repository, repoKey(actor, eventId));
+          const key = repoKey(actor, eventId);
+          const { name, analysis } = unseal<RepoLink>(data.repository, key);
+          if (operation === "analysis") {
+            const cleared = await jobs()
+              .update({
+                repository: seal({ name }, key),
+                version: randomUUID(),
+                run_at: new Date().toISOString(),
+              })
+              .match({ ...target, version: data.version })
+              .select("version")
+              .maybeSingle();
+            if (cleared.error) throw cleared.error;
+            if (!cleared.data) throw new Busy();
+            return res.json({ enabled: false });
+          }
           return res.json({
             linked: true,
             name,
+            analysis,
             activity: data.activity,
             checked: data.checked_at,
             retrying: data.failures > 0,
@@ -197,7 +217,7 @@ export function registerConnections(
       }
       if (provider === "github") {
         if (
-          !["repos", "languages", "track"].includes(operation) ||
+          !["repos", "languages", "track", "analysis"].includes(operation) ||
           !Number.isInteger(page) ||
           page < 1 ||
           page > 1000
@@ -209,15 +229,37 @@ export function registerConnections(
         if (provider === "google") return writeDates(c, save, await readEvent(eventId));
         const name = String(req.body.name || "");
         if (operation === "languages") return { languages: await languages(c.access, name) };
-        if (operation === "track") {
-          const stats = await snapshot(c, name);
-          const { error } = await jobs().upsert({
-            ...target,
-            ...stats,
-            version: randomUUID(),
-            repository: seal({ name }, repoKey(actor, eventId)),
-          });
-          if (error) throw error;
+        if (operation === "track" || operation === "analysis") {
+          const current = await jobs().select("repository,version").match(target).maybeSingle();
+          if (current.error) throw current.error;
+          const previous = current.data
+            ? unseal<RepoLink>(current.data.repository, repoKey(actor, eventId))
+            : null;
+          if (operation === "analysis" && previous?.name !== name)
+            throw new ProviderError("Repository changed. Refresh and try again.");
+          const link = previous?.name === name ? previous : { name };
+          const stats = await snapshot(
+            c,
+            link,
+            db,
+            client,
+            actor,
+            eventId,
+            operation === "analysis" || !!link.analysis,
+          );
+          const values = { ...stats, version: randomUUID() };
+          if (current.data) {
+            const updated = await jobs()
+              .update(values)
+              .match({ ...target, version: current.data.version })
+              .select("version")
+              .maybeSingle();
+            if (updated.error) throw updated.error;
+            if (!updated.data) throw new Busy();
+          } else {
+            const created = await jobs().upsert({ ...target, ...values });
+            if (created.error) throw created.error;
+          }
           return { linked: true, name, activity: stats.activity, checked: stats.checked_at, retrying: false };
         }
         return req.body.privateOnly === true ? privateRepos(c, page) : repos(c.access, page);

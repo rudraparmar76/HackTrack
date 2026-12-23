@@ -1162,7 +1162,16 @@ export default function HackathonDetailPage() {
         </TabsContent>
 
         <TabsContent value="progress" className="mt-5 space-y-4">
-          <GithubProgress key={hackathonId+account} workspace={hackathonId} />
+          <GithubProgress key={hackathonId+account} workspace={hackathonId} tasks={tasks}
+            complete={async task => {
+              const { data, error } = await supabase.from("tasks").update({ status: "submitted" })
+                .eq("id", task.id).eq("hackathon_id", hackathonId)
+                .eq("title", task.title).eq("status", task.status).select("id").maybeSingle();
+              if (error) throw Error("Could not update the task. Please try again.");
+              await fetchAll();
+              if (!data) throw Error("This task changed. Review the updated board and try again.");
+              toast({ title: "Task marked done" });
+            }} />
           <section className={`${styles.panel} space-y-4`}>
             <WorkspaceHeader icon={LayoutDashboard} title="Task board" subtitle={`${submitted} of ${tasks.length} tasks done · Update the event stage separately.`}
               action={

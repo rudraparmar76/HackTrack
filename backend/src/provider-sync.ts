@@ -11,6 +11,9 @@ import {
   type Provider,
 } from "./providers";
 import type { Dates } from "./calendar";
+import type Groq from "groq-sdk";
+import type { CommitSubject } from "./providers";
+import { analyzeProgress, type RepoLink } from "./progress-analysis";
 
 type Save = (c: Credential) => Promise<void>;
 export class Busy extends Error {}
@@ -63,9 +66,28 @@ export async function writeDates(c: Credential, save: Save, event: Dates) {
   }
   return { count: await syncDates(c, event) };
 }
-export async function snapshot(c: Credential, name: string) {
-  const activity = await commitActivity(c.access, name);
-  return { activity, checked_at: new Date().toISOString(), failures: 0, run_at: after(15) };
+export async function snapshot(
+  c: Credential,
+  link: RepoLink,
+  db: SupabaseClient,
+  client: Groq | null,
+  actor: string,
+  workspace: string,
+  enabled = !!link.analysis,
+) {
+  const subjects: CommitSubject[] = [];
+  const now = new Date();
+  const activity = await commitActivity(c.access, link.name, now.getTime(), enabled ? subjects : undefined);
+  const analysis = enabled
+    ? await analyzeProgress(db, client, actor, workspace, subjects, activity.days, link.analysis, now)
+    : undefined;
+  return {
+    activity,
+    repository: seal({ name: link.name, analysis }, repoKey(actor, workspace)),
+    checked_at: now.toISOString(),
+    failures: 0,
+    run_at: after(15),
+  };
 }
 type Job = {
   user_id: string;
@@ -79,6 +101,7 @@ export async function dispatchSync(
   db: SupabaseClient,
   read: (id: string) => Promise<Dates & { user_id: string }>,
   role: (id: string, user: { id: string }) => Promise<string | null>,
+  client: Groq | null = null,
 ) {
   const { data, error } = await db.rpc("claim_provider_sync");
   if (error) throw error;
@@ -128,8 +151,8 @@ export async function dispatchSync(
               await writeDates(c, save, event);
               await update({ run_at: null, checked_at: new Date().toISOString(), failures: 0 });
             } else {
-              const { name } = unseal<{ name: string }>(job.repository, repoKey(user_id, hackathon_id));
-              await update(await snapshot(c, name));
+              const link = unseal<RepoLink>(job.repository, repoKey(user_id, hackathon_id));
+              await update(await snapshot(c, link, db, client, user_id, hackathon_id));
             }
             completed++;
           });

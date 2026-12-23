@@ -198,6 +198,11 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
     id = randomUUID();
   await q("insert into auth.users values($1),($2)", [owner, other]);
   await q("insert into hackathons values($1,'Sprint','2027-01-01','2027-01-03',$2)", [id, owner]);
+  await db.exec("create table tasks(id text,title text,priority text,status text,hackathon_id uuid)");
+  await q(
+    "insert into tasks values('a','Export invoices','urgent','building',$1),('b','Record demo','low','idea',$1)",
+    [id],
+  );
   // Minimal Supabase adapter. Execute the application's actual queries against Postgres.
   const store = {
     rpc: async (name) => ({
@@ -295,12 +300,38 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
     next();
   });
   let member = true;
+  const prompts = [];
+  const client = {
+    chat: {
+      completions: {
+        create: async (options) => {
+          prompts.push(options.messages[1].content);
+          const input = JSON.parse(prompts.at(-1));
+          return {
+            choices: [
+              {
+                finish_reason: "stop",
+                message: {
+                  content: JSON.stringify({
+                    days: [{ date: input.commits[0].date, summary: "Added invoice export." }],
+                    suggestions: [{ task: 0, commit: 0, reason: "Export implementation added." }],
+                    next: [{ task: 1, reason: "Record the invoice flow." }],
+                  }),
+                },
+              },
+            ],
+          };
+        },
+      },
+    },
+  };
   registerConnections(
     app,
     store,
     async (h) => (h ? { id: h } : null),
     async (event, u) => (event === id && u.id === owner && member ? "owner" : null),
     (req) => req.headers.authorization === "scheduler",
+    client,
   );
   const server = app.listen(0, "127.0.0.1");
   t.after(() => server.close());
@@ -318,8 +349,11 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
     if (url.startsWith("https://api.github.com/repos/builder/private-project/commits?")) {
       if (offline) return new Response(null, { status: 503 });
       const rows = Array.from({ length: commits }, (_, i) => ({
-        sha: String(i),
-        commit: { message: "confidential", committer: { date: new Date(Date.now() - 10000).toISOString() } },
+        sha: String(i).padStart(40, "a"),
+        commit: {
+          message: "Export invoices\nconfidential",
+          committer: { date: new Date(Date.now() - 10000).toISOString(), email: "private@example.org" },
+        },
       }));
       return Response.json([...rows, rows[0]]);
     }
@@ -408,6 +442,24 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
   assert.equal((await call({ ...track, name: "../secret" })).status, 400);
   assert.equal((await (await call(track)).json()).activity.count, 1);
   const [job] = await q("select * from provider_sync where provider='github'");
+  assert.equal(prompts.length, 0);
+  const enable = { ...track, operation: "analysis", enabled: true };
+  assert.equal((await call(enable, other)).status, 404);
+  assert.equal((await call({ ...enable, name: "builder/different" })).status, 400);
+  assert.equal((await call(enable)).status, 200);
+  assert.equal(prompts.length, 1);
+  assert.doesNotMatch(prompts[0], /confidential|example.org|private-project|aaaaaa/);
+  const report = (await (await call(activity)).json()).analysis;
+  assert.equal(report.ai, true);
+  assert.equal(report.suggestions[0].id, "a");
+  assert.equal(report.next[0].id, "b");
+  assert.equal((await q("select status from tasks where id='a'"))[0].status, "building");
+  assert.doesNotMatch(
+    JSON.stringify(await q("select * from provider_sync")),
+    /invoices|private-project|Export implementation|confidential/i,
+  );
+  assert.equal((await call(track)).status, 200);
+  assert.equal(prompts.length, 1);
   assert.doesNotMatch(JSON.stringify(job), /private-project|confidential/);
   assert.equal((await call(activity, other)).status, 404);
   commits = 2;
@@ -416,6 +468,12 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
   await q("update hackathons set start_date='2027-01-05'");
   assert.deepEqual(await (await tick()).json(), { completed: 2, failed: 0, skipped: 0 });
   assert.equal((await (await call(activity)).json()).activity.count, 2);
+  assert.equal(prompts.length, 2);
+  assert.equal((await (await call(activity)).json()).analysis.days[6].count, 2);
+  await call({ ...enable, enabled: false });
+  assert.equal((await (await call(activity)).json()).analysis, undefined);
+  await tick();
+  assert.equal(prompts.length, 2);
   assert.ok([...events.values()].some((e) => e.start.date === "2027-01-05" && e.summary.includes("Changed")));
   assert.equal((await (await tick()).json()).completed, 0);
   await q("update hackathons set start_date=null,submission_deadline=null");

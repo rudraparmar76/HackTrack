@@ -261,7 +261,13 @@ export async function languages(access: string, name: string) {
 }
 
 // Recompute a bounded seven-day snapshot so retries and force pushes never inflate counts.
-export async function commitActivity(access: string, name: string, now = Date.now()) {
+export type CommitSubject = { sha: string; date: string; subject: string };
+export async function commitActivity(
+  access: string,
+  name: string,
+  now = Date.now(),
+  evidence?: CommitSubject[],
+) {
   const start = new Date(now);
   start.setUTCHours(0, 0, 0, 0);
   start.setUTCDate(start.getUTCDate() - 6);
@@ -297,6 +303,13 @@ export async function commitActivity(access: string, name: string, now = Date.no
     const t = Date.parse(row?.commit?.committer?.date || row?.commit?.author?.date);
     if (!row?.sha || seen.has(row.sha) || !Number.isFinite(t) || t < start.getTime() || t > now) continue;
     seen.add(row.sha);
+    if (evidence && typeof row.sha === "string" && /^[0-9a-f]{40}$/i.test(row.sha)) {
+      evidence.push({
+        sha: row.sha,
+        date: new Date(t).toISOString().slice(0, 10),
+        subject: typeof row.commit.message === "string" ? row.commit.message.split(/[\r\n]/, 1)[0] : "",
+      });
+    }
     days[Math.floor((t - start.getTime()) / 86400000)]++;
     latest = Math.max(latest, t);
   }

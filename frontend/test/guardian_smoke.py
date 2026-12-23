@@ -91,6 +91,8 @@ def run():
             connected={"github":None,"google":False,"githubEnabled":True,"googleEnabled":True}
             private_queries=[]
             tracked={"linked":False}
+            review_tasks=[{"id":"export","title":"Export invoices","status":"building","priority":"high","position":0},
+                          {"id":"demo-task","title":"Record demo","status":"idea","priority":"medium","position":1}]
             failures = {"track", "submitted"}
             page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -116,7 +118,15 @@ def run():
                     provider=req.post_data_json.get("provider")
                     if op=="automatic":
                         connected["automatic"]=req.post_data_json["automatic"]
-                    if op in ("track","stop","activity"):
+                    if op in ("track","stop","activity","analysis"):
+                        if op=="analysis" and req.post_data_json["enabled"]:
+                            tracked["analysis"]={"ai":True,"generated":"2027-01-01T14:00:00Z","excluded":0,
+                                "days":[{"date":"2026-12-30","count":1,"summary":"Prepared sample invoices.","ai":True},
+                                        {"date":"2027-01-01","count":2,"summary":"Added invoice export.","ai":True}],
+                                "suggestions":[{"id":"export","title":"Export invoices","sha":"b"*40,"reason":"Added the invoice export route."}],
+                                "next":[{"id":"demo-task","title":"Record demo","reason":"Show a sample invoice."}]}
+                        elif op=="analysis":
+                            tracked.pop("analysis",None)
                         if op=="track":
                             assert req.post_data_json["name"]=="test/secret"
                             tracked.update(linked=True,name="test/secret",checked="2027-01-01T14:00:00Z",activity={"days":[0,1,0,0,0,0,2],"count":3,"latest":"2027-01-01T12:00:00Z"})
@@ -217,6 +227,13 @@ def run():
                     return handler.fulfill(json=user, headers=cors)
                 if path == "/auth/v1/token":
                     return handler.fulfill(json={**session,"expires_in":3600,"token_type":"bearer"},headers=cors)
+                if path=="/rest/v1/tasks" and "hackathon_id=eq.demo" in req.url and review_tasks:
+                    if req.method=="PATCH":
+                        assert "id=eq.export" in req.url and "status=eq.building" in req.url and "title=eq.Export" in req.url
+                        assert req.post_data_json=={"status":"submitted"}
+                        review_tasks[0]["status"]="submitted"
+                        return handler.fulfill(json=[{"id":"export"}],headers=cors)
+                    return handler.fulfill(json=review_tasks,headers=cors)
                 if path == "/rest/v1/hackathons":
                     if req.method == "POST":
                         saved = {**req.post_data_json,"id":"river"}
@@ -316,7 +333,22 @@ def run():
             activity.get_by_text("Track commits in Progress",exact=True).click()
             activity.get_by_text("Refresh commits",exact=True).wait_for()
             assert "3 commits" in activity.inner_text()
+            activity.get_by_text("Enable AI analysis",exact=True).click()
+            activity.get_by_text("Added invoice export.",exact=True).wait_for()
+            activity.get_by_text("Show a sample invoice.",exact=True).wait_for()
+            assert review_tasks[0]["status"]=="building"
+            activity.get_by_label("Summary date in UTC").select_option("2026-12-30")
+            activity.get_by_text("Prepared sample invoices.",exact=True).wait_for()
+            assert activity.get_by_role("link",name="Review bbbbbbb").get_attribute("href").endswith("/commit/"+"b"*40)
             assert activity.evaluate("el=>el.scrollWidth<=el.clientWidth")
+            activity.get_by_text("Mark done",exact=True).click()
+            activity.get_by_text("Ready to review (0)",exact=True).wait_for()
+            assert review_tasks[0]["status"]=="submitted" and review_tasks[1]["status"]=="idea"
+            activity.get_by_text("Turn off and clear report",exact=True).click()
+            activity.get_by_text("Enable AI analysis",exact=True).wait_for()
+            assert "analysis" not in tracked
+            review_tasks.clear()
+            print("Opt-in, daily summary selection, evidence, confirmed board update and report removal passed",flush=True)
             activity.get_by_text("Stop tracking",exact=True).click()
             activity.get_by_text("Refresh commits",exact=True).wait_for(state="hidden")
             print("Private commit activity, chart and stop tracking passed",flush=True)
@@ -695,6 +727,8 @@ def run():
             print("Pitch, simulated voice quota, AI fallback, mobile feedback, timer and tab exit passed",flush=True)
             page.set_viewport_size({"width":1366,"height":900})
             page.get_by_role("link", name="Opportunity Radar").click()
+            # First navigation can compile the Radar route on demand in the development server.
+            page.get_by_label("What are you looking for?").wait_for(timeout=60000)
             page.get_by_label("What are you looking for?").fill("Free online student hackathons for teams of 3 with travel support")
             page.get_by_role("button", name="Apply request").click()
             page.get_by_text("Review the filters below.", exact=False).wait_for()
