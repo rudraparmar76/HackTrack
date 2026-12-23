@@ -1,5 +1,6 @@
 "use client";
 
+import {ConnectedApps} from "@/components/connections";
 import LoadingState from "@/components/loading-state";
 
 import { useEffect, useState } from "react";
@@ -170,6 +171,7 @@ export default function SettingsPage() {
       {loading ? <LoadingState label="Loading settings" /> : failed ?
         <div role="alert" className={styles.panel}>Couldn’t load your settings. <button className={styles.secondary} onClick={() => location.reload()}>Retry</button></div> :
         <div className={styles.overview}>
+          <ConnectedApps/>
           <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleSaveProfile(); }}>
             <WorkspaceHeader icon={Globe} title="Profile" subtitle="Choose a username, write a short introduction and add links." />
             <div className={styles.split}>

@@ -17,6 +17,17 @@ Work from the top down. Each numbered checkbox represents a user-facing feature.
 - [x] P2 · AI Hackathon Copilot. Verify AI responses, data minimization and the local fallback with simulated provider responses.
 - [x] Verify production rollout of the new automations.
 
+### Connected apps, AI responses and workspace scrolling
+
+- [x] Test GitHub and Google Calendar authorization, mismatched state and credential refresh with simulated providers.
+- [x] Test repository selection, private URL protection and language import.
+- [x] Test Google Calendar creation, repeat sync, date changes, removal, reconnection and revocable subscriptions.
+- [x] Check Copilot formatting and off-topic requests, shared AI restrictions and safe fallbacks.
+- [x] Reproduce the AI Project Ideas jump and check workspace bounds at desktop and mobile widths.
+- [ ] Verify the production release, connection controls and API access checks.
+- [ ] Confirm a real private repository import after GitHub consent.
+- [ ] Confirm a Google Calendar write and repeat sync after Google consent.
+
 ### Smart Project Workspace
 
 - [x] Save one private brief per event with team access, public link validation and protection against conflicting edits.
@@ -81,6 +92,8 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 · Connected apps | Connect GitHub or Google from Settings. Browse repositories and languages, sync one event to Google or create a private calendar subscription. | [OAuth and provider clients](backend/src/providers.ts) use PKCE and user-bound encrypted credentials. [Connection routes](backend/src/connections.ts) scope Google changes to a dedicated calendar and recheck feed access. | [Connection tests](backend/test/connections.test.cjs) and Chrome tests covered callbacks, isolation, refresh, repeated sync, edits, revocation and private previews. GitHub returned six languages for the public HackTrack repo. | Provider consent and writes simulated. Direct Google sync runs on demand. Feed refresh depends on the calendar app. |
+| 2026-12-23 · AI and workspace | Read a short plan with numbered steps. Jump to AI Project Ideas without moving the sidebar. | [Shared AI rules](backend/src/ai-policy.ts) check inputs and outputs. Copilot uses a strict schema. Only the workspace pane scrolls when a tool opens. | Structured live Groq sample and simulated refusal tests passed. [Chrome](frontend/test/workspace_checks.py) checked the Ideas jump at 1600 × 775 and scroll bounds from 320 to 1450 pixels. | English scope checks can reject ambiguous requests. The local readiness fallback remains available. |
 | 2026-12-22 · Automation release | [Live on HackTrack](https://www.hack-track.tech/dashboard) since `978c5e7`. | Deployed migration 017, API and frontend. | Confirmed one active dispatcher, seven scheduled automatic reminders and zero duplicate slots. The live workspace displayed readiness and reminder controls. | GitHub and Groq responses were simulated in tests. No live email delivery test was performed. |
 | 2026-12-22 · Event automation | Follow changes in registration, submission and result reminders. Choose automatic alert channels and see the next step in Overview. | The [scheduler](backend/supabase/migrations/017_automation.sql) reconciles unsent automatic alerts. The [dispatcher](backend/src/automation.ts) adds readiness counts from War Room. | [Database tests](backend/test/automation.test.cjs) cover legacy scheduling, owner access, edits, result changes and manual reminder preservation. | Verified locally. Uses the existing dispatch interval. No real test email was requested or sent. |
 | 2026-12-22 · Imports and drafts | Import public or private GitHub metadata, organizer messages, PDFs and screenshots. Prepare a pitch from prioritized features and start Passport with a public evidence link. | [Repository preview](frontend/src/components/github-import.tsx) uses one browser request. [File reading](frontend/src/lib/read-document.ts) runs locally. Saving details remains explicit. | [Browser tests](frontend/test/automation_checks.py) exercised text and image PDFs, PNG, email and simulated private GitHub access. [Workspace tests](frontend/test/guardian_smoke.py) verified editable drafts. | Verified locally. Private access is a one-time token lookup. No real private repository was used. |

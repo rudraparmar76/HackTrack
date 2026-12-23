@@ -1,3 +1,4 @@
+import { coachRules, inScope, parsePlan, planFormat, redirectAnswer } from "./ai-policy";
 import type { Express } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Groq from "groq-sdk";
@@ -95,6 +96,7 @@ export function registerAutomation(app: Express, db: SupabaseClient, client: Gro
       if (operation === "ask") {
         if (typeof question !== "string" || !question.trim() || question.length > 700)
           return res.status(422).json({ error: "Ask a question in 700 characters or fewer." });
+        if (!inScope(question)) return res.json(redirectAnswer);
         const budget = await db.rpc("guardian_budget", {
           identity_hash: hash("copilot:" + actor),
           max_uses: 8,
@@ -126,12 +128,14 @@ export function registerAutomation(app: Express, db: SupabaseClient, client: Gro
               {
                 model: "openai/gpt-oss-20b",
                 reasoning_effort: "low",
-                max_completion_tokens: 1000,
+                max_completion_tokens: 1400,
+                response_format: planFormat,
                 messages: [
                   {
                     role: "system",
                     content:
-                      "You are HackTrack's read-only hackathon coach. Give practical advice in under 120 words using the supplied status and counts. Tools are Overview, Idea check, Prizes, Checklist with Submission Guardian, Progress, War Room, Pitch practice and Passport. Never claim to execute actions, certify readiness, make up dates or invent event facts. Fresh means a recent Guardian check, not a successful submission. No links or Markdown.",
+                      coachRules +
+                      "If the question is unrelated or mixes topics, return relevant=false and empty fields. Otherwise return relevant=true, a one-sentence summary and 1 to 4 short actionable steps, without numbering. You are HackTrack's read-only hackathon coach. Give practical advice in under 120 words using the supplied status and counts. Tools are Overview, Idea check, Prizes, Checklist with Submission Guardian, Progress, War Room, Pitch practice and Passport. Never claim to execute actions, certify readiness, make up dates or invent event facts. Fresh means a recent Guardian check, not a successful submission. No links or Markdown.",
                   },
                   { role: "user", content: JSON.stringify({ context, question }) },
                 ],
@@ -139,8 +143,10 @@ export function registerAutomation(app: Express, db: SupabaseClient, client: Gro
               { timeout: 12000, maxRetries: 0 },
             );
             const choice = answer.choices[0];
-            if (choice?.finish_reason === "stop" && choice.message.content?.trim())
-              return res.json({ answer: choice.message.content.trim().slice(0, 2400), ai: true });
+            if (choice?.finish_reason === "stop" && choice.message.content?.trim()) {
+              const plan = parsePlan(choice.message.content);
+              if (plan) return res.json(plan);
+            }
           } catch {
             /* Show the verified local report on quota or provider failure. */
           }

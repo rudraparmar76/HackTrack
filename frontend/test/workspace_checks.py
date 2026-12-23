@@ -46,6 +46,13 @@ def check_scroll(page, origin, events):
         assert main.evaluate("""el => window.scrollY===0 && document.body.scrollTop===0 &&
           el.getBoundingClientRect().top===0 && Math.abs(el.lastChild.getBoundingClientRect().bottom-innerHeight)<2"""), width
         assert page.evaluate("document.documentElement.scrollHeight===innerHeight")
+        # scrollIntoView and focus must not expose space below the sidebar.
+        page.evaluate("""() => {
+            document.body.scrollTop=300;
+            window.scrollTo(0,300);
+            document.getElementById("project-ideas").scrollIntoView({block:"start"});
+        }""")
+        assert main.evaluate("el=>el.getBoundingClientRect().top===0 && el.getBoundingClientRect().bottom===innerHeight"),width
         page.evaluate("document.getElementById('outer-overflow').remove()")
         main.evaluate("el=>el.scrollTop=0")
         all_tools = page.get_by_role("button", name="All tools")
@@ -66,4 +73,9 @@ def check_scroll(page, origin, events):
         page.keyboard.press("Escape")
         page.get_by_role("menu").wait_for(state="hidden")
         print("Long workspace, grouped tools and stage picker passed at",width,flush=True)
+    page.set_viewport_size({"width":1600,"height":775})
+    page.goto(origin+"/hackathon/long?tool=ideas")
+    page.locator("#project-ideas:focus").wait_for()
+    assert main.evaluate("""el=>el.getBoundingClientRect().top===0 && el.getBoundingClientRect().bottom===innerHeight &&
+      el.scrollTop>0 && document.querySelector("#project-ideas").getBoundingClientRect().bottom<=innerHeight+1""")
     events.remove(event)

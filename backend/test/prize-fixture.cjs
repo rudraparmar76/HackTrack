@@ -58,7 +58,7 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
       return Response.json({text:"Students can tap a building to preview the path."});
     if (url.hostname === "api.groq.com" && copilot.success && url.pathname.endsWith("/chat/completions")) {
       copilot.body=await req.json();
-      return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:"Open Checklist and rerun Guardian."}}]});
+      return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({relevant:true,summary:"Review submission readiness.",steps:["Open Checklist and rerun Guardian."]})}}]});
     }
     if (url.hostname === "api.groq.com") return Response.json({error:{message:"quota",type:"rate_limit_error"}},{status:429});
     if (url.hostname !== "db.example.test") throw Error("Non-fixture hostname");

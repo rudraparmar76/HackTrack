@@ -291,7 +291,11 @@ export default function HackathonDetailPage() {
       if (!target) return;
       target.setAttribute("tabindex","-1");
       target.focus({preventScroll:true});
-      target.scrollIntoView({block:"start"});
+      const main = target.closest<HTMLElement>("#workspace-content");
+      if (main) {
+        const offset = Math.max(parseFloat(getComputedStyle(main).paddingTop) || 0, parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+        main.scrollTop += target.getBoundingClientRect().top - main.getBoundingClientRect().top - offset;
+      }
     });
   };
 

@@ -88,6 +88,7 @@ def run():
             monitor = {"source": sample["source"], "following": False, "fields": 0, "history": []}
             notifications = []
             events = []
+            connected={"github":None,"google":False,"githubEnabled":True,"googleEnabled":True}
             failures = {"track", "submitted"}
             page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -106,8 +107,30 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
+                if path=="/api/profile/me":
+                    return handler.fulfill(json={"name":"Fixture"},headers=cors)
+                if path=="/api/connections":
+                    op=req.post_data_json["operation"]
+                    provider=req.post_data_json.get("provider")
+                    if op=="start":
+                        dest="https://github.com" if provider=="github" else "https://accounts.google.com"
+                        return handler.fulfill(json={"url":dest+"/mock-consent","state":"mock-"+provider},headers=cors)
+                    if op=="finish":
+                        assert req.post_data_json["code"]=="approved" and req.post_data_json["state"]=="mock-"+provider
+                        connected[provider]="test" if provider=="github" else True
+                    if op=="languages":
+                        return handler.fulfill(json={"languages":["Rust","Python"]},headers=cors)
+                    if op=="repos":
+                        return handler.fulfill(json={"items":[{"name":"test/secret","title":"secret","branch":"main","private":True,"repository":"","stack":"Rust","solution":"Test connected repo"}],"more":False},headers=cors)
+                    if op=="sync":
+                        return handler.fulfill(json={"count":1},headers=cors)
+                    return handler.fulfill(json=connected,headers=cors)
+                if path.endswith("/calendar"):
+                    return handler.fulfill(json={"active":False},headers=cors)
                 if path.endswith("/automation"):
                     if req.post_data_json["operation"]=="ask":
+                        if req.post_data_json["question"]=="Pitch tips?":
+                            return handler.fulfill(json={"ai":True,"answer":"Practice the pitch.","steps":["Time your demo.","Check the slides."]},headers=cors)
                         return handler.fulfill(json={"ai":False,"answer":"Check outstanding tasks."},headers=cors)
                     return handler.fulfill(json={"report":{"next":"Check outstanding tasks.","route":"checklist","blockers":1,"required":2,
                         "tasks":{"done":0,"total":1},"list":{"done":0,"total":1}},
@@ -250,6 +273,16 @@ def run():
             assert page.get_by_role("textbox",name="Search hackathons").input_value()=="Coast Jam"
             assert not events
             print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
+            page.goto(origin+"/connect/github?code=wrong&state=wrong")
+            page.get_by_text("Authorization was canceled",exact=False).wait_for()
+            for provider,label in [("github","GitHub"),("google","Google Calendar")]:
+                page.goto(origin+"/settings")
+                destination="https://github.com" if provider=="github" else "https://accounts.google.com"
+                page.route(destination+"/mock-consent", lambda h: h.fulfill(status=302,headers={"location":origin+"/connect/"+provider+"?state=mock-"+provider+"&code=approved"}))
+                page.get_by_role("button",name="Connect "+label,exact=True).click()
+                page.get_by_text("Connected successfully.",exact=True).wait_for()
+                assert connected[provider]
+            print("Both simulated consent redirects and mismatched state protection passed",flush=True)
             check_automation(page,origin,browser,errors)
             check_scroll(page, origin, events)
             page.close()

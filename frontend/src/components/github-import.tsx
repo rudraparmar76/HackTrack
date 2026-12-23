@@ -1,10 +1,68 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
+import { connection, type Connections } from "@/lib/connections";
+import Link from "next/link";
 import { Github } from "lucide-react";
 import { readRepository } from "@/lib/github-import";
 import styles from "./workspace.module.css";
 
 export default function GithubImport() {
+  type Repo = Awaited<ReturnType<typeof readRepository>> & {
+    name: string;
+    branch: string;
+    pushed: string | null;
+  };
+  const [repos, setRepos] = useState<Repo[]>();
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [login, setLogin] = useState("");
+  async function browse(p: number) {
+    setBusy(true);
+    setMessage("");
+    setPreview(undefined);
+    try {
+      const data = await connection<Connections>({ operation: "status" });
+      if (!data.github) {
+        setMessage("Connect GitHub in Settings first. Save any edits before leaving.");
+        setRepos(undefined);
+        return;
+      }
+      setLogin(data.github);
+      const result = await connection<{ items: Repo[]; more: boolean }>({
+        operation: "repos",
+        provider: "github",
+        page: p,
+      });
+      setRepos(result.items);
+      setPage(p);
+      setMore(result.more);
+    } catch (e) {
+      setRepos(undefined);
+      setMessage(e instanceof Error ? e.message : "Could not load repositories.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function choose(repo: Repo) {
+    setBusy(true);
+    setMessage("");
+    setPreview(undefined);
+    if (name.current) name.current.value = "";
+    if (token.current) token.current.value = "";
+    try {
+      const data = await connection<{ languages: string[] }>({
+        operation: "languages",
+        provider: "github",
+        name: repo.name,
+      });
+      setPreview({ ...repo, stack: data.languages.join(", ").slice(0, 400) || repo.stack });
+    } catch {
+      setMessage("Language breakdown unavailable. Showing the last GitHub preview.");
+      setPreview(repo);
+    } finally {
+      setBusy(false);
+    }
+  }
   const token = useRef<HTMLInputElement>(null);
   const name = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -73,6 +131,64 @@ export default function GithubImport() {
           }
         }}
       >
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => browse(1)}>
+            {repos ? "Refresh repositories" : "Browse my repositories"}
+          </button>
+          <Link href="/settings#connections" target="_blank" rel="noreferrer" className="font-bold underline">
+            GitHub settings ↗
+          </Link>
+        </div>
+        {repos && (
+          <div className="min-w-0 space-y-2">
+            <p>
+              Signed in as <strong>@{login}</strong> · Most recently pushed first
+            </p>
+            {!repos.length && <p>Grant repository access to the GitHub App in Settings, then refresh.</p>}
+            <div className="max-h-60 space-y-1 overflow-y-auto">
+              {repos.map((repo) => (
+                <button
+                  key={repo.name}
+                  type="button"
+                  disabled={busy}
+                  className="block w-full rounded-lg border bg-white p-2 text-left hover:bg-orange-50 [overflow-wrap:anywhere]"
+                  onClick={() => choose(repo)}
+                >
+                  <strong>{repo.name}</strong> · {repo.private ? "Private" : "Public"}
+                  <span className="block text-xs">
+                    {[
+                      repo.stack,
+                      repo.branch,
+                      repo.pushed && "Pushed " + new Date(repo.pushed).toLocaleDateString(),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {page > 1 && (
+              <button
+                type="button"
+                disabled={busy}
+                className={styles.secondary}
+                onClick={() => browse(page - 1)}
+              >
+                Previous page
+              </button>
+            )}
+            {more && (
+              <button
+                type="button"
+                disabled={busy}
+                className={styles.secondary}
+                onClick={() => browse(page + 1)}
+              >
+                Next page
+              </button>
+            )}
+          </div>
+        )}
         <label>
           GitHub repository
           <input

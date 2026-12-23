@@ -1,4 +1,5 @@
 "use client";
+import { CalendarConnection } from "./connections";
 import { useEffect, useState } from "react";
 import { CalendarDays, ChevronDown, WandSparkles, RefreshCw, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -46,7 +47,12 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, update] = useState(0);
-  const [answer, setAnswer] = useState<{ answer: string; ai: boolean }>();
+  const [answer, setAnswer] = useState<{
+    answer: string;
+    ai: boolean;
+    steps?: string[];
+    restricted?: boolean;
+  }>();
   const [question, setQuestion] = useState("");
   const [notice, setNotice] = useState("");
   const dates = milestones(event);
@@ -156,6 +162,7 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
             </>
           )}
           <h3 className="text-base">Calendar</h3>
+          <CalendarConnection key={id} id={id} hasDates={!!dates.length} />
           {dates.length ? (
             <>
               <p>
@@ -229,9 +236,28 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
             </button>
           </form>
           {answer && (
-            <div role="status" className="whitespace-pre-wrap rounded-xl bg-[#f7f4fb] p-3">
-              <strong>{answer.ai ? "AI suggestion" : "AI unavailable · Local readiness summary"}</strong>
-              <p>{answer.answer}</p>
+            <div
+              role="status"
+              className="space-y-3 rounded-2xl border border-[#e3d8ef] bg-[#faf7ff] p-4 [overflow-wrap:anywhere]"
+            >
+              <h3 className="flex items-center gap-2 font-bold text-[#654785]">
+                <WandSparkles size={16} />
+                {answer.restricted
+                  ? "Hackathon questions only"
+                  : answer.ai
+                    ? "Suggested plan"
+                    : "AI unavailable · Local readiness summary"}
+              </h3>
+              <p className="whitespace-pre-line text-base leading-6">{answer.answer}</p>
+              {answer.steps?.length ? (
+                <ol className="list-decimal space-y-2 border-t border-[#e3d8ef] pl-5 pt-3 marker:font-bold marker:text-[#654785]">
+                  {answer.steps.map((step, i) => (
+                    <li key={i} className="pl-1">
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
             </div>
           )}
           {notice && <p role="status">{notice}</p>}
