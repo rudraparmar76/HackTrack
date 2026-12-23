@@ -90,6 +90,7 @@ def run():
             events = []
             connected={"github":None,"google":False,"githubEnabled":True,"googleEnabled":True}
             private_queries=[]
+            tracked={"linked":False}
             failures = {"track", "submitted"}
             page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -113,6 +114,16 @@ def run():
                 if path=="/api/connections":
                     op=req.post_data_json["operation"]
                     provider=req.post_data_json.get("provider")
+                    if op=="automatic":
+                        connected["automatic"]=req.post_data_json["automatic"]
+                    if op in ("track","stop","activity"):
+                        if op=="track":
+                            assert req.post_data_json["name"]=="test/secret"
+                            tracked.update(linked=True,name="test/secret",checked="2027-01-01T14:00:00Z",activity={"days":[0,1,0,0,0,0,2],"count":3,"latest":"2027-01-01T12:00:00Z"})
+                        if op=="stop":
+                            tracked.clear()
+                            tracked["linked"]=False
+                        return handler.fulfill(json=tracked,headers=cors)
                     if op=="start":
                         dest="https://github.com" if provider=="github" else "https://accounts.google.com"
                         return handler.fulfill(json={"url":dest+"/mock-consent","state":"mock-"+provider},headers=cors)
@@ -290,8 +301,25 @@ def run():
                 page.get_by_role("button",name="Connect "+label,exact=True).click()
                 page.get_by_text("Connected successfully.",exact=True).wait_for()
                 assert connected[provider]
-            print("Both simulated consent redirects and mismatched state protection passed",flush=True)
+            toggle=page.get_by_label("Automatically sync my hackathon dates")
+            toggle.uncheck()
+            page.get_by_text("Automatic sync paused.",exact=False).wait_for()
+            toggle.check()
+            page.get_by_text("Automatic sync enabled",exact=False).wait_for()
+            print("Both simulated consent redirects, auto-sync toggle and mismatched state protection passed",flush=True)
             check_automation(page,origin,browser,errors)
+            open_tool(page,"Progress")
+            activity=page.get_by_role("region",name="GitHub activity")
+            activity.get_by_text("Choose a repository",exact=True).click()
+            activity.get_by_text("Private repositories",exact=True).click()
+            activity.get_by_text("test/secret",exact=True).click()
+            activity.get_by_text("Track commits in Progress",exact=True).click()
+            activity.get_by_text("Refresh commits",exact=True).wait_for()
+            assert "3 commits" in activity.inner_text()
+            assert activity.evaluate("el=>el.scrollWidth<=el.clientWidth")
+            activity.get_by_text("Stop tracking",exact=True).click()
+            activity.get_by_text("Refresh commits",exact=True).wait_for(state="hidden")
+            print("Private commit activity, chart and stop tracking passed",flush=True)
             check_scroll(page, origin, events)
             page.close()
             page = check_signup(browser, origin, route, user, errors)

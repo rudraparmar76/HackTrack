@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hash } from "./guardian";
 import { randomUUID } from "node:crypto";
@@ -13,31 +13,42 @@ import {
   finish,
   login,
   languages,
-  makeCalendar,
   ProviderError,
   random,
-  renew,
   repos,
   seal,
-  syncDates,
   unseal,
   type Credential,
   type Provider,
 } from "./providers";
 
+import { Busy, withConnection, dispatchSync, writeDates, snapshot, repoKey } from "./provider-sync";
+
 type Actor = { id: string };
-const fields = "id,name,status,start_date,end_date,registration_deadline,submission_deadline,result_date";
+const fields =
+  "id,user_id,name,status,start_date,end_date,registration_deadline,submission_deadline,result_date";
 export function registerConnections(
   app: Express,
   db: SupabaseClient,
   authenticate: (header: string | undefined) => Promise<Actor | null>,
   role: (id: string, user: Actor) => Promise<string | null>,
+  cron: (req: Request) => boolean = () => false,
 ) {
   async function readEvent(id: string) {
     const { data, error } = await db.from("hackathons").select(fields).eq("id", id).single();
     if (error) throw error;
     return data;
   }
+  app.post("/api/cron/provider-sync", async (req, res) => {
+    if (!cron(req)) return res.sendStatus(401);
+    try {
+      const result = await dispatchSync(db, readEvent, role);
+      return res.status(result.failed ? 503 : 200).json(result);
+    } catch {
+      return res.sendStatus(503);
+    }
+  });
+
   app.get("/api/calendar/:file", async (req, res) => {
     const token = /^([A-Za-z0-9_-]{43})\.ics$/.exec(req.params.file)?.[1];
     if (!token) return res.sendStatus(404);
@@ -88,12 +99,13 @@ export function registerConnections(
     const purpose = (p: Provider) => "connection:" + actor + ":" + p;
     try {
       if (operation === "status") {
-        const { data, error } = await table().select("provider,credential").eq("user_id", actor);
+        const { data, error } = await table().select("provider,credential,automatic").eq("user_id", actor);
         if (error) throw error;
         const github = data.find((row) => row.provider === "github");
         const account = github ? unseal<Credential>(github.credential, purpose("github")) : null;
         return res.json({
           github: account?.login || null,
+          automatic: data.find((row) => row.provider === "google")?.automatic ?? true,
           google: data.some((row) => row.provider === "google"),
           githubEnabled: !!config("github"),
           googleEnabled: !!config("google"),
@@ -105,6 +117,40 @@ export function registerConnections(
         const { error } = await table().delete().match(selector);
         if (error) throw error;
         return res.json({ ok: true });
+      }
+      if (operation === "automatic" && provider === "google") {
+        const automatic = req.body.automatic;
+        if (typeof automatic !== "boolean") return res.sendStatus(422);
+        const result = await table().update({ automatic }).match(selector).select("automatic").maybeSingle();
+        if (result.error) throw result.error;
+        if (!result.data) return res.sendStatus(404);
+        return res.json({ automatic });
+      }
+      const jobs = () => db.from("provider_sync");
+      const target = { ...selector, hackathon_id: eventId };
+      if (provider === "github" && ["activity", "stop", "track"].includes(operation)) {
+        if (typeof eventId !== "string" || !(await role(eventId, user))) return res.sendStatus(404);
+        if (operation === "stop") {
+          const removed = await jobs().delete().match(target);
+          if (removed.error) throw removed.error;
+          return res.json({ linked: false });
+        }
+        if (operation === "activity") {
+          const { data, error } = await jobs()
+            .select("repository,activity,checked_at,failures")
+            .match(target)
+            .maybeSingle();
+          if (error) throw error;
+          if (!data) return res.json({ linked: false });
+          const { name } = unseal<{ name: string }>(data.repository, repoKey(actor, eventId));
+          return res.json({
+            linked: true,
+            name,
+            activity: data.activity,
+            checked: data.checked_at,
+            retrying: data.failures > 0,
+          });
+        }
       }
       const budget = await db.rpc("guardian_budget", {
         identity_hash: hash("connections:" + actor),
@@ -150,56 +196,38 @@ export function registerConnections(
         return res.json({ ok: true });
       }
       if (provider === "github") {
-        if (!["repos", "languages"].includes(operation) || !Number.isInteger(page) || page < 1 || page > 1000)
+        if (
+          !["repos", "languages", "track"].includes(operation) ||
+          !Number.isInteger(page) ||
+          page < 1 ||
+          page > 1000
+        )
           return res.sendStatus(422);
       } else if (operation !== "sync" || typeof eventId !== "string" || !(await role(eventId, user)))
         return res.sendStatus(404);
-      // Serialize refresh and synchronization per connection, including concurrent serverless instances.
-      const revision = randomUUID();
-      const { data, error } = await table()
-        .update({ revision, busy_until: new Date(Date.now() + 180000).toISOString() })
-        .match(selector)
-        .or("busy_until.is.null,busy_until.lt." + new Date().toISOString())
-        .select("credential")
-        .maybeSingle();
-      if (error) throw error;
-      if (!data)
+      const result = await withConnection(db, actor, provider, async (c, save) => {
+        if (provider === "google") return writeDates(c, save, await readEvent(eventId));
+        const name = String(req.body.name || "");
+        if (operation === "languages") return { languages: await languages(c.access, name) };
+        if (operation === "track") {
+          const stats = await snapshot(c, name);
+          const { error } = await jobs().upsert({
+            ...target,
+            ...stats,
+            version: randomUUID(),
+            repository: seal({ name }, repoKey(actor, eventId)),
+          });
+          if (error) throw error;
+          return { linked: true, name, activity: stats.activity, checked: stats.checked_at, retrying: false };
+        }
+        return req.body.privateOnly === true ? privateRepos(c, page) : repos(c.access, page);
+      });
+      return res.json(result);
+    } catch (e) {
+      if (e instanceof Busy)
         return res
           .status(409)
           .json({ error: "Connection missing or busy. Check Settings or retry shortly." });
-      const match = { ...selector, revision };
-      async function save(c: Credential) {
-        const result = await table()
-          .update({ credential: seal(c, purpose(provider)) })
-          .match(match)
-          .select("revision")
-          .single();
-        if (result.error) throw result.error;
-      }
-      let response;
-      try {
-        const old = unseal<Credential>(data.credential, purpose(provider));
-        const c = await renew(provider, old);
-        if (c !== old) await save(c);
-        if (provider === "github" && operation === "languages")
-          response = { languages: await languages(c.access, String(req.body.name || "")) };
-        else if (provider === "github")
-          response =
-            req.body.privateOnly === true ? await privateRepos(c, page) : await repos(c.access, page);
-        else {
-          const event = await readEvent(eventId);
-          if (!c.calendarId) {
-            c.calendarId = await makeCalendar(c.access);
-            await save(c);
-          }
-          response = { count: await syncDates(c, event) };
-        }
-      } finally {
-        const released = await table().update({ busy_until: null }).match(match);
-        if (released.error) throw released.error;
-      }
-      return res.json(response);
-    } catch (e) {
       if (!res.headersSent)
         res.status(e instanceof ProviderError ? 400 : 503).json({
           error:

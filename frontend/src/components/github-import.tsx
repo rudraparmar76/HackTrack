@@ -6,7 +6,7 @@ import { Github } from "lucide-react";
 import { readRepository } from "@/lib/github-import";
 import styles from "./workspace.module.css";
 
-export default function GithubImport() {
+export default function GithubImport({ workspace, onTrack }: { workspace: string; onTrack?: () => void }) {
   type Repo = Awaited<ReturnType<typeof readRepository>> & {
     name: string;
     branch: string;
@@ -73,7 +73,20 @@ export default function GithubImport() {
   const token = useRef<HTMLInputElement>(null);
   const name = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof readRepository>>>();
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof readRepository>> | Repo>();
+  async function track(name: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await connection({ operation: "track", provider: "github", eventId: workspace, name });
+      setMessage("Tracking commits. Open Progress to see your activity.");
+      onTrack?.();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Could not start tracking.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => () => request.current?.abort(), []);
@@ -127,7 +140,7 @@ export default function GithubImport() {
     <details className="rounded-2xl border border-[#e8dfd3] bg-[#fffbf5] p-3 text-sm">
       <summary className="cursor-pointer font-bold">
         <Github size={16} className="mr-1 inline" />
-        Import from GitHub
+        {onTrack ? "Choose a repository" : "Import from GitHub"}
       </summary>
       <div
         className={styles.form + " mt-3"}
@@ -227,51 +240,56 @@ export default function GithubImport() {
             )}
           </div>
         )}
-        <label>
-          GitHub repository
-          <input
-            ref={name}
-            className={styles.field}
-            autoComplete="off"
-            placeholder="owner/repository"
-            onChange={() => setPreview(undefined)}
-            disabled={busy}
-          />
-        </label>
-        <details
-          onToggle={(e) => {
-            if (!e.currentTarget.open && token.current) token.current.value = "";
-          }}
-        >
-          <summary className="cursor-pointer font-bold">One-time token lookup (optional)</summary>
-          <p className="my-2">
-            Create a{" "}
-            <a
-              className="font-bold underline"
-              href="https://github.com/settings/personal-access-tokens/new"
-              target="_blank"
-              rel="noreferrer"
+        {!onTrack && (
+          <>
+            <label>
+              GitHub repository
+              <input
+                ref={name}
+                className={styles.field}
+                autoComplete="off"
+                placeholder="owner/repository"
+                onChange={() => setPreview(undefined)}
+                disabled={busy}
+              />
+            </label>
+            <details
+              onToggle={(e) => {
+                if (!e.currentTarget.open && token.current) token.current.value = "";
+              }}
             >
-              fine-grained token
-            </a>{" "}
-            for just this repository with read-only Metadata. The browser sends it directly to GitHub for one
-            lookup. HackTrack does not save the token or import private URLs.
-          </p>
-          <label>
-            GitHub token
-            <input
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              ref={token}
-              disabled={busy}
-              className={styles.field}
-            />
-          </label>
-        </details>
-        <button type="button" className={styles.secondary} disabled={busy} onClick={load}>
-          {busy ? "Reading metadata…" : "Preview repository"}
-        </button>
+              <summary className="cursor-pointer font-bold">One-time token lookup (optional)</summary>
+              <p className="my-2">
+                Create a{" "}
+                <a
+                  className="font-bold underline"
+                  href="https://github.com/settings/personal-access-tokens/new"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  fine-grained token
+                </a>{" "}
+                for just this repository with read-only Metadata. The browser sends it directly to GitHub for
+                one lookup. HackTrack does not save the token or import private URLs.
+              </p>
+              <label>
+                GitHub token
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  ref={token}
+                  disabled={busy}
+                  className={styles.field}
+                />
+              </label>
+            </details>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={load}>
+              {busy ? "Reading metadata…" : "Preview repository"}
+            </button>
+          </>
+        )}
+        {onTrack && busy && <p role="status">Checking GitHub…</p>}
         {preview && (
           <div className="space-y-2 [overflow-wrap:anywhere]">
             <p>
@@ -283,9 +301,27 @@ export default function GithubImport() {
                 Private metadata. Only use details you can share with your event team.
               </p>
             )}
-            <button type="button" className={styles.secondary} onClick={fill}>
-              Fill blank fields
-            </button>
+            {!onTrack && (
+              <button type="button" className={styles.secondary} onClick={fill}>
+                Fill blank fields
+              </button>
+            )}
+            {"branch" in preview && (
+              <div className="space-y-2">
+                <p>
+                  Only you can see the commit counts. Tracking starts immediately and replaces your previous
+                  repository for this event. Requires read access to Contents.
+                </p>
+                <button
+                  type="button"
+                  className={styles.primary}
+                  disabled={busy}
+                  onClick={() => track(preview.name)}
+                >
+                  Track commits in Progress
+                </button>
+              </div>
+            )}
           </div>
         )}
         {message && <p role="status">{message}</p>}

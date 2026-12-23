@@ -87,8 +87,37 @@ export function ConnectedApps() {
                 <p>
                   {github
                     ? "For private repositories, grant access to the GitHub App first. Then open Overview → Set up project or Edit project → Import from GitHub → Private repositories."
-                    : "Sync dates from Overview → Automation & AI Copilot. Only the dedicated HackTrack calendar is managed."}
+                    : "New hackathons and date edits sync to your HackTrack calendar within a few minutes. Only events you own sync automatically. Existing events stay unchanged until edited or synced manually."}
                 </p>
+                {!github && connected && (
+                  <label className="flex items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={data.automatic ?? true}
+                      disabled={busy}
+                      onChange={async (e) => {
+                        const automatic = e.currentTarget.checked;
+                        setData({ ...data, automatic });
+                        setBusy(true);
+                        setNotice("");
+                        try {
+                          await connection({ operation: "automatic", provider: "google", automatic });
+                          setNotice(
+                            automatic
+                              ? "Automatic sync enabled for future changes."
+                              : "Automatic sync paused. Existing calendar dates are unchanged.",
+                          );
+                        } catch (e) {
+                          setData(data);
+                          setNotice(failure(e));
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                    Automatically sync my hackathon dates
+                  </label>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {enabled && (
                     <button
@@ -193,6 +222,7 @@ export function ConnectedApps() {
 
 export function CalendarConnection({ id, hasDates }: { id: string; hasDates: boolean }) {
   const [google, setGoogle] = useState(false);
+  const [automatic, setAutomatic] = useState(true);
   const [active, setActive] = useState(false);
   const [url, setUrl] = useState("");
   const [notice, setNotice] = useState("");
@@ -208,6 +238,7 @@ export function CalendarConnection({ id, hasDates }: { id: string; hasDates: boo
           connection<{ active: boolean }>({ operation }, id),
         ]);
         setGoogle(data.google);
+        setAutomatic(data.automatic ?? true);
         setActive(feed.active);
         setLoaded(true);
       } else if (operation === "sync") {
@@ -247,8 +278,10 @@ export function CalendarConnection({ id, hasDates }: { id: string; hasDates: boo
           {google ? (
             <>
               <p>
-                Sync again after editing dates. Removed milestones will be cleared from the HackTrack calendar
-                on the next sync.
+                {automatic
+                  ? "Events you own sync automatically after date changes. For a teammate’s event, use manual sync."
+                  : "Automatic sync is paused in Settings."}{" "}
+                Sync now to update dates immediately or clear removed milestones.
               </p>
               <button className={styles.primary} disabled={busy} onClick={() => run("sync")}>
                 {hasDates ? "Sync to Google Calendar" : "Clear synced dates for this event"}

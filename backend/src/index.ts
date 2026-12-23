@@ -543,7 +543,7 @@ registerEventChanges(app, supabase, isCronAuthorized);
 registerPrizes(app, supabase);
 registerProjectBrief(app, supabase);
 registerAutomation(app, supabase, groq);
-registerConnections(app,supabase,getUserFromToken,workspaceRole);
+registerConnections(app,supabase,getUserFromToken,workspaceRole,isCronAuthorized);
 registerIdeaCheck(app, supabase);
 registerPitch(app, supabase, groq);
 registerWarRoom(app, supabase);

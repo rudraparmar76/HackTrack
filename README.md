@@ -315,13 +315,16 @@ Use **Track New → Import a PDF, screenshot or email** to review suggested fiel
 Open **Settings → Connected apps** to connect or disconnect providers. Stored connections use encrypted credentials on the backend. Disconnecting removes the saved credential and leaves previously imported information and calendar events in place. Revoke grants or personal tokens at the provider if needed.
 
 - **GitHub** — Connect your account in Settings. For private projects, follow **Grant access to selected repositories** and install the GitHub App on the account that owns your repository. Choose **Only select repositories** and review permissions. In a tracked event, open **Overview → Set up project** or **Edit project**, then **Import from GitHub → Private repositories**. Use **Refresh repositories** after changing access. Select a project to preview its metadata and languages. Review **Fill blank fields** before saving to the shared workspace. Private links and source files are excluded. The optional saved fine-grained token in Settings goes to the backend. The separate one-time lookup in the project editor sends its token directly to GitHub. Use [read-only Metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user).
-- **Google Calendar** — Under **Overview → Automation & AI Copilot → Connect a calendar**, choose **Sync to Google Calendar**. Run it again after date changes. HackTrack adds, updates and removes its own all-day milestones for this event on a dedicated calendar. Calendar edits do not flow back to HackTrack.
+- **GitHub activity** — Open **Progress → Choose a repository** and pick a connected repository. Choose **Track commits in Progress**. This starts immediately, even without saving a project draft. Only you see your selected repository, seven daily counts (UTC) and latest commit time. The worker checks the default branch every 15 minutes and reads up to 100 commits per check. It saves no messages or code. A push never completes tasks. Use **Stop tracking** to remove the link and counters.
+- **Google Calendar** — Automatic sync is on by default for connected accounts. Adding an event with dates or editing the name or dates of an event you own queues a one-way update. Removed milestones clear on sync. Connecting does not backfill unchanged events. Pause future changes in **Settings → Connected apps**. For an immediate update or an event owned by a teammate, use **Overview → Automation & AI Copilot → Connect a calendar → Sync to Google Calendar**. Disconnecting or deleting a workspace stops updates and leaves existing Google entries in place.
 - **Live subscription** — For automatic updates instead, create a private link and subscribe by URL in your calendar app. The app controls refresh timing. Anyone with that URL can read the event name and dates. Replace or revoke it in the same panel. Cached calendar entries can remain after revocation.
 - **Copilot** — Ask a specific hackathon question in English. A response includes a short summary and numbered actions. Unrelated requests can be redirected and unvalidated model responses fall back to a local readiness summary.
 
 #### Deployment
 
 Apply [018_connections.sql](backend/supabase/migrations/018_connections.sql) after migration 017. Configure the following on the backend only. Keep secrets out of client variables, logs and version control.
+
+Apply [019_provider_sync.sql](backend/supabase/migrations/019_provider_sync.sql) before deploying the automatic sync backend. Once the protected worker is live, run [020_provider_schedule.sql](backend/supabase/migrations/020_provider_schedule.sql) with the existing cron Vault settings. Each minute the scheduler checks for due jobs. Idle checks make no external calls. Failed jobs retry with increasing delays up to six hours. Private commit tracking additionally needs [Contents read access](https://docs.github.com/en/rest/commits/commits#list-commits) on the selected repository.
 
 | Variable | Purpose |
 | --- | --- |
@@ -452,6 +455,7 @@ Authorization: Bearer your-supabase-jwt
 |----------|--------|-------------|
 | `/api/cron/scrape-hackathons` | POST | Crawl all platforms (auth required) |
 | `/api/cron/reminder-dispatch` | POST | Send due reminder emails |
+| `/api/cron/provider-sync` | POST | Process due calendar and repository updates |
 | `/api/cron/daily-deadlines` | POST | Send daily digest emails |
 
 ## Deployment

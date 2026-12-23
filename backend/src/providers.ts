@@ -246,15 +246,66 @@ function describeRepos(data: GithubRepo[], more: boolean) {
     }),
   };
 }
-export async function languages(access: string, name: string) {
+function repoUrl(name: string) {
   if (!/^[a-z\d-]{1,39}\/[a-z\d_.-]{1,100}$/i.test(name) || /\/(?:\.|\.\.)$/.test(name))
     throw new ProviderError("Select a valid repository.");
-  const result = await api(access, githubApi + "/repos/" + name + "/languages");
+  return githubApi + "/repos/" + name;
+}
+export async function languages(access: string, name: string) {
+  const result = await api(access, repoUrl(name) + "/languages");
   return Object.entries(result)
     .filter(([, bytes]) => typeof bytes === "number" && bytes > 0)
     .sort((a, b) => Number(b[1]) - Number(a[1]))
     .slice(0, 8)
     .map(([language]) => language);
+}
+
+// Recompute a bounded seven-day snapshot so retries and force pushes never inflate counts.
+export async function commitActivity(access: string, name: string, now = Date.now()) {
+  const start = new Date(now);
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - 6);
+  const params = new URLSearchParams({
+    since: start.toISOString(),
+    until: new Date(now).toISOString(),
+    per_page: "100",
+  });
+  const response = await fetch(repoUrl(name) + "/commits?" + params, {
+    headers: { Authorization: "Bearer " + access, Accept: "application/vnd.github+json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.status === 401) throw new ProviderError("Reconnect GitHub in Settings.");
+  if (
+    response.status === 429 ||
+    (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")
+  )
+    throw new ProviderError("GitHub rate limit reached. Try later.");
+  const empty =
+    response.status === 409 &&
+    ((await response.json()) as { message?: string }).message === "Git Repository is empty.";
+  if (!empty && !response.ok)
+    throw new ProviderError(
+      "Could not read commits. Check repository access and read-only Contents permission.",
+    );
+  const rows = empty ? [] : await response.json();
+  if (!Array.isArray(rows)) throw Error();
+  const days = Array<number>(7).fill(0);
+  const seen = new Set<string>();
+  let latest = 0;
+  for (const row of rows) {
+    const t = Date.parse(row?.commit?.committer?.date || row?.commit?.author?.date);
+    if (!row?.sha || seen.has(row.sha) || !Number.isFinite(t) || t < start.getTime() || t > now) continue;
+    seen.add(row.sha);
+    days[Math.floor((t - start.getTime()) / 86400000)]++;
+    latest = Math.max(latest, t);
+  }
+  return {
+    days,
+    count: seen.size,
+    latest: latest ? new Date(latest).toISOString() : null,
+    limited: !!response.headers.get("link")?.includes('rel="next"'),
+  };
 }
 export async function canReuseCalendar(access: string, id: string) {
   const response = await fetch(googleApi + "/" + encodeURIComponent(id), {

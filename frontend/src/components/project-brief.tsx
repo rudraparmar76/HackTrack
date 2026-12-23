@@ -394,7 +394,7 @@ export function ProjectProvider({ workspace, members, refresh, open, children }:
                 });
               }}
             >
-              <GithubImport />
+              <GithubImport workspace={workspace} />
               <label>
                 Project title
                 <input

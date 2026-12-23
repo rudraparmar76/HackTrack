@@ -4,6 +4,7 @@ export type Provider = "github" | "google";
 export type Connections = {
   github: string | null;
   google: boolean;
+  automatic: boolean;
   githubEnabled: boolean;
   googleEnabled: boolean;
   install: string | null;

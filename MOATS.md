@@ -30,6 +30,10 @@ Work from the top down. Each numbered checkbox represents a user-facing feature.
 - [x] Confirm a real private repository import after GitHub consent.
 - [x] Verify the live installation link and private-only picker against a selected repository.
 - [x] Confirm a live Google Calendar date change updates the same event without duplicating it.
+- [x] Queue new and edited owner events for Google Calendar. Test automatic sync, paused sync, cleared dates and replay in PostgreSQL.
+- [x] Link a selected repository per person and event. Test seven-day commit counts, retries, privacy and stopping updates.
+- [ ] Confirm the scheduled Google update against the connected calendar.
+- [ ] Confirm scheduled GitHub activity refresh on a selected private repository.
 - [x] Confirm a Google Calendar write and repeat sync after Google consent.
 
 ### Smart Project Workspace
@@ -96,6 +100,7 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 · Automatic provider updates | Pause Calendar automation in Settings and follow one repository per workspace in Progress. | [Database triggers](backend/supabase/migrations/019_provider_sync.sql) queue owner edits. A [worker](backend/src/provider-sync.ts) uses the same per-account lock as manual sync. Repository names are encrypted and daily counts are private. | Tested with local PostgreSQL, HTTP requests and simulated providers. Checked retries, deletion of removed dates, opt-out, duplicate commits and permission boundaries. | Live verification pending. GitHub reports up to 100 default-branch commits across seven UTC days. Tasks stay manual. |
 | 2026-12-23 · Provider release | [Connected apps](https://www.hack-track.tech/settings#connections) links to the correct GitHub App. | Set the verified app slug on the backend. Checked the separate private filter after deployment. | The production picker returned the one selected private repository and zero public results. Preview filled two fields and left the private URL empty. A fourth sync preserved the same Google event ID on February 19. | Frontend and API ready on Vercel at `9719462`. No private draft saved. Calendar removal tested with simulated Google responses only. |
 | 2026-12-23 · Connected account checks | Filter GitHub projects by private access and see how to grant access. | The picker checks the connected account’s GitHub App installations. Installation returns cannot exchange an OAuth code without matching state. | On production, installing the app for one private repository enabled preview and filled title and languages while leaving the repository URL blank. Closed without saving. Two calendar syncs produced one milestone on February 18, 2027. Moving it to February 19 updated the same Google event ID. | Both providers verified live using the existing controls. New filter, grant recovery and callback tested locally. 84 backend and 6 frontend tests, browser journey and production build passed. |
 | 2026-12-23 · Connection release | [Settings](https://www.hack-track.tech/settings#connections) and workspace updates deployed in `36d8d1d`. | Applied migration 018 and verified row-level security and grants on both tables. | Both Vercel projects ready. Callback pages returned 200. Signed-out settings redirected to login, protected APIs returned 401, invalid feed returned 404. All 83 backend and six frontend tests, Chrome journey and production build passed. | Live private repository import and calendar writes await provider consent. |

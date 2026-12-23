@@ -60,6 +60,7 @@ import SubmissionChecklist from "@/components/submission-checklist";
 import Guardian from "@/components/guardian";
 import EventChanges from "@/components/event-changes";
 import { ProjectProvider, ProjectBrief, UseProjectIdea } from "@/components/project-brief";
+import { GithubProgress } from "@/components/github-progress";
 import PrizeMatcher from "@/components/prize-matcher";
 import WarRoom from "@/components/war-room";
 import PitchSimulator from "@/components/pitch-simulator";
@@ -1161,6 +1162,7 @@ export default function HackathonDetailPage() {
         </TabsContent>
 
         <TabsContent value="progress" className="mt-5 space-y-4">
+          <GithubProgress key={hackathonId+account} workspace={hackathonId} />
           <section className={`${styles.panel} space-y-4`}>
             <WorkspaceHeader icon={LayoutDashboard} title="Task board" subtitle={`${submitted} of ${tasks.length} tasks done · Update the event stage separately.`}
               action={

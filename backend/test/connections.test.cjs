@@ -9,7 +9,37 @@ const express = require("express");
 const { registerConnections } = require("../dist/connections");
 const { begin, finish, renew, seal, unseal, digest } = require("../dist/providers");
 const { parsePlan, inScope, unsafeData } = require("../dist/ai-policy");
-const { privateRepos, appInstallUrl } = require("../dist/providers");
+const { privateRepos, appInstallUrl, commitActivity } = require("../dist/providers");
+test("Commit activity handles an empty repo, UTC window, duplicates, truncation and denied access", async (t) => {
+  const now = Date.parse("2027-01-04T10:00:00Z");
+  const run = () => commitActivity("fixture", "owner/project", now);
+  const row = (sha, date) => ({ sha, commit: { committer: { date }, message: "do not store" } });
+  let response = Response.json({ message: "Git Repository is empty." }, { status: 409 });
+  t.mock.method(global, "fetch", async (url, o) => {
+    assert.equal(o.redirect, "error");
+    assert.equal(new URL(url).searchParams.get("since"), "2026-12-29T00:00:00.000Z");
+    return response;
+  });
+  assert.equal((await run()).count, 0);
+  response = Response.json(
+    [
+      row("old", "2026-12-28T23:59:59Z"),
+      row("a", "2026-12-29T00:00:00Z"),
+      row("b", "2027-01-04T09:00:00Z"),
+      row("b", "2027-01-04T09:00:00Z"),
+      row("future", "2027-01-04T11:00:00Z"),
+    ],
+    { headers: { link: '<next>; rel="next"' } },
+  );
+  assert.deepEqual(await run(), {
+    count: 2,
+    days: [1, 0, 0, 0, 0, 0, 1],
+    limited: true,
+    latest: "2027-01-04T09:00:00.000Z",
+  });
+  response = new Response(null, { status: 403 });
+  await assert.rejects(run(), /Contents/);
+});
 test("Private repository lookup uses authorized installations, preserves privacy and reports missing grants", async (t) => {
   const app = { access: "ghu_" + "sample" };
   let installations = [];
@@ -150,7 +180,13 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
   const migration = readFileSync(resolve(__dirname, "../supabase/migrations/018_connections.sql"), "utf8");
   await db.exec(migration);
   await db.exec(migration);
-  for (const table of ["calendar_feeds", "provider_connections"]) {
+  await db.exec(
+    "alter table hackathons add user_id uuid,add end_date date,add registration_deadline date,add result_date date",
+  );
+  const automation = readFileSync(resolve(__dirname, "../supabase/migrations/019_provider_sync.sql"), "utf8");
+  await db.exec(automation);
+  await db.exec(automation);
+  for (const table of ["calendar_feeds", "provider_connections", "provider_sync"]) {
     const [access] = await q(
       "select relrowsecurity,has_table_privilege('authenticated',$1,'select') as exposed,has_table_privilege('anon',$1,'insert') as writable from pg_class where relname=$1",
       [table],
@@ -161,10 +197,12 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
     other = randomUUID(),
     id = randomUUID();
   await q("insert into auth.users values($1),($2)", [owner, other]);
-  await q("insert into hackathons values($1,'Sprint','2027-01-01','2027-01-03')", [id]);
+  await q("insert into hackathons values($1,'Sprint','2027-01-01','2027-01-03',$2)", [id, owner]);
   // Minimal Supabase adapter. Execute the application's actual queries against Postgres.
   const store = {
-    rpc: async () => ({ data: true }),
+    rpc: async (name) => ({
+      data: name === "claim_provider_sync" ? await q("select * from claim_provider_sync()") : true,
+    }),
     from(table) {
       let action = "read",
         values = {},
@@ -188,7 +226,11 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
               ") values(" +
               Object.values(values).map(bind).join() +
               ") on conflict(user_id," +
-              (table === "calendar_feeds" ? "hackathon_id" : "provider") +
+              (table === "calendar_feeds"
+                ? "hackathon_id"
+                : table === "provider_sync"
+                  ? "provider,hackathon_id"
+                  : "provider") +
               ") do update set " +
               updates() +
               " returning *"
@@ -258,6 +300,7 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
     store,
     async (h) => (h ? { id: h } : null),
     async (event, u) => (event === id && u.id === owner && member ? "owner" : null),
+    (req) => req.headers.authorization === "scheduler",
   );
   const server = app.listen(0, "127.0.0.1");
   t.after(() => server.close());
@@ -266,10 +309,20 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
   const original = global.fetch;
   const events = new Map();
   let calendars = 0;
+  let commits = 1,
+    offline = false;
   t.mock.method(global, "fetch", async (url, o) => {
     if (url.startsWith(host)) return original(url, o);
     assert.equal(o.redirect, "error");
     if (url === "https://api.github.com/user") return Response.json({ login: "builder" });
+    if (url.startsWith("https://api.github.com/repos/builder/private-project/commits?")) {
+      if (offline) return new Response(null, { status: 503 });
+      const rows = Array.from({ length: commits }, (_, i) => ({
+        sha: String(i),
+        commit: { message: "confidential", committer: { date: new Date(Date.now() - 10000).toISOString() } },
+      }));
+      return Response.json([...rows, rows[0]]);
+    }
     if (url === "https://api.github.com/repos/builder/private-project/languages")
       return Response.json({ Rust: 900, Python: 81 });
     if (url.startsWith("https://api.github.com/user/repos?"))
@@ -346,6 +399,47 @@ test("SQL access restrictions, real HTTP routes, private repo preview, calendar 
   member = true;
   await feed("revoke");
   assert.equal((await fetch(url)).status, 404);
+  const tick = () => call({}, "scheduler", "cron/provider-sync");
+  assert.equal((await call({}, other, "cron/provider-sync")).status, 401);
+  const auto = { operation: "automatic", provider: "google" };
+  const activity = { operation: "activity", provider: "github", eventId: id };
+  const track = { ...activity, operation: "track", name: breakdown.name };
+  assert.equal((await call(track, other)).status, 404);
+  assert.equal((await call({ ...track, name: "../secret" })).status, 400);
+  assert.equal((await (await call(track)).json()).activity.count, 1);
+  const [job] = await q("select * from provider_sync where provider='github'");
+  assert.doesNotMatch(JSON.stringify(job), /private-project|confidential/);
+  assert.equal((await call(activity, other)).status, 404);
+  commits = 2;
+  await q("update provider_sync set run_at=now() where provider='github'");
+  await q("update hackathons set name='Changed',start_date='2027-01-04'");
+  await q("update hackathons set start_date='2027-01-05'");
+  assert.deepEqual(await (await tick()).json(), { completed: 2, failed: 0, skipped: 0 });
+  assert.equal((await (await call(activity)).json()).activity.count, 2);
+  assert.ok([...events.values()].some((e) => e.start.date === "2027-01-05" && e.summary.includes("Changed")));
+  assert.equal((await (await tick()).json()).completed, 0);
+  await q("update hackathons set start_date=null,submission_deadline=null");
+  assert.equal((await (await tick()).json()).completed, 1);
+  assert.equal(events.size, 0);
+  await q("delete from hackathons where id=$1", [id]);
+  await q("insert into hackathons values($1,'New','2027-04-10',null,$2)", [id, owner]);
+  assert.equal((await (await tick()).json()).completed, 1);
+  assert.equal(events.size, 1);
+  await call({ ...auto, automatic: false });
+  await q("update hackathons set start_date='2027-04-11'");
+  assert.equal((await (await tick()).json()).completed, 0);
+  await call({ ...auto, automatic: true });
+  await call(track);
+  offline = true;
+  await q("update provider_sync set run_at=now() where provider='github'");
+  assert.equal((await tick()).status, 503);
+  assert.equal((await (await call(activity)).json()).retrying, true);
+  assert.equal((await (await tick()).json()).failed, 0);
+  offline = false;
+  await call({ ...activity, operation: "stop" });
+  assert.deepEqual(await (await call(activity)).json(), { linked: false });
+  await call(track);
   await call({ operation: "disconnect", provider: "github" });
+  assert.equal((await q("select * from provider_sync where provider='github'")).length, 0);
   assert.equal((await (await call({ operation: "status" })).json()).github, null);
 });
