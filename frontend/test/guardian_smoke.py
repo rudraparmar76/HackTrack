@@ -89,6 +89,7 @@ def run():
             notifications = []
             events = []
             connected={"github":None,"google":False,"githubEnabled":True,"googleEnabled":True}
+            private_queries=[]
             failures = {"track", "submitted"}
             page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -121,6 +122,10 @@ def run():
                     if op=="languages":
                         return handler.fulfill(json={"languages":["Rust","Python"]},headers=cors)
                     if op=="repos":
+                        if req.post_data_json.get("privateOnly"):
+                            private_queries.append(True)
+                            if len(private_queries)==1:
+                                return handler.fulfill(json={"items":[],"more":False,"access":"missing"},headers=cors)
                         return handler.fulfill(json={"items":[{"name":"test/secret","title":"secret","branch":"main","private":True,"repository":"","stack":"Rust","solution":"Test connected repo"}],"more":False},headers=cors)
                     if op=="sync":
                         return handler.fulfill(json={"count":1},headers=cors)
@@ -275,6 +280,9 @@ def run():
             print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
             page.goto(origin+"/connect/github?code=wrong&state=wrong")
             page.get_by_text("Authorization was canceled",exact=False).wait_for()
+            page.goto(origin+"/connect/github?setup_action=install&installation_id=42&code=unbound")
+            page.get_by_text("Back from GitHub. Connect GitHub here",exact=False).wait_for()
+            assert not connected["github"] and "code=" not in page.url
             for provider,label in [("github","GitHub"),("google","Google Calendar")]:
                 page.goto(origin+"/settings")
                 destination="https://github.com" if provider=="github" else "https://accounts.google.com"

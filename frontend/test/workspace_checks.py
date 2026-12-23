@@ -76,6 +76,10 @@ def check_scroll(page, origin, events):
     page.set_viewport_size({"width":1600,"height":775})
     page.goto(origin+"/hackathon/long?tool=ideas")
     page.locator("#project-ideas:focus").wait_for()
-    assert main.evaluate("""el=>el.getBoundingClientRect().top===0 && el.getBoundingClientRect().bottom===innerHeight &&
-      el.scrollTop>0 && document.querySelector("#project-ideas").getBoundingClientRect().bottom<=innerHeight+1""")
+    # Focus can arrive a frame before the workspace finishes scrolling to the tool.
+    page.wait_for_function("""() => {
+      const el = document.querySelector("#workspace-content")
+      return el.getBoundingClientRect().top===0 && el.getBoundingClientRect().bottom===innerHeight &&
+        el.scrollTop>0 && document.querySelector("#project-ideas:focus")?.getBoundingClientRect().bottom<=innerHeight+1
+    }""", timeout=4000)
     events.remove(event)

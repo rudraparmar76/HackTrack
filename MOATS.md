@@ -25,9 +25,11 @@ Work from the top down. Each numbered checkbox represents a user-facing feature.
 - [x] Check Copilot formatting and off-topic requests, shared AI restrictions and safe fallbacks.
 - [x] Reproduce the AI Project Ideas jump and check workspace bounds at desktop and mobile widths.
 - [x] Verify both production deployments, callback pages, API access checks and database access restrictions.
-- [ ] Confirm the signed-in connection controls against the production providers.
-- [ ] Confirm a real private repository import after GitHub consent.
-- [ ] Confirm a Google Calendar write and repeat sync after Google consent.
+- [x] Confirm the signed-in connection controls against the production providers.
+- [x] Test private repository filtering, missing grants and selected repository previews with simulated providers.
+- [x] Confirm a real private repository import after GitHub consent.
+- [x] Confirm a live Google Calendar date change updates the same event without duplicating it.
+- [x] Confirm a Google Calendar write and repeat sync after Google consent.
 
 ### Smart Project Workspace
 
@@ -93,6 +95,7 @@ Check off a milestone after verifying it. Check off a numbered feature when its 
 
 | Date and item | What users can do now | How it works | Verification and evidence | Release status and limits |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 · Connected account checks | Filter GitHub projects by private access and see how to grant access. | The picker checks the connected account’s GitHub App installations. Installation returns cannot exchange an OAuth code without matching state. | On production, installing the app for one private repository enabled preview and filled title and languages while leaving the repository URL blank. Closed without saving. Two calendar syncs produced one milestone on February 18, 2027. Moving it to February 19 updated the same Google event ID. | Both providers verified live using the existing controls. New filter, grant recovery and callback tested locally. 84 backend and 6 frontend tests, browser journey and production build passed. |
 | 2026-12-23 · Connection release | [Settings](https://www.hack-track.tech/settings#connections) and workspace updates deployed in `36d8d1d`. | Applied migration 018 and verified row-level security and grants on both tables. | Both Vercel projects ready. Callback pages returned 200. Signed-out settings redirected to login, protected APIs returned 401, invalid feed returned 404. All 83 backend and six frontend tests, Chrome journey and production build passed. | Live private repository import and calendar writes await provider consent. |
 | 2026-12-23 · Connected apps | Connect GitHub or Google from Settings. Browse repositories and languages, sync one event to Google or create a private calendar subscription. | [OAuth and provider clients](backend/src/providers.ts) use PKCE and user-bound encrypted credentials. [Connection routes](backend/src/connections.ts) scope Google changes to a dedicated calendar and recheck feed access. | [Connection tests](backend/test/connections.test.cjs) and Chrome tests covered callbacks, isolation, refresh, repeated sync, edits, revocation and private previews. GitHub returned six languages for the public HackTrack repo. | Provider consent and writes simulated. Direct Google sync runs on demand. Feed refresh depends on the calendar app. |
 | 2026-12-23 · AI and workspace | Read a short plan with numbered steps. Jump to AI Project Ideas without moving the sidebar. | [Shared AI rules](backend/src/ai-policy.ts) check inputs and outputs. Copilot uses a strict schema. Only the workspace pane scrolls when a tool opens. | Structured live Groq sample and simulated refusal tests passed. [Chrome](frontend/test/workspace_checks.py) checked the Ideas jump at 1600 × 775 and scroll bounds from 320 to 1450 pixels. | English scope checks can reject ambiguous requests. The local readiness fallback remains available. |

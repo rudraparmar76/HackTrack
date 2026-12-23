@@ -77,7 +77,25 @@ export function begin(provider: Provider, actor: string) {
   }).toString();
   return { url: url.href, state };
 }
+type GithubRepo = {
+  name: string;
+  full_name: string;
+  private: boolean;
+  visibility?: string;
+  description?: string;
+  language?: string;
+  default_branch?: string;
+  pushed_at?: string;
+};
 type ProviderResponse = {
+  installations?: Array<{
+    id: number;
+    app_slug: string;
+    account?: { login?: string };
+    suspended_at?: string | null;
+  }>;
+  repositories?: GithubRepo[];
+  total_count?: number;
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
@@ -161,14 +179,58 @@ export async function login(access: string) {
   if (typeof login !== "string" || !login) throw new ProviderError("GitHub could not identify this account.");
   return login;
 }
-export async function repos(access: string, page: number) {
+export function appInstallUrl(raw = process.env.GITHUB_APP_SLUG || "") {
+  const slug = raw
+    .trim()
+    .match(/^(?:https:\/\/github\.com\/apps\/)?([a-z0-9-]+)(?:\/installations\/new)?\/?$/i)?.[1];
+  return slug
+    ? "https://github.com/apps/" + slug + "/installations/new"
+    : "https://github.com/settings/installations";
+}
+
+export async function repos(access: string, page: number, privateOnly = false) {
   const data = await api(
     access,
-    githubApi + "/user/repos?sort=pushed&direction=desc&per_page=50&page=" + page,
+    githubApi +
+      "/user/repos?sort=pushed&direction=desc&per_page=50&page=" +
+      page +
+      (privateOnly ? "&visibility=private" : ""),
   );
   if (!Array.isArray(data)) throw Error();
+  return describeRepos(data, data.length === 50);
+}
+
+// A GitHub App user token can list public repositories even before its first installation.
+// Use the installation's own repository grant to find private projects, including orgs.
+export async function privateRepos(c: Credential, page: number) {
+  if (c.token || !c.access.startsWith("ghu_"))
+    return { ...(await repos(c.access, page, true)), access: c.token ? "token" : "oauth" };
+  const { installations, total_count } = await api(c.access, githubApi + "/user/installations?per_page=100");
+  if (!Array.isArray(installations)) throw Error();
+  const active = installations.filter((i) => !i.suspended_at && Number.isSafeInteger(i.id));
+  if (!active.length)
+    return { items: [], more: false, access: installations.length ? "suspended" : "missing" };
+  // For large accounts use GitHub's paginated private index to avoid unbounded fan-out.
+  const indexed = async () => ({
+    ...(await repos(c.access, page, true)),
+    access: "installed",
+    install: appInstallUrl(active[0].app_slug),
+  });
+  if ((total_count ?? active.length) > 5 || page > 1) return indexed();
+  const grants = await Promise.all(
+    active.map((i) =>
+      api(c.access, githubApi + "/user/installations/" + i.id + "/repositories?per_page=100"),
+    ),
+  );
+  if (grants.some((g) => !Array.isArray(g.repositories))) throw Error();
+  const hidden = grants.flatMap((g) => g.repositories || []).filter((r) => r.private);
+  if (hidden.length > 50 || grants.some((g) => (g.total_count ?? 0) > 100)) return indexed();
+  hidden.sort((a, b) => (b.pushed_at || "").localeCompare(a.pushed_at || ""));
+  return { ...describeRepos(hidden, false), access: "installed", install: appInstallUrl(active[0].app_slug) };
+}
+function describeRepos(data: GithubRepo[], more: boolean) {
   return {
-    more: data.length === 50,
+    more,
     items: data.map((repo) => {
       const visible = repo.private === false && repo.visibility === "public";
       return {

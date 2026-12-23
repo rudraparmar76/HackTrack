@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { calendar } from "./calendar";
 import {
   begin,
+  privateRepos,
+  appInstallUrl,
   config,
   canReuseCalendar,
   digest,
@@ -89,16 +91,13 @@ export function registerConnections(
         const { data, error } = await table().select("provider,credential").eq("user_id", actor);
         if (error) throw error;
         const github = data.find((row) => row.provider === "github");
-        const slug = process.env.GITHUB_APP_SLUG?.trim();
+        const account = github ? unseal<Credential>(github.credential, purpose("github")) : null;
         return res.json({
-          github: github ? unseal<Credential>(github.credential, purpose("github")).login : null,
+          github: account?.login || null,
           google: data.some((row) => row.provider === "google"),
           githubEnabled: !!config("github"),
           googleEnabled: !!config("google"),
-          install:
-            slug && /^[a-z0-9-]+$/i.test(slug)
-              ? "https://github.com/apps/" + slug + "/installations/new"
-              : null,
+          install: account?.token ? "https://github.com/settings/personal-access-tokens" : appInstallUrl(),
         });
       }
       if (provider !== "github" && provider !== "google") return res.sendStatus(422);
@@ -184,7 +183,9 @@ export function registerConnections(
         if (c !== old) await save(c);
         if (provider === "github" && operation === "languages")
           response = { languages: await languages(c.access, String(req.body.name || "")) };
-        else if (provider === "github") response = await repos(c.access, page);
+        else if (provider === "github")
+          response =
+            req.body.privateOnly === true ? await privateRepos(c, page) : await repos(c.access, page);
         else {
           const event = await readEvent(eventId);
           if (!c.calendarId) {

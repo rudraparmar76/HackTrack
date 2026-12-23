@@ -16,7 +16,10 @@ export default function GithubImport() {
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(false);
   const [login, setLogin] = useState("");
-  async function browse(p: number) {
+  const [privateOnly, setPrivateOnly] = useState(false);
+  const [grant, setGrant] = useState("");
+  const [access, setAccess] = useState("");
+  async function browse(p: number, privateFilter = privateOnly) {
     setBusy(true);
     setMessage("");
     setPreview(undefined);
@@ -28,11 +31,15 @@ export default function GithubImport() {
         return;
       }
       setLogin(data.github);
-      const result = await connection<{ items: Repo[]; more: boolean }>({
+      const result = await connection<{ items: Repo[]; more: boolean; access?: string; install?: string }>({
         operation: "repos",
         provider: "github",
         page: p,
+        privateOnly: privateFilter,
       });
+      setGrant(result.install || data.install || "https://github.com/settings/installations");
+      setAccess(result.access || "");
+      setPrivateOnly(privateFilter);
       setRepos(result.items);
       setPage(p);
       setMore(result.more);
@@ -135,6 +142,15 @@ export default function GithubImport() {
           <button type="button" className={styles.secondary} disabled={busy} onClick={() => browse(1)}>
             {repos ? "Refresh repositories" : "Browse my repositories"}
           </button>
+          <button
+            type="button"
+            aria-pressed={privateOnly}
+            className={styles.secondary}
+            disabled={busy}
+            onClick={() => browse(1, !privateOnly)}
+          >
+            {privateOnly ? "All repositories" : "Private repositories"}
+          </button>
           <Link href="/settings#connections" target="_blank" rel="noreferrer" className="font-bold underline">
             GitHub settings ↗
           </Link>
@@ -144,7 +160,29 @@ export default function GithubImport() {
             <p>
               Signed in as <strong>@{login}</strong> · Most recently pushed first
             </p>
-            {!repos.length && <p>Grant repository access to the GitHub App in Settings, then refresh.</p>}
+            {privateOnly && !repos.length && (
+              <div role="status" className="rounded-xl border border-orange-200 bg-white p-3">
+                <strong>
+                  {access === "missing"
+                    ? "GitHub App installation required"
+                    : access === "suspended"
+                      ? "GitHub App access suspended"
+                      : "No private repositories available"}
+                </strong>
+                <p>
+                  {access === "token"
+                    ? "Select a private repository for your fine-grained token with read-only Metadata."
+                    : access === "missing"
+                      ? "You signed in to GitHub. Install the HackTrack GitHub App on the account that owns your repository and select the repository."
+                      : "Check which repositories the HackTrack app can access. Organization repositories may need owner approval."}{" "}
+                  Then refresh here.
+                </p>
+                <a className="font-bold underline" href={grant} target="_blank" rel="noreferrer">
+                  Manage repository access ↗
+                </a>
+              </div>
+            )}
+            {!privateOnly && !repos.length && <p>No repositories found on this page.</p>}
             <div className="max-h-60 space-y-1 overflow-y-auto">
               {repos.map((repo) => (
                 <button
@@ -205,7 +243,7 @@ export default function GithubImport() {
             if (!e.currentTarget.open && token.current) token.current.value = "";
           }}
         >
-          <summary className="cursor-pointer font-bold">Private repository access</summary>
+          <summary className="cursor-pointer font-bold">One-time token lookup (optional)</summary>
           <p className="my-2">
             Create a{" "}
             <a

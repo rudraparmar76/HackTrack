@@ -9,6 +9,38 @@ const express = require("express");
 const { registerConnections } = require("../dist/connections");
 const { begin, finish, renew, seal, unseal, digest } = require("../dist/providers");
 const { parsePlan, inScope, unsafeData } = require("../dist/ai-policy");
+const { privateRepos, appInstallUrl } = require("../dist/providers");
+test("Private repository lookup uses authorized installations, preserves privacy and reports missing grants", async (t) => {
+  const app = { access: "ghu_" + "sample" };
+  let installations = [];
+  t.mock.method(global, "fetch", async (url, opts) => {
+    assert.equal(opts.redirect, "error");
+    if (url === "https://api.github.com/user/installations?per_page=100")
+      return Response.json({ installations, total_count: installations.length });
+    if (url === "https://api.github.com/user/installations/55/repositories?per_page=100")
+      return Response.json({
+        total_count: 2,
+        repositories: [
+          { name: "code", full_name: "owner/code", private: true, visibility: "private", language: "Rust" },
+          { name: "docs", full_name: "owner/docs", private: false, visibility: "public" },
+        ],
+      });
+    if (url.includes("/user/repos?") && url.endsWith("&visibility=private")) return Response.json([]);
+    throw Error("unexpected provider URL");
+  });
+  assert.equal((await privateRepos(app, 1)).access, "missing");
+  installations = [{ id: 55, app_slug: "demo", suspended_at: "2026-12-01" }];
+  assert.equal((await privateRepos(app, 1)).access, "suspended");
+  installations[0].suspended_at = null;
+  const result = await privateRepos(app, 1);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].name, "owner/code");
+  assert.equal(result.items[0].repository, "");
+  assert.equal(result.install, "https://github.com/apps/demo/installations/new");
+  assert.equal(appInstallUrl("https://github.com/apps/demo/"), result.install);
+  assert.equal(appInstallUrl("https://example.org/apps/demo"), "https://github.com/settings/installations");
+  assert.equal((await privateRepos({ ...app, token: true }, 1)).access, "token");
+});
 const { generateIdeas } = require("../dist/ideas");
 const { judge } = require("../dist/pitch");
 

@@ -19,7 +19,14 @@ export function ConnectedApps() {
       .then((value) => {
         if (!current) return;
         setData(value);
-        const p = new URL(location.href).searchParams.get("connected");
+        const params = new URL(location.href).searchParams;
+        const p = params.get("connected");
+        if (params.get("installed") === "github")
+          setNotice(
+            value.github
+              ? "Back from GitHub. Refresh Private repositories in your project to check access."
+              : "Back from GitHub. Connect GitHub here to check access to your selected repositories.",
+          );
         if ((p === "google" && value.google) || (p === "github" && value.github))
           setNotice("Connected successfully.");
       })
@@ -79,7 +86,7 @@ export function ConnectedApps() {
                 </h3>
                 <p>
                   {github
-                    ? "Choose a repository in Overview → Edit project → Import from GitHub. Review the details before sharing them."
+                    ? "For private repositories, grant access to the GitHub App first. Then open Overview → Set up project or Edit project → Import from GitHub → Private repositories."
                     : "Sync dates from Overview → Automation & AI Copilot. Only the dedicated HackTrack calendar is managed."}
                 </p>
                 <div className="flex flex-wrap gap-2">

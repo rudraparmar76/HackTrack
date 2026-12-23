@@ -17,6 +17,16 @@ export default function Finish() {
       const state = params.get("state"),
         code = params.get("code");
       const key = "hacktrack.connect." + provider;
+      // An installation can return outside the OAuth tab. Never exchange its unbound code.
+      if (
+        provider === "github" &&
+        /^(install|update)$/.test(params.get("setup_action") || "") &&
+        /^\d+$/.test(params.get("installation_id") || "") &&
+        (!state || state !== sessionStorage.getItem(key))
+      ) {
+        location.replace("/settings?installed=github#connections");
+        return;
+      }
       if (
         !["github", "google"].includes(provider) ||
         !state ||
