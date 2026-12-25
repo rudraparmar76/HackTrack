@@ -33,23 +33,17 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/utils";
 import {
   ArrowLeft,
-  LayoutDashboard,
   Trophy,
   Users,
   Clock,
   ExternalLink,
   Trash2,
   Plus,
-  FileText,
   Loader2,
   Edit,
   Pencil,
-  Sparkles,
   RefreshCw,
   Save,
-  Zap,
-  Brain,
-  Lightbulb,
   Play,
   Flag,
   ClipboardCheck,
@@ -266,6 +260,16 @@ export default function HackathonDetailPage() {
 
 
   const changeTab = (tab: string, guideKey?: ToolKey) => {
+    if (!guideKey && tab !== activeTab) {
+      // Selecting a new tab from a long report should show the start of its content.
+      const main = document.getElementById("workspace-content");
+      const tools = document.getElementById("event-tools");
+      if (main && tools) {
+        const delta = tools.getBoundingClientRect().top - main.getBoundingClientRect().top -
+          (parseFloat(getComputedStyle(main).paddingTop) || 0);
+        if (delta < 0) main.scrollTop += delta;
+      }
+    }
     if (activeTab === "war-room" && (tab === "team" || tab === "progress" || tab === "checklist")) void fetchAll();
     const url = new URL(window.location.href);
     url.hash = "";
@@ -297,7 +301,8 @@ export default function HackathonDetailPage() {
       target.focus({preventScroll:true});
       const main = target.closest<HTMLElement>("#workspace-content");
       if (main) {
-        const offset = Math.max(parseFloat(getComputedStyle(main).paddingTop) || 0, parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+        const offset = Math.max(parseFloat(getComputedStyle(main).scrollPaddingTop) || 0,
+          parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
         main.scrollTop += target.getBoundingClientRect().top - main.getBoundingClientRect().top - offset;
       }
     });
@@ -597,7 +602,7 @@ export default function HackathonDetailPage() {
 
   const website = safeWebUrl(hackathon.url);
   const resources = (hackathon.resource_links || []).filter(link => safeWebUrl(link.url));
-  const panel = "rounded-[20px] border border-[#ebdaca] bg-white shadow-[0_3px_10px_rgba(80,48,22,0.045)]";
+  const panel = styles.surface;
   const timeline = [
     { label: "Registration deadline", date: hackathon.registration_deadline, Icon: ClipboardCheck },
     { label: "Event starts", date: hackathon.start_date, Icon: Play },
@@ -618,8 +623,8 @@ export default function HackathonDetailPage() {
 
   return (
     <ProjectProvider key={hackathonId + account} workspace={hackathonId} members={team.length} refresh={fetchAll} open={openTool}>
-    <div className={`${styles.workspace} space-y-5`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={`${styles.workspace} ${styles.eventWorkspace}`}>
+      <div className={styles.utility}>
         <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#405968] hover:underline">
           <ArrowLeft size={18} aria-hidden="true" />Dashboard
         </Link>
@@ -628,92 +633,95 @@ export default function HackathonDetailPage() {
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <Dialog open={showEditHackathon} onOpenChange={setShowEditHackathon}>
               <DialogTrigger asChild>
-                <Button variant="outline" size="sm" onClick={() => setEditHackathonData({ name: hackathon.name, url: hackathon.url, start_date: hackathon.start_date, end_date: hackathon.end_date, registration_deadline: hackathon.registration_deadline, submission_deadline: hackathon.submission_deadline, team_size_min: hackathon.team_size_min, team_size_max: hackathon.team_size_max, prize_pool: hackathon.prize_pool, description: hackathon.description })} className="gap-2 h-11 text-sm rounded-xl border-[#F0D5BA] bg-white hover:bg-[#FFF5EA] text-[#5C6B7A] hover:text-[#1B3A47] transition-colors shadow-sm">
-                  <Edit className="w-4 h-4 text-[#8d4318]" /> Edit
+                <Button variant="outline" size="sm" onClick={() => setEditHackathonData({ name: hackathon.name, url: hackathon.url, start_date: hackathon.start_date, end_date: hackathon.end_date, registration_deadline: hackathon.registration_deadline, submission_deadline: hackathon.submission_deadline, team_size_min: hackathon.team_size_min, team_size_max: hackathon.team_size_max, prize_pool: hackathon.prize_pool, description: hackathon.description })} aria-label="Edit event" title="Edit event" className={styles.edit}>
+                  <Edit size={16} aria-hidden /> <span>Edit</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="bg-white border-[#F0D5BA] max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-xl">
+              <DialogContent aria-describedby={undefined} className="bg-white border-[#F0D5BA] max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-xl">
                 <DialogHeader><DialogTitle className="text-xl font-bold text-[#1B3A47]">Edit Hackathon</DialogTitle></DialogHeader>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-xs">
                   <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">Name</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editHackathonData.name || ""} onChange={(e) => setEditHackathonData({...editHackathonData, name: e.target.value})} />
+                    <Label htmlFor="edit-event-name" className="text-[#405968] text-sm font-semibold">Name</Label>
+                    <Input id="edit-event-name" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editHackathonData.name || ""} onChange={(e) => setEditHackathonData({...editHackathonData, name: e.target.value})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#1B3A47] text-xs font-semibold">URL</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editHackathonData.url || ""} onChange={(e) => setEditHackathonData({...editHackathonData, url: e.target.value})} />
+                    <Label htmlFor="edit-event-url" className="text-[#405968] text-sm font-semibold">URL</Label>
+                    <Input id="edit-event-url" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editHackathonData.url || ""} onChange={(e) => setEditHackathonData({...editHackathonData, url: e.target.value})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Start Date</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.start_date?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, start_date: e.target.value || null})} />
+                    <Label htmlFor="edit-event-start-date" className="text-[#405968] text-sm font-semibold">Start Date</Label>
+                    <Input id="edit-event-start-date" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.start_date?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, start_date: e.target.value || null})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">End Date</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.end_date?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, end_date: e.target.value || null})} />
+                    <Label htmlFor="edit-event-end-date" className="text-[#405968] text-sm font-semibold">End Date</Label>
+                    <Input id="edit-event-end-date" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.end_date?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, end_date: e.target.value || null})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Registration Deadline</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.registration_deadline?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, registration_deadline: e.target.value || null})} />
+                    <Label htmlFor="edit-event-registration-deadline" className="text-[#405968] text-sm font-semibold">Registration Deadline</Label>
+                    <Input id="edit-event-registration-deadline" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.registration_deadline?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, registration_deadline: e.target.value || null})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Submission Deadline</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.submission_deadline?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, submission_deadline: e.target.value || null})} />
+                    <Label htmlFor="edit-event-submission-deadline" className="text-[#405968] text-sm font-semibold">Submission Deadline</Label>
+                    <Input id="edit-event-submission-deadline" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="date" value={editHackathonData.submission_deadline?.split("T")[0] || ""} onChange={(e) => setEditHackathonData({...editHackathonData, submission_deadline: e.target.value || null})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Team Size Min</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="number" value={editHackathonData.team_size_min || 1} onChange={(e) => setEditHackathonData({...editHackathonData, team_size_min: parseInt(e.target.value) || 1})} />
+                    <Label htmlFor="edit-event-team-size-min" className="text-[#405968] text-sm font-semibold">Team Size Min</Label>
+                    <Input id="edit-event-team-size-min" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="number" value={editHackathonData.team_size_min || 1} onChange={(e) => setEditHackathonData({...editHackathonData, team_size_min: parseInt(e.target.value) || 1})} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Team Size Max</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="number" value={editHackathonData.team_size_max || 4} onChange={(e) => setEditHackathonData({...editHackathonData, team_size_max: parseInt(e.target.value) || 4})} />
+                    <Label htmlFor="edit-event-team-size-max" className="text-[#405968] text-sm font-semibold">Team Size Max</Label>
+                    <Input id="edit-event-team-size-max" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" type="number" value={editHackathonData.team_size_max || 4} onChange={(e) => setEditHackathonData({...editHackathonData, team_size_max: parseInt(e.target.value) || 4})} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Prize Pool</Label>
-                    <Input className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editHackathonData.prize_pool || ""} onChange={(e) => setEditHackathonData({...editHackathonData, prize_pool: e.target.value})} />
+                    <Label htmlFor="edit-event-prize-pool" className="text-[#405968] text-sm font-semibold">Prize Pool</Label>
+                    <Input id="edit-event-prize-pool" className="bg-[#FFF9F3] border-[#F0D5BA] focus-visible:ring-[#F4A573] text-[#1B3A47] rounded-xl" value={editHackathonData.prize_pool || ""} onChange={(e) => setEditHackathonData({...editHackathonData, prize_pool: e.target.value})} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label className="text-[#5C6B7A] text-xs font-semibold">Description</Label>
-                    <textarea 
+                    <Label htmlFor="edit-event-description" className="text-[#405968] text-sm font-semibold">Description</Label>
+                    <textarea id="edit-event-description"
                       className="w-full bg-[#FFF9F3] border border-[#F0D5BA] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#F4A573] min-h-[100px] text-[#1B3A47] resize-none"
                       value={editHackathonData.description || ""} 
                       onChange={(e) => setEditHackathonData({...editHackathonData, description: e.target.value})} 
                     />
                   </div>
-                  <Button onClick={saveHackathonDetails} className="sm:col-span-2 w-full mt-2 bg-[#193b49] hover:bg-[#305868] text-white font-semibold rounded-full h-10 shadow-sm">Save Changes</Button>
+                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                    <button type="button" onClick={handleDelete} className="min-h-11 text-sm font-semibold text-[#9c3729] underline underline-offset-4">Delete event</button>
+                    <button type="button" onClick={saveHackathonDetails} className={styles.primary}>Save Changes</button>
+                  </div>
                 </div>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" size="sm" onClick={handleDelete} className="h-11 text-sm text-[#9c3729] border-[#deb8ab] bg-white hover:bg-[#FDE8E7] rounded-xl gap-2">
-              <Trash2 className="w-3.5 h-3.5" /> Delete
-            </Button>
           </div>
         )}
       </div>
 
-      <header className={panel + " ht-event-header overflow-hidden"}>
-        <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
-          <EventMark large name={hackathon.name} url={hackathon.banner_url} />
-          <div className="min-w-0 flex-[1_1_10rem]">
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-sm font-semibold capitalize text-[#526672]">
-              {hackathon.platform || "Hackathon"}
-            </div>
-            <h1 className="font-display text-2xl leading-tight text-[#1b3a47] [overflow-wrap:anywhere] sm:text-3xl">{hackathon.name}</h1>
+      <header className={styles.eventHeader}>
+        <div className={styles.identity}>
+          <EventMark hideFallback name={hackathon.name} url={hackathon.banner_url} />
+          <div className="min-w-0 flex-[1_1_9rem]">
+            <h1>{hackathon.name}</h1>
+            <p className={styles.meta}>
+              <span className="capitalize">{hackathon.platform || "Hackathon"}</span>
+              {nextIndex >= 0 && <span>
+                {timeline[nextIndex].label} <time dateTime={timeline[nextIndex].date!}>{formatDate(timeline[nextIndex].date)}</time>
+              </span>}
+            </p>
           </div>
           <div className={styles.eventActions}>
             <HackathonPipeline currentStatus={hackathon.status as PipelineStatus} onUpdate={updateHackathonStatus}
               pending={pendingStage} onPending={setPendingStage} website={website} reviewChecklist={() => openTool("checklist")} />
             {website && (
               <a href={website} target="_blank" rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1b3a47] px-4 text-sm font-bold text-white hover:bg-[#305868]">
+                className={styles.primary}>
                 Event website <ExternalLink size={16} />
               </a>
             )}
           </div>
         </div>
-        {step === 0 && <p className="border-t border-[#eee4db] px-5 py-3 text-sm text-[#475f6b]">
+        {step === 0 && <p className={styles.notice}>
           Tracking saves this event in HackTrack. <button className="font-bold underline" onClick={()=>setPendingStage("registered")}>Register with the organizer</button> to participate.
         </p>}
-        {hackathon.status === "submitted" && <p className="border-t border-[#eee4db] px-5 py-3 text-sm text-[#22563d]">
+        {hackathon.status === "submitted" && <p className={styles.notice}>
           Marked as submitted in HackTrack. Keep your organizer’s receipt. <button className="font-bold underline" onClick={()=>openTool("passport")}>Create a Passport entry</button>
         </p>}
       </header>
@@ -727,14 +735,16 @@ export default function HackathonDetailPage() {
         </TabsContent>
         <TabsContent value="overview" className="mt-5 space-y-5">
           <WorkspaceTip account={account} recommended={recommended} onPick={openTool} />
-          <EventAutomation key={hackathonId} event={hackathon} open={openTool} />
-          <div id="project-brief" tabIndex={-1} className="scroll-mt-20"><ProjectBrief /></div>
-          <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
+          <div className={styles.projectRows}>
+            <div id="project-brief" tabIndex={-1}><ProjectBrief /></div>
+            <EventAutomation key={hackathonId} event={hackathon} open={openTool} />
+            <EventChanges key={hackathonId + hackathon.url} workspace={hackathonId} />
+          </div>
           <div className={styles.overview}>
             <section className={`${panel} min-w-0 p-5 sm:p-7`}>
               <h2 className="mb-4 font-display text-xl">About the event</h2>
               {hackathon.description?.trim() ? <EventDescription text={hackathon.description} /> :
-                <p className="text-sm text-[#526672]">{isOwner ? "Use Edit to add an event description." : "No event description yet."}</p>}
+                <p className="text-sm text-[#526672]">{isOwner ? "Use Edit event to add a description." : "No event description yet."}</p>}
               {resources.length > 0 && (
                 <div className="mt-6 border-t border-[#eee4db] pt-5">
                   <h3 className="mb-3 font-bold">Event resources</h3>
@@ -777,6 +787,8 @@ export default function HackathonDetailPage() {
                   })}
                 </ol>
                 {!timeline.length && <p className="text-sm text-[#526672]">No event dates yet.</p>}
+                <button className="mt-2 min-h-11 text-sm font-bold text-[#8b3e1d] underline underline-offset-4"
+                  onClick={() => openTool("calendar")}>Calendar settings</button>
               </section>
               <dl className={`${panel} divide-y divide-[#eee4db] px-5`}>
                 {hackathon.prize_pool && (
@@ -852,9 +864,6 @@ export default function HackathonDetailPage() {
           <div id="project-ideas" className={`${panel} scroll-mt-20 p-5 sm:p-7`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#FFE8D6] flex items-center justify-center border border-[#F0D5BA]">
-                  <Brain className="w-5 h-5 text-[#F4A573]" />
-                </div>
                 <div>
                   <h3 className="font-display text-lg text-[#1B3A47]">
                     AI Project Ideas
@@ -882,7 +891,7 @@ export default function HackathonDetailPage() {
                     ) : aiIdeas.length > 0 ? (
                       <><RefreshCw className="w-3.5 h-3.5" /> Regenerate</>
                     ) : (
-                      <><Sparkles className="w-3.5 h-3.5" /> {ideasError ? "Try again" : "Generate Ideas"}</>
+                      ideasError ? "Try again" : "Generate Ideas"
                     )}
                   </Button>
                 ) : null}
@@ -891,8 +900,8 @@ export default function HackathonDetailPage() {
 
             {/* No problem statements message */}
             {problems.length === 0 && (
-              <div className="text-center py-10 bg-[#FFF9F3] rounded-2xl border border-[#F0D5BA]">
-                <Lightbulb className="w-10 h-10 text-[#D5C2AF] mx-auto mb-2" />
+              <div className="rounded-xl bg-[#f4f7f3] px-4 py-5">
+
                 <p className="text-sm font-semibold text-[#1B3A47] mb-1">Add problem statements first</p>
                 <p className="text-sm text-[#5C6B7A]">{isOwner ? "Add a problem statement so the suggestions fit your event." : "Ask the workspace owner to add a problem statement for this event."}</p>
                 {isOwner && <button className={styles.secondary+" mt-3"} onClick={()=>setShowAddProblem(true)}>Add a problem statement</button>}
@@ -955,7 +964,7 @@ export default function HackathonDetailPage() {
                           {idea.track && (
                             <div className="mb-2.5">
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FFF0E6] text-[#E07A3E] border border-[#F4A573]/20">
-                                <Zap className="w-3 h-3" />
+
                                 {idea.track}
                               </span>
                             </div>
@@ -976,7 +985,7 @@ export default function HackathonDetailPage() {
                           {/* Wow factor */}
                           {idea.wow_factor && (
                             <div className="flex items-start gap-2 mb-3 bg-white rounded-xl px-3.5 py-2.5 border border-[#F0D5BA]">
-                              <Sparkles className="w-4 h-4 text-[#F4A573] mt-0.5 shrink-0" />
+
                               <p className="text-xs text-[#5C6B7A] leading-relaxed">{idea.wow_factor}</p>
                             </div>
                           )}
@@ -1017,8 +1026,8 @@ export default function HackathonDetailPage() {
 
             {/* Empty state after load */}
             {!ideasError && !generatingIdeas && aiIdeas.length === 0 && problems.length > 0 && (
-              <div className="text-center py-10 bg-[#FFF9F3] rounded-2xl border border-[#F0D5BA]">
-                <Sparkles className="w-10 h-10 text-[#D5C2AF] mx-auto mb-2" />
+              <div className="rounded-xl bg-[#f4f7f3] px-4 py-5">
+
                 <p className="text-sm font-bold text-[#1B3A47] mb-1">No ideas generated yet</p>
                 <p className="text-xs text-[#5C6B7A]">Generate four ideas from the event name, prize and track titles. These details are shared with Groq.</p>
               </div>
@@ -1066,7 +1075,7 @@ export default function HackathonDetailPage() {
 
         <TabsContent value="team" className="mt-5">
           <section className={`${styles.panel} space-y-5`}>
-            <WorkspaceHeader icon={Users} title="Team members"
+            <WorkspaceHeader title="Team members"
               subtitle={`${team.length}${max ? " of " + max : ""} member${(max || team.length) === 1 ? "" : "s"}${invites.length ? " · " + invites.length + " pending" : ""}`}
               action={isOwner && (
                 <Dialog open={showAddMember} onOpenChange={setShowAddMember}>
@@ -1102,7 +1111,7 @@ export default function HackathonDetailPage() {
               )}
             />
             {team.length === 0 ? (
-              <EmptyPanel icon={Users} title="No team members yet">
+              <EmptyPanel title="No team members yet">
                 {isOwner ? "Add collaborators by name or invite them by email." : "The workspace owner can invite members here."}
               </EmptyPanel>
             ) : (
@@ -1176,7 +1185,7 @@ export default function HackathonDetailPage() {
               toast({ title: "Task marked done" });
             }} />
           <section className={`${styles.panel} space-y-4`}>
-            <WorkspaceHeader icon={LayoutDashboard} title="Task board" subtitle={`${submitted} of ${tasks.length} tasks done · Update the event stage separately.`}
+            <WorkspaceHeader title="Task board" subtitle={`${submitted} of ${tasks.length} tasks done · Update the event stage separately.`}
               action={
                 <Dialog open={showAddTask} onOpenChange={setShowAddTask}>
                   <DialogTrigger asChild>
@@ -1248,7 +1257,7 @@ export default function HackathonDetailPage() {
         </TabsContent>
         <TabsContent value="notes" className="mt-5">
           <section className={`${styles.panel} space-y-5`}>
-            <WorkspaceHeader icon={FileText} title="Workspace notes" subtitle="Everyone in this workspace can read and edit these notes."
+            <WorkspaceHeader title="Workspace notes" subtitle="Everyone in this workspace can read and edit these notes."
               action={<button onClick={() => saveNote()} disabled={savingNote || !dirty} className={styles.primary}>
                 {savingNote ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
                 {savingNote ? "Saving…" : "Save notes"}

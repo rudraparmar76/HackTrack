@@ -1,27 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  AudioLines, BookOpen, BrainCircuit, Check, ClipboardCheck, Compass, Gauge,
-  LayoutGrid, Lightbulb, NotebookPen, PanelsTopLeft, SquareKanban, Trophy, Users,
-} from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { TabsList, TabsTrigger } from "./ui/tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import styles from "./workspace.module.css";
 
 const tools = {
-  overview: ["Overview", PanelsTopLeft],
-  intelligence: ["Intelligence", BrainCircuit],
-  "idea-check": ["Idea check", Lightbulb],
-  prizes: ["Prizes", Trophy],
-  teammates: ["Find teammates", Compass],
-  team: ["Team", Users],
-  progress: ["Progress", SquareKanban],
-  notes: ["Notes", NotebookPen],
-  checklist: ["Checklist", ClipboardCheck],
-  "war-room": ["War Room", Gauge],
-  pitch: ["Pitch practice", AudioLines],
-  passport: ["Passport", BookOpen],
+  overview: ["Overview", "Project, dates & Copilot"],
+  intelligence: ["Intelligence", "Past winners & judging"],
+  "idea-check": ["Idea check", "Scope & feasibility"],
+  prizes: ["Prizes", "Sponsor requirements"],
+  teammates: ["Find teammates", "Skills & availability"],
+  team: ["Team", "Members & invitations"],
+  progress: ["Progress", "Tasks, GitHub & AI"],
+  notes: ["Notes", "Shared decisions"],
+  checklist: ["Checklist", "Submission Guardian"],
+  "war-room": ["War Room", "Final sprint & handoff"],
+  pitch: ["Pitch practice", "Rehearse with AI judges"],
+  passport: ["Passport", "Publish a case study"],
 } as const;
 type Key = keyof typeof tools;
 const sections: [string, Key[]][] = [
@@ -43,7 +40,7 @@ export function WorkspaceNav({active, members, select}: {
     const observer = new ResizeObserver(([entry]) => {
       // Account for the collapsible sidebar and page zoom as well as the viewport.
       const width = entry.contentRect.width;
-      setSlots(width >= 900 ? 6 : width >= 770 ? 5 : width >= 650 ? 4 : width >= 525 ? 3 : 2);
+      setSlots(width >= 815 ? 6 : width >= 690 ? 5 : width >= 570 ? 4 : width >= 470 ? 3 : width >= 360 ? 2 : 1);
     });
     observer.observe(bar.current);
     return () => observer.disconnect();
@@ -57,18 +54,16 @@ export function WorkspaceNav({active, members, select}: {
   return (
     <div ref={bar} className={styles.toolBar}>
       <TabsList aria-label="Event workspace" className={styles.tabs}>
-        {visible.map(key => {
-          const Icon = tools[key][1];
-          return <TabsTrigger key={key} value={key} aria-label={label(key)} title={label(key)}>
-            <Icon size={17} strokeWidth={1.9} aria-hidden />
+        {visible.map(key => (
+          <TabsTrigger key={key} value={key} aria-label={label(key)} title={label(key)}>
             <span>{label(key)}</span>
           </TabsTrigger>
-        })}
+        ))}
       </TabsList>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button className={styles.allTools} aria-label="All tools">
-            <LayoutGrid size={17} aria-hidden/> <span>All tools</span>
+            All tools <ChevronDown size={16} aria-hidden />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} collisionPadding={10}
@@ -77,11 +72,9 @@ export function WorkspaceNav({active, members, select}: {
             <div key={group} role="group" aria-label={group}>
               <p>{group}</p>
               {items.map(key=>{
-                const Icon = tools[key][1];
                 return <DropdownMenuItem key={key} onSelect={()=>select(key)}
                   aria-current={key===current ? "page" : undefined}>
-                  <Icon size={17} aria-hidden/>
-                  {label(key)}
+                  <span>{label(key)}<small aria-hidden>{tools[key][1]}</small></span>
                   {key===current && <Check className="ml-auto" size={15} aria-hidden/>}
                 </DropdownMenuItem>
               })}

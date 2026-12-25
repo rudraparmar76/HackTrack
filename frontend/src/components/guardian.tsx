@@ -294,16 +294,11 @@ export default function Guardian({ workspace }: { workspace?: string }) {
     : "Catch broken links, check video length and review event rules before you submit.";
   return (
     <section className={styles.panel + " space-y-5"} aria-label="Submission Guardian">
-      {workspace ? <header className="flex items-start gap-3">
-        <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#ffebdb] text-[#904014]">
-          <ShieldCheck aria-hidden />
-        </div>
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{heading}</h2>
-          <p className="mt-1 text-sm leading-relaxed text-[#486171]">
-            {description}
-          </p>
-        </div>
+      {workspace ? <header>
+        <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{heading}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-[#486171]">
+          {description}
+        </p>
       </header> : <PageBanner title={heading} subtitle={description} scene="medal" />}
       {loading && (
         <p role="status" className="flex items-center gap-2">

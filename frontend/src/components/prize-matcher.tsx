@@ -12,7 +12,6 @@ import {
   ListPlus,
   LoaderCircle,
   Search,
-  Trophy,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import LoadingState from "./loading-state";
@@ -80,7 +79,9 @@ async function request<T>(workspace: string, method = "GET", body?: object, suff
     },
   );
   const value = await res.json().catch(() => undefined);
-  if (!res.ok || value === undefined)
+  const invalidReport = !suffix && !(method === "GET" && value === null) &&
+    (!value?.project || !value?.source || !Array.isArray(value?.matches));
+  if (!res.ok || value === undefined || invalidReport)
     throw new Error(value?.error || "Couldn’t load the prize report. Try again.");
   return value;
 }
@@ -293,16 +294,11 @@ export default function PrizeMatcher({ workspace, ideas }: { workspace: string; 
   return (
     <div className="space-y-5">
       <section className={styles.panel + " space-y-5"}>
-        <header className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#ffebdb] text-[#904014]">
-            <Trophy aria-hidden size={22} />
-          </span>
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Prize &amp; Sponsor Matcher</h2>
-            <p className="mt-1 text-sm leading-relaxed text-[#486171]">
-              Compare your project with this event’s prizes and turn missing requirements into team tasks.
-            </p>
-          </div>
+        <header>
+          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Prize &amp; Sponsor Matcher</h2>
+          <p className="mt-1 text-sm leading-relaxed text-[#486171]">
+            Compare your project with this event’s prizes and turn missing requirements into team tasks.
+          </p>
         </header>
         <form onSubmit={submit}>
           {plan && (stored !== initial ? <button type="button" className={styles.secondary} disabled={!!busy} onClick={()=>setProject({...defaults,manual:project.manual})}>Use saved project and reset evidence</button> : <p className="text-sm">Filled from your shared project. Confirm your stack before matching.</p>)}

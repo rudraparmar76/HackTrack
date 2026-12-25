@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
-import { ArrowUpRight, Layers3, LoaderCircle, Pencil, Sparkles } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ToolKey } from "@/lib/feature-guide";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
@@ -193,24 +193,18 @@ export function ProjectProvider({ workspace, members, refresh, open, children }:
   const card = (
     <section className={styles.panel + " space-y-4"} aria-label="Smart Project Workspace">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="hidden rounded-2xl bg-[#193b49] p-3 text-[#ffbe8c] sm:block">
-            <Layers3 aria-hidden />
-          </span>
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight">Smart Project Workspace</h2>
-            <p className={muted}>
-              {plan
-                ? "Shared with your event team. Your saved tool reports stay separate."
-                : "Describe your project once to prepare tasks, checks, prize matches and a pitch."}
-            </p>
-          </div>
+        <div className="min-w-0 flex-1 basis-60">
+          <h2 className="text-xl font-extrabold tracking-tight">Smart Project Workspace</h2>
+          <p className={muted}>
+            {plan
+              ? "Shared with your event team. Your saved tool reports stay separate."
+              : "Describe your project once to prepare tasks, checks, prize matches and a pitch."}
+          </p>
         </div>
         {snapshot ? (
           <div className={row}>
             {!plan && (
               <button className={styles.secondary} onClick={() => open("ideas")}>
-                <Sparkles size={16} />
                 Explore AI ideas
               </button>
             )}

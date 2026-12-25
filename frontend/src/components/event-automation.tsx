@@ -119,8 +119,9 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
               (report
                 ? (report.closed
                     ? "Event closed"
-                    : report.blockers + " blockers · " + report.required + " required steps left") +
-                  (alerts ? " · " + alerts.pending.length + " reminders scheduled" : "")
+                    : report.blockers + (report.blockers === 1 ? " blocker" : " blockers") +
+                      " · " + report.required + (report.required === 1 ? " required step left" : " required steps left")) +
+                  (alerts ? " · " + alerts.pending.length + (alerts.pending.length === 1 ? " reminder scheduled" : " reminders scheduled") : "")
                 : "Checking readiness…")}
           </p>
         </div>

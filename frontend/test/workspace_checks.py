@@ -73,6 +73,17 @@ def check_scroll(page, origin, events):
         page.keyboard.press("Escape")
         page.get_by_role("menu").wait_for(state="hidden")
         print("Long workspace, grouped tools and stage picker passed at",width,flush=True)
+    page.get_by_role("button",name="Edit event",exact=True).click()
+    editor = page.get_by_role("dialog")
+    assert editor.get_by_label("Name",exact=True).input_value() == event["name"]
+    assert editor.get_by_role("button",name="Delete event").is_visible()
+    page.keyboard.press("Escape")
+    editor.wait_for(state="hidden")
+    page.get_by_role("button",name="Calendar settings",exact=True).click()
+    page.locator("#event-calendar[open]").wait_for()
+    # The long fixture returns an invalid empty list for a prize report.
+    open_tool(page, "Prizes")
+    page.get_by_text("Couldn’t load the prize report.",exact=False).wait_for()
     page.set_viewport_size({"width":1600,"height":775})
     page.goto(origin+"/hackathon/long?tool=ideas")
     page.locator("#project-ideas:focus").wait_for()
@@ -83,3 +94,39 @@ def check_scroll(page, origin, events):
         el.scrollTop>0 && document.querySelector("#project-ideas:focus")?.getBoundingClientRect().bottom<=innerHeight+1
     }""", timeout=4000)
     events.remove(event)
+
+
+def check_all_tabs(page, origin):
+    # Run after Passport tests. The demo War Room fixture sets the stage to building.
+    page.goto(origin+"/hackathon/demo")
+    page.get_by_role("region", name="Smart Project Workspace").wait_for()
+    main = page.locator("#workspace-content")
+    bar = page.get_by_role("tablist",name="Event workspace")
+    all_tools = page.get_by_role("button", name="All tools")
+    menu = page.get_by_role("menu")
+    for width in (320, 1366):
+        page.set_viewport_size({"width":width,"height":820})
+        main.evaluate("el=>el.scrollTop=el.scrollHeight")
+        all_tools.click()
+        menu.wait_for()
+        labels = ["Overview", "Intelligence", "Idea check", "Prizes", "Find teammates",
+                  "Team (0)", "Progress", "Notes", "Checklist", "War Room", "Pitch practice", "Passport"]
+        assert menu.get_by_role("menuitem").count() == len(labels)
+        page.keyboard.press("Escape")
+        menu.wait_for(state="hidden")
+        for label in labels[1:] + labels[:1]:
+            open_tool(page, label)
+            active = page.get_by_role("tabpanel")
+            active.wait_for()
+            active.get_by_role("heading").first.wait_for()
+            page.wait_for_function("""() => {
+                const panel=document.querySelector('[role=tabpanel][data-state=active]');
+                const bar=document.querySelector('[role=tablist]');
+                return panel && panel.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom-1;
+            }""",timeout=4000)
+            assert main.evaluate("el=>el.scrollWidth<=el.clientWidth"),(width,label)
+            assert bar.evaluate("el=>el.scrollWidth<=el.clientWidth"),(width,label)
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.path.join(os.environ["GUARDIAN_SCREENSHOTS"],
+                    f"tab-{width}-{label}.png"),animations="disabled")
+        print("All 12 workspace tabs, sticky navigation and overflow checks passed at",width,flush=True)

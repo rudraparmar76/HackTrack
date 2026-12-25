@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellRing, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./workspace.module.css";
 
@@ -118,7 +118,6 @@ export default function EventChanges({ workspace }: { workspace: string }) {
   }
 
   const active = monitor?.following;
-  const Icon = active ? BellRing : Bell;
   const [latest, ...rest] = monitor?.history || [];
   return (
     <section
@@ -128,14 +127,6 @@ export default function EventChanges({ workspace }: { workspace: string }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-[1_1_18rem] items-start gap-3">
-          <div
-            className={
-              "grid size-11 shrink-0 place-items-center rounded-2xl " +
-              (active ? "bg-[#e3f2ea] text-[#206549]" : "bg-[#ffebdb] text-[#904014]")
-            }
-          >
-            <Icon size={21} aria-hidden />
-          </div>
           <div>
             <h2 id="event-changes-heading" className="font-display text-lg font-bold">
               Event changes

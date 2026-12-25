@@ -4,7 +4,6 @@ import { useProjectPlan } from "./project-brief";
 
 import { useEffect, useState } from "react";
 import {
-  BookOpen,
   Copy,
   ExternalLink,
   EyeOff,
@@ -142,14 +141,9 @@ export default function Passport({ workspace, active, stage, event }: Props) {
     <div className="space-y-5">
       <section className={panel}>
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-2xl bg-[#ffecdc] p-3 text-[#944317] sm:block">
-              <BookOpen aria-hidden />
-            </span>
-            <div>
-              <h2 className="text-xl font-bold">Hackathon Passport</h2>
-              <p className={muted}>Show what you built, what you contributed and what others can verify.</p>
-            </div>
+          <div className="min-w-0 flex-1 basis-60">
+            <h2 className="text-xl font-bold">Hackathon Passport</h2>
+            <p className={muted}>Show what you built, what you contributed and what others can verify.</p>
           </div>
           <button
             className={styles.secondary}

@@ -28,8 +28,6 @@ import {
   GripVertical,
   Plus,
   Trash2,
-  Trophy,
-  ClipboardCheck,
   Loader2,
 } from "lucide-react";
 
@@ -266,7 +264,7 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
 
   return (
     <section className={`${styles.panel} space-y-5`}>
-      <WorkspaceHeader icon={allComplete ? Trophy : ClipboardCheck} title="Team tasks"
+      <WorkspaceHeader title="Team tasks"
         subtitle={loadError ? "Checklist unavailable" : allComplete ? "All items complete" : `${checkedCount} of ${totalCount} items complete`} />
       <p className="text-sm text-[#486171]">Suggested steps and your own tasks. Check Submission Guardian above for event requirements.</p>
       {loadError ? (
@@ -296,7 +294,7 @@ export default function SubmissionChecklist({ hackathonId }: SubmissionChecklist
               </SortableContext>
             </DndContext>
           ) : (
-            <EmptyPanel icon={ClipboardCheck} title="No items yet">Add the first step you need to complete before submission.</EmptyPanel>
+            <EmptyPanel title="No items yet">Add the first step you need to complete before submission.</EmptyPanel>
           )}
         </>
       )}

@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { GitCommitHorizontal } from "lucide-react";
 import { connection } from "@/lib/connections";
 import GithubImport from "./github-import";
 import { ProgressAnalysis, type Analysis, type BoardProps } from "./progress-analysis";
@@ -83,7 +82,6 @@ export function GithubProgress({ workspace, tasks, complete }: { workspace: stri
       }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-xl font-bold">
-          <GitCommitHorizontal aria-hidden />
           GitHub activity
         </h2>
         <span className="rounded-full bg-[#fdf1e3] px-3 py-1 font-semibold text-[#84401b]">Only you</span>

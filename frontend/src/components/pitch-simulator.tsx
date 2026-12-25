@@ -3,7 +3,6 @@
 import { useProjectPlan } from "./project-brief";
 import { useState, useEffect, useRef } from "react";
 import {
-  AudioLines,
   CheckCircle2,
   ArrowRight,
   RotateCcw,
@@ -202,16 +201,11 @@ export default function PitchSimulator({ workspace, active }: { workspace: strin
   return (
     <section className="space-y-4" aria-label="Pitch practice">
       <div className={styles.panel + " " + styles.heading}>
-        <div className="flex items-center gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#ffecdd] text-[#994419]">
-            <AudioLines />
-          </span>
-          <div>
-            <h2 tabIndex={-1} ref={heading} className="text-xl font-bold outline-none">
-              AI Judge &amp; Pitch Simulator
-            </h2>
-            <p className={muted}>Rehearse your demo, answer three questions and refine your pitch.</p>
-          </div>
+        <div className="min-w-0">
+          <h2 tabIndex={-1} ref={heading} className="text-xl font-bold outline-none">
+            AI Judge &amp; Pitch Simulator
+          </h2>
+          <p className={muted}>Rehearse your demo, answer three questions and refine your pitch.</p>
         </div>
         <ol className="flex flex-wrap gap-1 text-xs font-bold">
           {phases.map((p, i) => (

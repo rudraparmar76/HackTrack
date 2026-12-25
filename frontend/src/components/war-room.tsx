@@ -10,7 +10,6 @@ import {
   LoaderCircle,
   Pencil,
   RefreshCw,
-  ShieldCheck,
   Timer,
   Users,
 } from "lucide-react";
@@ -404,17 +403,14 @@ export default function WarRoom({ workspace, openTab, onHandoff }: Props) {
   }
   return (
     <section aria-label="Hackathon War Room" className="space-y-4">
-      <div className={styles.panel + " !bg-[#1b3a47] !text-white"}>
+      <div className={styles.panel}>
         <div className={styles.heading}>
           <div className="min-w-0 space-y-2">
-            <h2 className={row + " " + label + " text-[#ffcca4]"}>
-              <ShieldCheck size={18} />
-              Hackathon War Room
-            </h2>
-            <h3 className="text-2xl font-bold !text-white" aria-live="polite">
+            <h2>Hackathon War Room</h2>
+            <h3 className="text-base font-bold text-[#8b3e1d]" aria-live="polite">
               {title}
             </h3>
-            <p className="text-sm leading-6 text-[#e3eef0]">
+            <p className="text-sm leading-6 text-[#506672]">
               {closed
                 ? "Review the team’s remaining work and last submission check."
                 : left !== null && left <= 0
@@ -428,8 +424,8 @@ export default function WarRoom({ workspace, openTab, onHandoff }: Props) {
                         : "The plan reserves " + duration(buffer) + " for upload and confirmation."}
             </p>
           </div>
-          <div className="shrink-0 rounded-2xl bg-white/10 px-5 py-4">
-            <div className={row + " text-sm text-[#f4e4d5]"}>
+          <div className="min-w-0 rounded-2xl bg-[#edf6f0] px-4 py-3 text-[#20543f]">
+            <div className={row + " text-sm font-semibold"}>
               <AlarmClock size={16} />
               Time to submit
             </div>
@@ -445,7 +441,7 @@ export default function WarRoom({ workspace, openTab, onHandoff }: Props) {
             </p>
           </div>
         </div>
-        <div className={row + " mt-5 border-t border-white/20 pt-4"}>
+        <div className={row + " mt-5 border-t border-[#e7dbcb] pt-4"}>
           <button className={styles.secondary} onClick={() => edit("clock")} disabled={busy || !!editor}>
             {deadline ? "Edit deadline" : "Set deadline"}
           </button>
@@ -466,7 +462,7 @@ export default function WarRoom({ workspace, openTab, onHandoff }: Props) {
             <RefreshCw size={15} />
             Refresh plan
           </button>
-          <span className="text-xs text-[#e3eef0]">
+          <span className="text-xs text-[#506672]">
             Updates every 30s · {new Date(room.now).toLocaleTimeString()}
           </span>
         </div>

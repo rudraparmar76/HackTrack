@@ -10,12 +10,10 @@ import { EmptyPanel, WorkspaceHeader } from "./workspace-ui";
 import styles from "./workspace.module.css";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Users,
   Plus,
   X,
   Loader2,
   Search,
-  MessageCircle,
   Trash2,
   Pencil,
   Send,
@@ -460,7 +458,6 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
   return (
     <section className={`${styles.panel} space-y-5`}>
       <WorkspaceHeader
-        icon={Users}
         title="Find teammates"
         subtitle={
           loadError
@@ -683,7 +680,7 @@ export default function FindTeammates({ hackathonId, isOwner, roles, onInvited }
               )}
             </>
           ) : (
-            <EmptyPanel icon={MessageCircle} title="No teammate posts yet">
+            <EmptyPanel title="No teammate posts yet">
               Share your skills and the roles you need to start a team.
             </EmptyPanel>
           )}

@@ -7,7 +7,6 @@ import {
   ArrowRight,
   BookOpenCheck,
   Clock3,
-  Compass,
   ExternalLink,
   FilePenLine,
   GitCompare,
@@ -366,16 +365,11 @@ export default function IdeaCheck({ workspace, members, ideas, append }: Props) 
   return (
     <div className="space-y-5">
       <section className={panel}>
-        <header className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#ffebdb] text-[#904014]">
-            <Compass size={23} aria-hidden />
-          </span>
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Idea Reality Check</h2>
-            <p className={hint}>
-              Find a smaller build, compare public projects and see what the judges still need to hear.
-            </p>
-          </div>
+        <header>
+          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Idea Reality Check</h2>
+          <p className={hint}>
+            Find a smaller build, compare public projects and see what the judges still need to hear.
+          </p>
         </header>
         <form onSubmit={run}>
           {plan && (edited ? <button type="button" className={styles.secondary} disabled={busy} onClick={() => set({...defaults, rubric:form.rubric, keywords:form.keywords})}>Use saved project</button> : <p className="text-sm">Filled from your shared project. Review the stack and time estimate.</p>)}

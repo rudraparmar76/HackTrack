@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { BookOpen, ExternalLink, FilePenLine, History, LoaderCircle, Search, Trophy } from "lucide-react";
+import { BookOpen, ExternalLink, FilePenLine, LoaderCircle, Search, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { safeWebUrl } from "@/lib/urls";
 import styles from "./workspace.module.css";
@@ -186,16 +186,11 @@ export default function Intelligence({
     <div className="space-y-5">
       <form onSubmit={research} className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="hidden rounded-2xl bg-[#ffecdc] p-3 text-[#984718] sm:block">
-              <History aria-hidden />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold">Hackathon Intelligence</h2>
-              <p className={muted}>
-                Explore past projects, awards and judging criteria before choosing your approach.
-              </p>
-            </div>
+          <div className="min-w-0 flex-1 basis-60">
+            <h2 className="text-xl font-bold">Hackathon Intelligence</h2>
+            <p className={muted}>
+              Explore past projects, awards and judging criteria before choosing your approach.
+            </p>
           </div>
           <button type="submit" disabled={busy} className={styles.primary}>
             {busy ? (

@@ -108,9 +108,8 @@ export function WorkspaceTip({
   return (
     <aside
       aria-label="Suggested next step"
-      className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#c3dfd0] bg-[#eff9f3] p-4 text-[#214c3e]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[#dae7dc] bg-[#edf6f0] px-4 py-3 text-[#214c3e] sm:px-5"
     >
-      <tool.icon size={22} aria-hidden />
       <div className="min-w-0 flex-1 basis-52">
         <h2 className="text-sm font-bold">Try next · {tool.title}</h2>
         <p className={muted}>{tool.detail}</p>

@@ -25,6 +25,11 @@ body:has(.ht-shell) {
   min-height: 0;
   overscroll-behavior-y: contain;
 }
+/* Allow for the pinned tool strip and mobile app header when focusing a field. */
+#workspace-content:has(#event-tools) { scroll-padding-top: 68px; }
+@media (max-width: 767px) {
+  #workspace-content:has(#event-tools) { scroll-padding-top: 132px; }
+}
 .ht-serif {
   font:
     italic 1.07em/1.1 Georgia,
@@ -70,21 +75,10 @@ body:has(.ht-shell) {
   border-radius: 21px;
   box-shadow: 0 4px 12px #4b352409;
 }
-.ht-event-header > div:first-child {
-  border-radius: inherit;
-  background:
-    linear-gradient(105deg, #fffdf9 12%, #fff7e9eb 55%, #fff8eb26),
-    url("/walkthrough/valley.svg") right bottom/90% 73% no-repeat,
-    #ffecd2;
-}
-.ht-event-header h1,
 .ht-login h1 {
   font-size: clamp(25px, 3.5vw, 36px);
   font-weight: 900;
   letter-spacing: -0.045em;
-}
-.ht-event-header > div:first-child a {
-  border-radius: 100px;
 }
 .ht-event:focus-within,
 .ht-event:hover {
@@ -207,7 +201,6 @@ body:has(.ht-shell) {
   .ht-in,
   .ht-login-form,
   .ht-sky > div,
-  .ht-event-header,
   [role="tabpanel"][data-state="active"] {
     animation: ht-reveal 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }

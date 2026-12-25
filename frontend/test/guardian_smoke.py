@@ -12,7 +12,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 from guide_checks import check_guide
-from workspace_checks import check_scroll, open_tool
+from workspace_checks import check_scroll, check_all_tabs, open_tool
 from automation_checks import check_automation
 from journey_checks import check_signup, check_submission
 
@@ -690,7 +690,20 @@ def run():
 
             page.clock.fast_forward(31000)
             room.get_by_role("button",name="Exit emergency mode").wait_for(timeout=7000)
-            assert room.get_by_role("heading",name="1 blocker to resolve").evaluate("e=>getComputedStyle(e).color")=="rgb(255, 255, 255)"
+            # Verify the warning remains readable on the actual panel background.
+            contrast = room.get_by_role("heading",name="1 blocker to resolve").evaluate("""heading => {
+                const luminance = color => {
+                    const [r,g,b] = color.match(/[0-9.]+/g).slice(0,3).map(v => v / 255)
+                      .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+                    return .2126*r + .7152*g + .0722*b;
+                };
+                let panel = heading;
+                while (getComputedStyle(panel).backgroundColor === "rgba(0, 0, 0, 0)") panel = panel.parentElement;
+                const text = luminance(getComputedStyle(heading).color);
+                const background = luminance(getComputedStyle(panel).backgroundColor);
+                return (Math.max(text,background)+.05)/(Math.min(text,background)+.05);
+            }""")
+            assert contrast >= 4.5, contrast
             room.get_by_role("button",name="Open checklist").click()
             page.get_by_role("tab",name="Checklist",selected=True).wait_for()
             assert not errors, errors
@@ -811,6 +824,8 @@ def run():
             assert "Campus paths" in page.get_by_role("textbox",name="Project idea").input_value()
             assert not errors,errors
             print("Manual mobile project, suggested stack, selected import and prior report protection passed",flush=True)
+            check_all_tabs(page, origin)
+            assert not errors, errors
             browser.close()
     finally:
         if prizes is not None:
