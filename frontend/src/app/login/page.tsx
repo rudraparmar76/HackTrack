@@ -1,22 +1,47 @@
 "use client";
 import Flight from "@/components/landing/Flight";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { returnPath } from "@/lib/urls";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Mail, Lock, User, Chrome, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import home from "@/components/landing/home.module.css";
+import s from "./account.module.css";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<p role="status">Loading account options…</p>}>
-      <AccountForm />
-    </Suspense>
+    <div className={home.home + " " + s.page}>
+      <header className={home.nav + " " + s.header}>
+        <div className={home.wrap + " " + home.navBar}>
+          <Link href="/" aria-label="HackTrack home"><Logo size="md" /></Link>
+          <Link className={s.explore} href="/discover">
+            <span>Discover<span className={s.detail}> hackathons</span></span> <ArrowRight size={16} aria-hidden />
+          </Link>
+        </div>
+      </header>
+      <main className={home.sky + " " + s.sky}>
+        <div className={s.content}>
+          <section className={s.card + " ht-in"} aria-labelledby="account-title">
+            <Suspense fallback={<p role="status">Loading account options…</p>}>
+              <AccountForm />
+            </Suspense>
+          </section>
+          <div className={s.art} aria-hidden="true">
+            <p>Your hackathon,<br />
+              <em>start to finish.
+                <svg viewBox="0 0 410 20" preserveAspectRatio="none">
+                  <path d="M4 16Q132 -9 375 7T403 13Q175 5 4 19Z" fill="#ffad69" />
+                </svg>
+              </em>
+            </p>
+            <Flight className={s.flight} />
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -26,9 +51,9 @@ function AccountForm() {
   const next = returnPath(params.get("next"));
   const redirect = () => window.location.origin + "/auth/callback?next=" + encodeURIComponent(next);
   const supabase = createClient();
-  const [login, setLogin] = useState<boolean | null>(null);
-  const isLogin = login ?? params.get("mode") !== "signup";
-  const [loading, setLoading] = useState(false);
+  const isLogin = params.get("mode") !== "signup";
+  const [pending, setPending] = useState<"email" | "google" | "resend" | null>(null);
+  const loading = pending !== null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -65,14 +90,18 @@ function AccountForm() {
     setVisible(false);
     setFailure("");
     setNotice("");
-    setLogin(signIn);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("error");
+    if (signIn) url.searchParams.delete("mode");
+    else url.searchParams.set("mode", "signup");
+    window.history.replaceState(null, "", url);
   }
 
   async function authenticate(method: "email" | "google" | "resend") {
     if (loading) return;
     setFailure("");
     setNotice("");
-    setLoading(true);
+    setPending(method);
     try {
       if (method === "google") {
         const { error } = await supabase.auth.signInWithOAuth({
@@ -96,6 +125,7 @@ function AccountForm() {
       if (isLogin) {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error?.code === "email_not_confirmed") {
+          setVisible(false);
           setVerification(true);
           setPassword("");
           return;
@@ -112,6 +142,7 @@ function AccountForm() {
         if (!data.session) {
           setPassword("");
           startCooldown();
+          setVisible(false);
           setVerification(true);
           return;
         }
@@ -121,185 +152,105 @@ function AccountForm() {
     } catch (error) {
       setFailure(error instanceof Error ? error.message : "Couldn’t connect. Try again.");
     } finally {
-      setLoading(false);
+      setPending(null);
     }
   }
 
+  const screen = verification ? "confirm" : isLogin ? "login" : "signup";
+  const previousScreen = useRef(screen);
+  useEffect(() => {
+    if (screen !== previousScreen.current) {
+      document.getElementById("account-title")?.focus();
+      previousScreen.current = screen;
+    }
+  }, [screen]);
+
   const errorMessage = failure && (
-    <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">
-      {failure}
-    </p>
+    <p role="alert" className={s.error}>{failure}</p>
   );
 
-  return (
-    <main className="ht-login">
-      <div className="ht-login-art" aria-hidden>
-        <Flight className="ht-flight" />
-        <p>Your hackathon,<br/><em className="ht-serif">start to finish.</em></p>
-      </div>
-      <div className="ht-login-form w-full min-w-0 max-w-md">
-        <Link href="/" className="flex justify-center mb-5">
-          <Logo size="md" showText />
-        </Link>
-        <div className="rounded-[26px] border border-[#edceb3] bg-white p-5 shadow-warm sm:p-8">
-          {verification ? (
-            <div className="space-y-4 text-center text-sm">
-              <Mail className="mx-auto size-12 rounded-2xl bg-orange-100 p-3 text-[#954217]" />
-              <h1 className="text-2xl font-display font-bold">Check your email</h1>
-              <p role="status">
-                Open the confirmation link in this browser. Check the inbox for
-                <strong className="mt-1 block break-all">{email}</strong>
-              </p>
-              <p>Can’t find it? Check spam or request a new link.</p>
-              {errorMessage}
-              <p role="status">{notice}</p>
-              <Button
-                className="w-full h-11 rounded-xl bg-[#1b3a47] text-white"
-                disabled={loading || seconds > 0}
-                onClick={() => authenticate("resend")}
-              >
-                {seconds ? "Resend in " + seconds + "s" : "Resend confirmation"}
-              </Button>
-              <div className="flex justify-between gap-2 font-bold text-[#8d4015]">
-                <button className="min-h-11 underline" disabled={loading} onClick={() => switchMode(false)}>
-                  Change email
-                </button>
-                <button className="min-h-11 underline" disabled={loading} onClick={() => switchMode(true)}>
-                  Go to sign in
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="text-center mb-4">
-                <h1 className="text-2xl font-display font-bold">
-                  {isLogin ? "Welcome back" : "Join HackTrack"}
-                </h1>
-                <p className="text-sm mt-1 text-[#526672]">
-                  {isLogin ? "New to HackTrack?" : "Already have an account?"}{" "}
-                  <button
-                    disabled={loading}
-                    onClick={() => switchMode(!isLogin)}
-                    className="min-h-10 text-[#8d4015] underline font-bold"
-                  >
-                    {isLogin ? "Sign up" : "Sign in"}
-                  </button>
-                </p>
-                {next.startsWith("/discover?search=") && (
-                  <p className="text-sm">We’ll take you back to your event. Choose Track there to save it.</p>
-                )}
-              </div>
-              <Button
-                variant="outline"
-                className="w-full mb-6 h-12 gap-3 font-sans font-bold text-sm rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 transition-all shadow-warm-sm"
-                disabled={loading}
-                onClick={() => authenticate("google")}
-              >
-                <Chrome className="w-5 h-5 text-[#F4A573]" />
-                Continue with Google
-              </Button>
-
-              {/* Divider */}
-              <div className="relative mb-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-[#F4A573]/20" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="px-3 bg-white font-semibold text-[#8C9BA8]">or with email</span>
-                </div>
-              </div>
-
-              {/* Email Form */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void authenticate("email");
-                }}
-                className="space-y-3"
-              >
-                {!isLogin && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="name" className="text-xs font-bold text-[#5C6B7A] pl-2">
-                      Name
-                    </Label>
-                    <div className="relative">
-                      <User className="absolute left-3.5 top-3.5 h-4 w-4 text-[#F4A573]" />
-                      <Input
-                        id="name"
-                        autoComplete="name"
-                        placeholder="Your name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="pl-10 h-11 rounded-pill bg-[#FFFDFB] border-[#F4A573]/30 focus-visible:ring-[#F4A573] text-[#1B3A47]"
-                        required={!isLogin}
-                      />
-                    </div>
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-bold text-[#5C6B7A] pl-2">
-                    Email
-                  </Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-[#F4A573]" />
-                    <Input
-                      id="email"
-                      autoComplete="email"
-                      type="email"
-                      placeholder="builder@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10 h-11 rounded-pill bg-[#FFFDFB] border-[#F4A573]/30 focus-visible:ring-[#F4A573] text-[#1B3A47]"
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="password" className="text-xs font-bold text-[#5C6B7A] pl-2">
-                    Password
-                  </Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-[#F4A573]" />
-                    <Input
-                      id="password"
-                      type={visible ? "text" : "password"}
-                      autoComplete={isLogin ? "current-password" : "new-password"}
-                      aria-describedby={isLogin ? undefined : "password-help"}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10 pr-12 h-11 rounded-pill bg-[#FFFDFB] border-[#dda97e] text-[#1B3A47]"
-                      required
-                      minLength={isLogin ? undefined : 6}
-                    />
-                    <button
-                      type="button"
-                      aria-label={visible ? "Hide password" : "Show password"}
-                      onClick={() => setVisible((v) => !v)}
-                      className="absolute right-0 top-0 grid size-11 place-items-center"
-                    >
-                      {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                  {!isLogin && (
-                    <p id="password-help" className="pl-2 text-xs text-[#526672]">
-                      Use at least 6 characters.
-                    </p>
-                  )}
-                </div>
-                {errorMessage}
-                <Button
-                  type="submit"
-                  className="w-full h-12 rounded-pill bg-[#1b3a47] hover:bg-[#305868] text-white font-bold text-sm"
-                  disabled={loading}
-                >
-                  {loading ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
-                </Button>
-              </form>
-            </>
-          )}
+  if (verification) {
+    return (
+      <div className={s.confirm}>
+        <h1 id="account-title" tabIndex={-1}>Check your email</h1>
+        <p role="status">Open the confirmation link sent to <strong>{email}</strong> in this browser.</p>
+        <p>Can’t find it? Check your spam folder or request a new link.</p>
+        {errorMessage}
+        {notice && <p role="status" className={s.note}>{notice}</p>}
+        <button className={home.primary} disabled={loading || seconds > 0} onClick={() => authenticate("resend")}>
+          {seconds ? "Resend in " + seconds + "s" : loading ? "Sending…" : "Resend confirmation"}
+        </button>
+        <div className={s.options}>
+          <button disabled={loading} onClick={() => switchMode(false)}>Change email</button>
+          <button disabled={loading} onClick={() => switchMode(true)}>Go to sign in</button>
         </div>
       </div>
-    </main>
+    );
+  }
+
+  return (
+    <>
+      <h1 id="account-title" tabIndex={-1}>{isLogin ? "Welcome back" : "Join HackTrack"}</h1>
+      <p className={s.switch}>
+        {isLogin ? "New to HackTrack?" : "Already have an account?"}{" "}
+        <button disabled={loading} onClick={() => switchMode(!isLogin)}>
+          {isLogin ? "Sign up" : "Sign in"}
+        </button>
+      </p>
+      {next.startsWith("/discover?search=") && (
+        <p className={s.note}>We’ll take you back to your event. Choose Track there to save it.</p>
+      )}
+      <button className={home.secondary} disabled={loading} onClick={() => authenticate("google")}>
+        {pending === "google" ? <LoaderCircle className="animate-spin" size={19} aria-hidden /> : <GoogleMark />}
+        Continue with Google
+      </button>
+      <div className={s.divider}>or use email</div>
+      <form onSubmit={e => { e.preventDefault(); void authenticate("email"); }} aria-busy={loading}>
+        {!isLogin && (
+          <div>
+            <label htmlFor="name">Name</label>
+            <input id="name" autoComplete="name" placeholder="Your name" required
+              value={name} onChange={e => setName(e.target.value)} disabled={loading} />
+          </div>
+        )}
+        <div>
+          <label htmlFor="email">Email</label>
+          <input id="email" autoComplete="email" type="email" placeholder="you@example.com" required
+            value={email} onChange={e => setEmail(e.target.value)} disabled={loading} />
+        </div>
+        <div>
+          <label htmlFor="password">Password</label>
+          <div className={s.password}>
+            <input id="password" type={visible ? "text" : "password"}
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              aria-describedby={isLogin ? undefined : "password-help"}
+              placeholder={isLogin ? "Enter your password" : "Create a password"}
+              value={password} onChange={e => setPassword(e.target.value)}
+              required minLength={isLogin ? undefined : 6} disabled={loading} />
+            <button type="button" aria-label={visible ? "Hide password" : "Show password"}
+              onClick={() => setVisible(v => !v)} disabled={loading}>
+              {visible ? <EyeOff size={19} aria-hidden /> : <Eye size={19} aria-hidden />}
+            </button>
+          </div>
+          {!isLogin && <p id="password-help" className={s.hint}>Use at least 6 characters.</p>}
+        </div>
+        {errorMessage}
+        <button type="submit" className={home.primary} disabled={loading}>
+          {pending === "email" ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
+          {pending === "email" ? <LoaderCircle className="animate-spin" size={18} aria-hidden /> : <ArrowRight size={18} aria-hidden />}
+        </button>
+      </form>
+    </>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 18 18" aria-hidden="true">
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.71v2.26h2.91c1.71-1.57 2.69-3.89 2.69-6.61Z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.81 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18Z" />
+      <path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96h-3a9 9 0 0 0 0 8.08Z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58A8.65 8.65 0 0 0 9 0 9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58Z" />
+    </svg>
   );
 }

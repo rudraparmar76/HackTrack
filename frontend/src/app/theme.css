@@ -63,68 +63,17 @@ body:has(.ht-shell) {
   border-radius: 21px;
   box-shadow: 0 4px 12px #4b352409;
 }
-.ht-login h1 {
-  font-size: clamp(25px, 3.5vw, 36px);
-  font-weight: 900;
-  letter-spacing: -0.045em;
-}
 .ht-event:focus-within,
 .ht-event:hover {
   border-color: #d29c6d;
   box-shadow: 0 12px 26px -10px #5d371e2b;
 }
-.ht-login,
 .ht-sky {
   min-height: 100dvh;
   background:
     url("/walkthrough/valley.svg") center bottom/100% min(36vh, 380px) no-repeat,
     radial-gradient(ellipse at 24% 54%, #ffe0ac, transparent 55%),
     linear-gradient(#fffbf3, #ffead1);
-}
-.ht-login {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(32px, 6vh, 70px) 5%;
-  gap: 7vw;
-}
-.ht-login-art {
-  width: min(42vw, 530px);
-  text-align: center;
-}
-.ht-flight {
-  width: 100%;
-  overflow: visible;
-}
-.ht-login-art p {
-  font-size: clamp(40px, 4.4vw, 62px);
-  line-height: 1.07;
-  font-weight: 900;
-  letter-spacing: -0.055em;
-  margin: -0.25em 0 0.7em;
-}
-.ht-login-form > div {
-  border: 1px solid #eddcca;
-  box-shadow: 0 15px 54px -15px #65412233;
-}
-.ht-login-form input {
-  background: white;
-  border-color: #dbcbbc;
-}
-.ht-login-form input:focus {
-  border-color: #193b49;
-}
-.ht-login-form button[type="submit"] {
-  box-shadow: 0 6px 16px #193b4921;
-}
-.ht-login-form label,
-.ht-login-form .text-\[\#8C9BA8\] {
-  color: #486270;
-}
-.ht-login-form svg.lucide {
-  color: #93431a;
-}
-.ht-sky {
   display: grid;
   place-items: center;
   padding: 1.25rem;
@@ -160,40 +109,11 @@ body:has(.ht-shell) {
 .ht-sent svg {
   flex: none;
 }
-@media (max-width: 889px) {
-  .ht-login {
-    padding: 24px 16px 80px;
-    flex-direction: column;
-    gap: 12px;
-    background-size:
-      100% 140px,
-      cover,
-      cover;
-  }
-  .ht-login-art {
-    width: 135px;
-  }
-  .ht-login-art p {
-    display: none;
-  }
-  .ht-login-form > a {
-    margin-bottom: 14px;
-  }
-}
-@media (max-height: 760px) and (max-width: 889px) {
-  .ht-login-art {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .ht-in,
-  .ht-login-form,
   .ht-sky > div,
   [role="tabpanel"][data-state="active"] {
     animation: ht-reveal 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
-  }
-  .ht-login-art {
-    animation: ht-takeoff 1.1s cubic-bezier(0.17, 0.8, 0.28, 1) backwards;
   }
   .ht-sent svg g {
     transform-origin: 76px 17px;
@@ -288,15 +208,6 @@ body:has(.ht-shell) {
     button:hover .lucide-plus {
       rotate: 90deg;
     }
-  }
-}
-@keyframes ht-takeoff {
-  from {
-    opacity: 0;
-    transform: translate(-15%, 14%) rotate(-9deg);
-  }
-  70% {
-    transform: translateY(-2%) rotate(1deg);
   }
 }
 @keyframes ht-reveal {

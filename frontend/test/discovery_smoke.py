@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+from account_checks import check_forms, check_auth_responses
+
 from dotenv import dotenv_values
 from playwright.async_api import async_playwright
 
@@ -91,10 +93,8 @@ async def main():
             await check_scene("guardian")
             await page.goto(origin + "/invite/accept")
             await check_scene("invite")
-            await page.goto(origin + "/login")
-            await page.get_by_role("heading", name="Welcome back").wait_for()
-            if shots := os.environ.get("THEME_SHOTS"):
-                await page.screenshot(path=Path(shots) / "login.png", animations="disabled")
+            await check_forms(page, origin)
+            await check_auth_responses(page, origin, cors)
             await page.set_viewport_size({"width":390, "height":844})
             await page.goto(origin + "/discover")
             await page.get_by_role("alert").filter(has_text="load hackathons").wait_for()

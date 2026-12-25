@@ -1,0 +1,178 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.page .header { position: relative; }
+.explore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.explore:hover { color: var(--rust); }
+.page .sky {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: clamp(28px, 5svh, 76px) 0 clamp(50px, 9svh, 110px);
+}
+.page .sky::after { height: min(38%, 390px); }
+.content {
+  margin-inline: auto;
+  width: min(1080px, 90%);
+  display: grid;
+  grid-template-columns: minmax(380px, 450px) 1fr;
+  gap: clamp(32px, 6vw, 90px);
+  align-items: center;
+}
+.art {
+  min-width: 0;
+  pointer-events: none;
+  text-align: center;
+  font-weight: 900;
+  letter-spacing: -.055em;
+  line-height: 1.06;
+  font-size: clamp(39px, 4.4vw, 62px);
+}
+.art em {
+  position: relative;
+  display: inline-block;
+  font-size: 1.07em;
+}
+.art em svg {
+  position: absolute;
+  width: 99%;
+  height: .23em;
+  bottom: -.09em;
+  left: 3%;
+}
+.flight { width: 100%; overflow: visible; margin-top: .35em; }
+@media (prefers-reduced-motion: no-preference) {
+  .flight { animation: takeoff .8s cubic-bezier(.17,.8,.28,1) backwards; }
+}
+@keyframes takeoff { from { opacity: 0; translate: -10% 10%; rotate: -7deg; } }
+.card {
+  min-width: 0;
+  padding: clamp(28px, 3vw, 40px);
+  background: var(--cream);
+  border: 1px solid #ead8c4;
+  box-shadow: 0 18px 46px -15px #68441e2b;
+  border-radius: 26px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.page .card h1 {
+  font-size: clamp(30px, 3vw, 39px);
+  color: var(--ink);
+  font-weight: 900;
+  letter-spacing: -.045em;
+}
+.card h1:focus { outline: none !important; }
+.switch { margin: 2px 0 12px; }
+.switch button, .options button {
+  color: #9f3e1b;
+  min-height: 44px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.switch button:hover, .options button:hover { color: var(--ink); }
+.card > button, .card form > button, .confirm > button {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 16px;
+}
+.card > button {
+  background: white;
+  border-color: #c7cfd0;
+}
+.card button:disabled {
+  cursor: default;
+  opacity: .7;
+  transform: none;
+}
+.divider {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 18px 0;
+  font-size: 14px;
+}
+.divider::before, .divider::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.card form, .confirm { display: grid; gap: 16px; }
+.card label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.card input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  background: white;
+  border: 1px solid #a5b3b7;
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.card input:focus { border-color: var(--ink); }
+.card input::placeholder { color: #5e727c; }
+.password { position: relative; }
+.password input { padding-right: 50px; }
+.password button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.password button:hover { background: #eff4ef; }
+.hint { font-size: 14px; margin-top: 6px; }
+.card form > button { margin-top: 4px; }
+.options { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; }
+.confirm strong { color: var(--ink); }
+.note, .error {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.note { background: #e8f4ee; color: #195445; }
+.card > .note { margin-bottom: 16px; }
+.error { background: #ffece6; color: #862c19; }
+@media (max-width: 900px) {
+  .art { display: none; }
+  .content { display: block; width: min(450px, 100% - 32px); }
+  .page .sky::after { height: min(25%, 180px); }
+  .page .sky { padding: 28px 0 64px; }
+}
+@media (max-width: 520px) {
+  .page .header > div { height: 64px; width: calc(100% - 32px); gap: 10px; }
+  .explore { font-size: 14px; line-height: 1.25; gap: 4px; text-align: right; }
+  .explore svg { flex-shrink: 0; }
+  .card { padding: 24px 20px; border-radius: 20px; font-size: 14px; }
+  .page .sky { padding: 22px 0 50px; }
+  .card form { gap: 12px; }
+  .divider { margin: 14px 0; }
+  .switch { margin-bottom: 8px; }
+  .card > button, .card form > button, .confirm > button { font-size: 15px; }
+}
+@media (max-width: 370px) {
+  .detail { display: none; }
+}

@@ -20,6 +20,19 @@ def check_signup(browser, origin, route, user, errors):
     page.get_by_role("link", name="Start Your Journey").first.click()
     page.get_by_role("heading", name="Join HackTrack").wait_for()
     shot(page, "signup")
+    page.get_by_label("Email", exact=True).fill(user["email"])
+    page.get_by_label("Password", exact=True).fill("sample-only")
+    page.get_by_role("button", name="Show password").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
+    page.wait_for_url(origin+"/login")
+    page.get_by_role("heading", name="Welcome back").wait_for()
+    assert page.get_by_label("Email", exact=True).input_value() == user["email"]
+    assert page.get_by_label("Password", exact=True).input_value() == ""
+    assert page.get_by_label("Password", exact=True).get_attribute("type") == "password"
+    page.get_by_role("button", name="Sign up", exact=True).press("Enter")
+    page.wait_for_url(origin+"/login?mode=signup")
+    page.reload()
+    page.get_by_role("heading", name="Join HackTrack").wait_for()
     page.goto(origin+"/auth/callback?error=access_denied&next=%2Fdiscover")
     page.get_by_text("We couldn’t confirm", exact=False).wait_for()
     assert "next=%2Fdiscover" in page.url
@@ -28,6 +41,7 @@ def check_signup(browser, origin, route, user, errors):
     page.get_by_role("button", name="Track Coast Jam").click()
     page.get_by_role("button", name="Sign up", exact=True).click()
     page.get_by_text("We’ll take you back", exact=False).wait_for()
+    assert parse_qs(urlparse(page.url).query)["next"] == ["/discover?search=Coast+Jam"]
     page.get_by_label("Name", exact=True).fill("New Builder")
     page.get_by_label("Email", exact=True).fill(user["email"])
     password = page.get_by_label("Password", exact=True)
@@ -46,6 +60,7 @@ def check_signup(browser, origin, route, user, errors):
     assert parse_qs(urlparse(callback).query)["next"] == ["/discover?search=Coast+Jam"]
     page.get_by_role("heading", name="Check your email").wait_for()
     assert page.get_by_role("button", name="Resend in").is_disabled()
+    assert page.get_by_role("heading", name="Check your email").evaluate("el => el === document.activeElement")
     shot(page, "confirm-email")
     page.clock.fast_forward(62000)
     with page.expect_request("**/auth/v1/resend*") as resend:
