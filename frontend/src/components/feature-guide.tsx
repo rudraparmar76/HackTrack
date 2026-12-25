@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { flushSync } from "react-dom";
 import DemoPlayer, { type DemoHandle } from "./demo-player";
+import { minutes, seconds } from "./walkthrough-timing";
 import guide from "./feature-guide.module.css";
 import { useState, useSyncExternalStore, useEffect, useRef } from "react";
 import {
@@ -351,7 +352,7 @@ export default function FeatureGuide({
           </DialogTitle>
           <p>
             {watching
-              ? "1 min 40 sec · English captions"
+              ? `${minutes} min ${seconds} sec · English captions`
               : step
                 ? "Three steps to get started"
                 : "What would you like to do?"}

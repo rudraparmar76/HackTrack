@@ -19,7 +19,7 @@ export default function Walkthrough({ player }: { player: Ref<DemoHandle> }) {
         See HackTrack in action
       </h2>
       <p className="mx-auto mb-6 mt-3 max-w-xl text-balance text-base text-[#405968] sm:text-lg">
-        Follow Maya from a missed deadline to her next submission. Jump to any chapter to explore a tool.
+        Maya’s team has one hour left and no demo. See how they use calendar sync, GitHub commits and AI progress reports to submit on time.
       </p>
       <DemoPlayer ref={player} />
       <div className="mt-5 flex flex-wrap justify-center gap-x-8">

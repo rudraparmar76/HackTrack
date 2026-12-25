@@ -1,8 +1,18 @@
-import { ArrowRight, CirclePlay, Flag, Lightbulb, Radar, Sparkles } from "lucide-react";
-import { tools, type ToolKey } from "@/lib/feature-guide";
+import { ArrowRight, Bot, CalendarDays, ChevronDown, CirclePlay, Flag, Github, Lightbulb, Radar, Sparkles } from "lucide-react";
+import { tools } from "@/lib/feature-guide";
+import { scenes } from "../walkthrough-timing";
 import s from "./home.module.css";
 
-type Preview = { key: ToolKey; time: number; copy: string };
+const subjects = {
+  ...tools,
+  calendar: { title: "Google Calendar sync", icon: CalendarDays },
+  copilot: { title: "AI Hackathon Copilot", icon: Bot },
+  github: { title: "GitHub & AI progress", icon: Github },
+};
+type Preview = { key: keyof typeof subjects; copy: string } & (
+  | { time: number }
+  | { example: string }
+);
 const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
   {
     title: "Find your event",
@@ -10,18 +20,23 @@ const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
     items: [
       {
         key: "radar",
-        time: 19.1,
+        time: scenes.radar,
         copy: "Describe your ideal weekend and get alerts when matching events appear.",
       },
       {
         key: "intelligence",
-        time: 23.6,
+        example: "At Campus Jam, impact counts for 40% of the score. Maya plans to show how quickly students can find a free seat.",
         copy: "Look up past winners, their tech stacks and what the judges valued.",
       },
       {
         key: "changes",
-        time: 29.7,
+        example: "Campus Jam moved submissions from 6 PM to 5 PM on Sunday. Maya gets an alert and checks the new deadline.",
         copy: "See what changed when an organizer edits a deadline, prize or rule.",
+      },
+      {
+        key: "calendar",
+        time: scenes.calendar,
+        copy: "Connect Google Calendar and keep it in sync when you edit event dates.",
       },
     ],
   },
@@ -31,23 +46,28 @@ const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
     items: [
       {
         key: "ideas",
-        time: 40.2,
+        time: scenes.ideas,
         copy: "Turn the event’s problem statement into project ideas for your track.",
       },
       {
         key: "idea-check",
-        time: 45.1,
+        time: scenes.scope,
         copy: "Compare your scope with the time and skills you have. See what to cut.",
       },
       {
         key: "prizes",
-        time: 50.6,
+        time: scenes.prizes,
         copy: "Match sponsor requirements to your stack and add missing steps to the checklist.",
       },
       {
         key: "teammates",
-        time: 56.5,
+        time: scenes.teammates,
         copy: "Find teammates with complementary skills, shared goals and overlapping hours.",
+      },
+      {
+        key: "copilot",
+        time: scenes.copilot,
+        copy: "Ask where to start and get a plan for your project.",
       },
     ],
   },
@@ -56,23 +76,28 @@ const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
     icon: Flag,
     items: [
       {
+        key: "github",
+        time: scenes.github,
+        copy: "Review daily commit summaries, suggested completions and remaining work.",
+      },
+      {
         key: "war-room",
-        time: 62.2,
+        time: scenes.warRoom,
         copy: "Decide which fixes come first and reserve time for the final upload.",
       },
       {
         key: "pitch",
-        time: 68.8,
+        time: scenes.pitch,
         copy: "Rehearse by voice or text and get feedback on your answers to follow-up questions.",
       },
       {
         key: "checklist",
-        time: 74.7,
+        time: scenes.guardian,
         copy: "Spot a private repo, a broken link or an overlong demo before the cutoff.",
       },
       {
         key: "passport",
-        time: 90.4,
+        time: scenes.passport,
         copy: "Share a case study with your contribution, project evidence and teammate endorsements.",
       },
     ],
@@ -90,7 +115,7 @@ export default function Features({ preview }: { preview: (time: number) => void 
         <h2 id="catalog-title">
           What do you need <em>help with?</em>
         </h2>
-        <p className={s.copy}>Choose a tool to watch it in action.</p>
+        <p className={s.copy}>Choose a tool to watch the demo or open an example.</p>
         <div className={s.collections}>
           {stages.map(({ title, icon: Icon, items }, index) => (
             <section key={title} className={s.collection}>
@@ -101,16 +126,27 @@ export default function Features({ preview }: { preview: (time: number) => void 
                 </div>
                 <Icon aria-hidden size={46} strokeWidth={1.7} />
               </div>
-              {items.map(({ key, time, copy }) => {
-                const name = key === "teammates" ? "Teammate Compatibility" : tools[key].title;
-                const Symbol = tools[key].icon;
-                return (
-                  <a key={key} href="#walkthrough" onClick={() => preview(time)} aria-label={"Watch " + name}>
+              {items.map((item) => {
+                const { key, copy } = item;
+                const name = key === "teammates" ? "Teammate Compatibility" : subjects[key].title;
+                const Symbol = subjects[key].icon;
+                const content = (
+                  <>
                     <Symbol size={19} aria-hidden />
                     <span>
                       <strong>{name}</strong>
                       {copy}
                     </span>
+                  </>
+                );
+                return "example" in item ? (
+                  <details key={key}>
+                    <summary>{content}<ChevronDown size={19} aria-hidden /></summary>
+                    <p className="px-5 pb-4 text-sm"><strong>Example</strong> · {item.example}</p>
+                  </details>
+                ) : (
+                  <a key={key} href="#walkthrough" onClick={() => preview(item.time)} aria-label={"Watch " + name}>
+                    {content}
                     <CirclePlay size={19} aria-hidden />
                   </a>
                 );

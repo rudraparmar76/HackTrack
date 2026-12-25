@@ -233,8 +233,8 @@
 @media (prefers-reduced-motion:no-preference){
   .hero .flight {animation:takeoff 1s cubic-bezier(.17,.8,.28,1) backwards}
   .intro h1 svg {animation:underline .64s .33s ease-out backwards}
-  .collection a svg:last-child {transition:scale .22s,translate .22s}
-  .collection a:hover svg:last-child {translate:2px 0}
+  .collection :is(a, summary) svg:last-child {transition:scale .22s,translate .22s}
+  .collection :is(a, summary):hover svg:last-child {translate:2px 0}
   .report [data-ok=true] svg {animation:stamp .36s ease-out}
 }
 @keyframes takeoff {from{opacity:0;translate:-12% 12%;rotate:-7deg}}
@@ -539,7 +539,7 @@
   color: var(--accent);
   font-size: 13px;
 }
-.collection a {
+.collection :is(a, summary) {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -548,16 +548,16 @@
   line-height: 1.45;
   color: var(--text);
 }
-.collection a + a {
+.collection > :is(a, details) + :is(a, details) {
   border-top: 1px solid #efeae3;
 }
-.collection a:hover {
+.collection :is(a, summary):hover {
   background: #fffbf4;
 }
-.collection a:focus-visible {
+.collection :is(a, summary):focus-visible {
   outline-offset: -4px !important;
 }
-.collection a strong {
+.collection :is(a, summary) strong {
   display: block;
   color: var(--ink);
   font-size: 16px;
@@ -565,16 +565,19 @@
   margin-bottom: 6px;
   font-weight: 850;
 }
-.collection a svg {
+.collection :is(a, summary) svg {
   flex: none;
   color: var(--accent);
   margin-top: 1px;
 }
-.collection a svg:last-child {
+.collection :is(a, summary) svg:last-child {
   margin-left: auto;
 }
-.collection a:hover svg:last-child {
+.collection :is(a, summary):hover svg:last-child {
   transform: scale(1.15);
+}
+.collection details[open] summary svg:last-child {
+  transform: rotate(180deg);
 }
 .collection .browse {
   margin-top: auto;
@@ -703,7 +706,7 @@
   .cardHead {
     padding: 18px;
   }
-  .collection a {
+  .collection :is(a, summary) {
     padding: 16px 14px;
     gap: 8px;
   }
@@ -796,7 +799,7 @@
   .cardHead {
     grid-column: 1/-1;
   }
-  .collection a:nth-child(odd) {
+  .collection > :is(a, details):nth-child(odd) {
     border-left: 1px solid #efeae3;
   }
   .collection .browse {
@@ -892,11 +895,11 @@
   .cardHead {
     padding: 19px 22px;
   }
-  .collection a {
+  .collection :is(a, summary) {
     padding: 18px;
     gap: 12px;
   }
-  .collection a:nth-child(odd) {
+  .collection > :is(a, details):nth-child(odd) {
     border-left: none;
   }
   .navBar {

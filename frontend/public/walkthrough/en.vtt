@@ -1,123 +1,120 @@
 WEBVTT
 
-00:00:00.120 --> 00:00:03.880
-Maya’s team finished their demo
-with two minutes to spare.
+00:00.150 --> 00:02.885
+One hour left. Maya asks the team,
 
-00:00:04.120 --> 00:00:05.360
-Then someone asked,
+00:02.885 --> 00:04.720
+“Did anyone record the demo?”
 
-00:00:05.360 --> 00:00:07.380
-“Where’s the submission link?”
+00:04.950 --> 00:06.545
+Three people are typing.
 
-00:00:07.620 --> 00:00:10.980
-By the time they found it,
-the deadline had passed.
+00:06.545 --> 00:08.220
+Nobody says yes.
 
-00:00:11.220 --> 00:00:14.480
-Next time, Maya opens HackTrack.
+00:08.450 --> 00:09.915
+Let’s rewind to Friday,
 
-00:00:14.750 --> 00:00:16.461
-On the dashboard, she opens
+00:09.915 --> 00:12.387
+and run this hackathon with HackTrack.
 
-00:00:16.461 --> 00:00:18.980
-the feature guide to plan
-her next move.
+00:12.617 --> 00:15.522
+Opportunity Radar finds a weekend event.
 
-00:00:19.250 --> 00:00:23.480
-Opportunity Radar finds online
-events that fit her weekend.
+00:15.522 --> 00:19.120
+Maya imports the organizer’s brief from
+a PDF.
 
-00:00:23.750 --> 00:00:26.433
-She tracks one, then
-checks past winners
+00:19.350 --> 00:21.165
+She connects Google Calendar.
 
-00:00:26.433 --> 00:00:29.580
-and judging criteria in
-Hackathon Intelligence.
+00:21.165 --> 00:23.595
+When she edits the deadline in
+HackTrack,
 
-00:00:29.850 --> 00:00:32.968
-After registering, she
-follows event changes.
+00:23.595 --> 00:26.020
+her calendar updates automatically.
 
-00:00:32.968 --> 00:00:35.880
-The deadline moves, and
-she gets an alert.
+00:26.250 --> 00:29.585
+AI Project Ideas gives her a starting
+point.
 
-00:00:36.150 --> 00:00:40.080
-Her challenge? Help students
-find a quiet place to study.
+00:29.585 --> 00:32.653
+A map of quiet study spots on campus.
 
-00:00:40.350 --> 00:00:44.980
-AI Project Ideas suggests a campus
-map. But can they finish it?
+00:32.883 --> 00:36.098
+Idea Reality Check helps her cut the
+chat feature.
 
-00:00:45.250 --> 00:00:48.001
-Idea Reality Check flags
-the extra work.
+00:36.098 --> 00:39.420
+The Prize Matcher points out a sponsor
+requirement.
 
-00:00:48.001 --> 00:00:50.480
-They keep the map and
-skip the chat.
+00:39.650 --> 00:41.825
+In Find Teammates, Maya meets Sam.
 
-00:00:50.750 --> 00:00:54.360
-The Prize Matcher spots a
-missing sponsor requirement.
+00:41.825 --> 00:44.653
+He knows maps, and they’re both free
+tonight.
 
-00:00:54.360 --> 00:00:56.380
-Maya adds it to the checklist.
+00:44.883 --> 00:47.308
+Maya asks the copilot where to start.
 
-00:00:56.650 --> 00:00:59.060
-In Find Teammates, she
-invites Sam.
+00:47.308 --> 00:50.153
+Build the map first, then test the pins.
 
-00:00:59.060 --> 00:01:02.080
-His skills fit, and their
-schedules overlap.
+00:50.383 --> 00:53.678
+Sam pushes a fix to their private GitHub
+repository.
 
-00:01:02.350 --> 00:01:04.904
-With three hours left,
-the War Room
+00:53.678 --> 00:55.887
+HackTrack picks up the commit.
 
-00:01:04.904 --> 00:01:08.680
-helps them prioritize fixes
-and reserve upload time.
+00:56.117 --> 00:58.902
+Maya turns on AI progress analysis.
 
-00:01:08.950 --> 00:01:11.866
-Maya rehearses her pitch
-with the AI judge,
+00:58.902 --> 01:02.653
+Now she gets a private daily summary of
+what changed.
 
-00:01:11.866 --> 00:01:14.580
-and practices answering
-tough questions.
+01:02.883 --> 01:05.788
+See that task? The commit suggests it’s
+done.
 
-00:01:14.850 --> 00:01:17.415
-Submission Guardian
-catches a problem.
+01:05.788 --> 01:08.520
+Maya checks the evidence and confirms.
 
-00:01:17.415 --> 00:01:19.980
-Their demo is thirty
-seconds too long.
+01:08.750 --> 01:10.505
+So what’s left? The demo.
 
-00:01:20.250 --> 00:01:23.780
-They trim it and check
-again. This time, it passes.
+01:10.505 --> 01:12.155
+This time, Sam takes it
 
-00:01:24.050 --> 00:01:27.795
-Maya submits on the organizer’s
-site, keeps the receipt,
+01:12.155 --> 01:15.020
+while Maya rehearses with the AI judge.
 
-00:01:27.795 --> 00:01:30.280
-then marks it submitted
-in HackTrack.
+01:15.250 --> 01:18.155
+Submission Guardian catches one last
+problem.
 
-00:01:30.550 --> 00:01:33.178
-Her Hackathon Passport
-shows what she built,
+01:18.155 --> 01:21.220
+Their video runs thirty seconds over the
+limit.
 
-00:01:33.178 --> 00:01:34.980
-with a teammate’s endorsement.
+01:21.450 --> 01:24.805
+Sam trims it. Maya submits on the event
+website,
 
-00:01:35.150 --> 00:01:39.880
-Plan your next hackathon
-at hack-track.tech.
+01:24.805 --> 01:27.253
+then saves the proof in HackTrack.
+
+01:27.483 --> 01:29.098
+And that quiet little map?
+
+01:29.098 --> 01:32.387
+Now it’s a case study in Maya’s
+Hackathon Passport.
+
+01:32.617 --> 01:35.917
+Start your next hackathon at
+hack-track.tech.

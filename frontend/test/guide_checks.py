@@ -30,12 +30,12 @@ def check_guide(page, origin, events, errors):
            return v && !v.paused && v.currentTime > 0.25 && v.textTracks[0]?.cues?.length
         }""")
         assert video.evaluate("v=>v.currentSrc").endswith("/"+version+".mp4")
-        assert video.evaluate("v=>v.duration") == 100
+        assert video.evaluate("v=>v.duration") == 96
         dialog.get_by_role("button", name="Prepare to submit", exact=False).click()
         page.wait_for_function("""() => {
           const v=document.querySelector("video")
-          return !v.seeking && v.currentTime > 62.65 && v.currentTime < 68 && !v.paused
-            && v.textTracks[0].activeCues[0]?.text.includes('three hours')
+          return !v.seeking && v.currentTime > 68.8 && v.currentTime < 71 && !v.paused
+            && v.textTracks[0].activeCues[0]?.text.includes('The demo')
         }""")
         assert page.url == origin+"/dashboard"
         shot("watch-"+version)

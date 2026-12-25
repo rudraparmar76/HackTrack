@@ -253,7 +253,12 @@ async def main():
             await page.get_by_text("1 blocker", exact=True).wait_for()
             assert await page.get_by_role("link", name="Check my submission").get_attribute("href") == "/check"
             previews = page.locator('#main-content a[href="#walkthrough"][aria-label^="Watch "]')
-            times = [19.1, 23.6, 29.7, 40.2, 45.1, 50.6, 56.5, 62.2, 68.8, 74.7, 90.4]
+            examples = page.locator("#features details")
+            assert await examples.count() == 2
+            for example in await examples.all():
+                await example.locator("summary").click()
+                assert await example.locator("p").is_visible()
+            times = [12.47, 19.2, 26.1, 32.74, 36.1, 39.5, 44.74, 50.24, 68.6, 72.15, 75.1, 87.34]
             assert await previews.count() == len(times)
             for link, seconds in zip(await previews.all(), times):
                 await link.click()
@@ -262,8 +267,8 @@ async def main():
                     return !v.paused && !v.seeking && v.currentTime >= n && v.currentTime < n+3
                 }""", arg=seconds)
             print("Landing layouts, interactive check and all feature previews passed.")
-            for width,version in [(1440,"demo"),(375,"mobile")]:
-                await page.set_viewport_size({"width":width,"height":844})
+            for width,height,version in [(1440,844,"demo"),(375,844,"mobile"),(360,640,"mobile")]:
+                await page.set_viewport_size({"width":width,"height":height})
                 await page.goto(origin + "/")
                 video = page.locator("#walkthrough video")
                 assert await video.get_attribute("src") is None
@@ -274,13 +279,16 @@ async def main():
                   return !v.paused && v.currentTime > .3 && v.textTracks[0]?.activeCues?.length
                 }""")
                 assert (await video.evaluate("v=>v.currentSrc")).endswith("/"+version+".mp4")
-                assert await video.evaluate("v=>v.duration===100 && v.controls")
+                assert await video.evaluate("v=>v.duration===96 && v.controls && v.textTracks[0].cues.length===35")
+                assert await video.evaluate("v=>v.videoHeight>v.videoWidth") == (version=="mobile")
                 pos = await video.bounding_box()
-                assert 0 <= pos["y"] < 390 and pos["y"]+pos["height"] <= 844, pos
+                assert abs(pos["width"]/pos["height"] - (9/16 if version=="mobile" else 16/9)) < .01
+                nav_bottom = await page.locator("nav").first.evaluate("el=>el.getBoundingClientRect().bottom")
+                assert nav_bottom <= pos["y"] < 390 and pos["y"]+pos["height"] <= height, pos
                 await page.get_by_role("button",name="Passport",exact=False).click()
                 await page.wait_for_function("""() => {
                   const v=document.querySelector('#walkthrough video')
-                  return !v.paused && !v.seeking && v.currentTime>90.6 && v.currentTime<94
+                  return !v.paused && !v.seeking && v.currentTime>87.5 && v.currentTime<90
                 }""")
                 chapter=page.get_by_role("button",name="Passport",exact=False)
                 await page.wait_for_function("""() =>
@@ -291,7 +299,7 @@ async def main():
                 await page.get_by_role("button",name="Find teammates",exact=False).click()
                 await page.wait_for_function("""() => {
                   const v=document.querySelector('#walkthrough video')
-                  return !v.paused && !v.seeking && v.currentTime>56.7 && v.currentTime<62
+                  return !v.paused && !v.seeking && v.currentTime>39.7 && v.currentTime<43
                 }""")
                 await page.reload()
                 if width < 640:
