@@ -4,7 +4,7 @@ import { Progress } from "@/components/ui/progress";
 import styles from "./workspace.module.css";
 
 export function WorkspaceHeader({ icon: Icon, title, subtitle, action }: {
-  icon?: LucideIcon; title: string; subtitle: ReactNode; action?: ReactNode;
+  icon?: LucideIcon; title: string; subtitle?: ReactNode; action?: ReactNode;
 }) {
   return (
     <header className={styles.heading}>
@@ -16,7 +16,7 @@ export function WorkspaceHeader({ icon: Icon, title, subtitle, action }: {
         )}
         <div className="min-w-0">
           <h2 className="font-display text-xl leading-tight">{title}</h2>
-          <p className="mt-1 text-sm leading-5 text-[#526672]">{subtitle}</p>
+          {subtitle && <p className="mt-1 text-sm leading-5 text-[#526672]">{subtitle}</p>}
         </div>
       </div>
       {action}

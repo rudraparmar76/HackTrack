@@ -4,13 +4,14 @@ import LoadingState from "@/components/loading-state";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Clock, CheckCircle2, Plus, Trash2, Mail } from "lucide-react";
+import { Bell, Plus, Trash2, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DashboardPage } from "@/components/dashboard-page";
-import { WorkspaceHeader, EmptyPanel } from "@/components/workspace-ui";
+import { EmptyPanel } from "@/components/workspace-ui";
 import { useToast } from "@/hooks/use-toast";
 import styles from "@/components/workspace.module.css";
+import layout from "@/components/dashboard-page.module.css";
 
 const channels = { "in-app": "In-app only", email: "Email", both: "Email + in-app" };
 interface Reminder {
@@ -34,6 +35,7 @@ export default function RemindersPage() {
   const [events, setEvents] = useState<{ id: string; name: string }[]>([]);
   const [now, setNow] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [past, setPast] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
@@ -82,6 +84,7 @@ export default function RemindersPage() {
       });
       if (error) throw error;
       setOpen(false);
+      setPast(false);
       toast({ title: "Reminder scheduled", description: format.format(date) });
       await refresh();
     } catch {
@@ -121,8 +124,8 @@ export default function RemindersPage() {
       <DialogContent aria-describedby={undefined} className={`${styles.panel} ${styles.dialog}`}>
         <DialogHeader><DialogTitle>New reminder</DialogTitle></DialogHeader>
         <form className={styles.form} onSubmit={e => { e.preventDefault(); void save(new FormData(e.currentTarget)); }}>
-          <label>Hackathon
-            <select name="event" className={styles.field} required defaultValue="">
+          <label><span id="reminder-event">Hackathon</span>
+            <select aria-labelledby="reminder-event" name="event" className={styles.field} required defaultValue="">
               <option value="" disabled>Choose a hackathon</option>
               {events.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
             </select>
@@ -145,11 +148,11 @@ export default function RemindersPage() {
 
   function rows(items: Reminder[]) {
     return (
-      <ul className="divide-y divide-[#ede5dc]">
+      <ul className="divide-y divide-[#ede5dc] px-4 sm:px-6">
         {items.map(item => {
           const due = Date.parse(item.remind_at) <= now;
           return (
-            <li key={item.id} className="flex items-start gap-3 py-4 last:pb-0">
+            <li key={item.id} className="flex items-start gap-3 py-4">
               <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <h3 className="font-semibold">{item.message}</h3>
@@ -177,20 +180,24 @@ export default function RemindersPage() {
   }
 
   return (
-    <DashboardPage scene="mail" title="Reminders" subtitle="Only you receive these reminders. HackTrack checks for due reminders every 15 minutes."
+    <DashboardPage title="Reminders" subtitle="Personal alerts for deadlines and team check-ins. Checked every 15 minutes."
       action={now && !failed ? events.length ? add : <Link href="/hackathon/new" className={styles.primary}>Track a hackathon</Link> : null}>
       {failed ? <div role="alert" className={styles.panel}>Couldn’t load reminders. <button onClick={refresh} className={styles.secondary}>Retry</button></div>
         : !now ? <LoadingState label="Loading reminders" /> : <>
-          <section className={styles.panel}>
-            <WorkspaceHeader title={`Upcoming (${pending.length})`} icon={Clock} subtitle={`Times shown in ${zone}.`} />
-            {pending.length ? rows(pending) : <div className="mt-5"><EmptyPanel icon={Bell} title="No upcoming reminders">
+          <section className={layout.sheet} aria-label="Reminder schedule">
+            <div className={layout.bar} role="group" aria-label="Filter reminders">
+              <button aria-pressed={!past} onClick={() => setPast(false)}>Upcoming ({pending.length})</button>
+              <button aria-pressed={past} onClick={() => setPast(true)}>History ({history.length})</button>
+              <span>{zone}</span>
+            </div>
+            {past ? history.length ? <>
+              <p className="px-4 py-3 text-sm text-[#506672] sm:px-6">Processed reminders have run. Email delivery to your inbox is unconfirmed.</p>
+              {rows(history)}
+            </> : <EmptyPanel title="No reminder history">Processed reminders will appear here.</EmptyPanel>
+            : pending.length ? rows(pending) : <EmptyPanel title="No upcoming reminders">
               {events.length ? "Choose New reminder to schedule a deadline or a team check-in." : "Track a hackathon first to schedule a reminder."}
-            </EmptyPanel></div>}
+            </EmptyPanel>}
           </section>
-          {!!history.length && <section className={styles.panel}>
-            <WorkspaceHeader title={`History (${history.length})`} icon={CheckCircle2} subtitle="Processed means HackTrack finished the reminder. Email delivery to your inbox is unconfirmed." />
-            {rows(history)}
-          </section>}
         </>}
     </DashboardPage>
   );

@@ -11,7 +11,9 @@ import { safeWebUrl } from "@/lib/urls";
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { PageBanner } from "@/components/page-banner";
+import { DashboardHeading, DashboardPage } from "@/components/dashboard-page";
+import styles from "@/components/workspace.module.css";
+import layout from "@/components/dashboard-page.module.css";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -21,13 +23,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Terminal,
   Search,
   ExternalLink,
   Bookmark,
   Clock,
   Trophy,
-  Filter,
   ChevronLeft,
   ChevronRight,
   CalendarDays,
@@ -136,7 +136,7 @@ function HackathonCard({
     <article aria-labelledby={`event-${hackathon.id}`}
       className="ht-event flex min-w-0 flex-col rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm focus-within:border-[#dda67e]">
       <div className="flex items-center gap-3">
-        <EventMark name={hackathon.name} url={hackathon.banner_url} />
+        <EventMark hideFallback name={hackathon.name} url={hackathon.banner_url} />
         <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#475f6b]">
           {platform || hackathon.platform || "Hackathon"}
         </span>
@@ -175,13 +175,13 @@ function HackathonCard({
         <div className="mt-4 flex items-center gap-2 border-t border-[#eee6df] pt-4 text-sm font-bold">
           <button aria-label={`Track ${hackathon.name}`} onClick={() => onTrack(hackathon)}
             disabled={isTracking} aria-busy={isTracking}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1B3A47] px-2 text-white transition-colors hover:bg-[#305868] disabled:opacity-60">
+            className={styles.primary+" flex-1"}>
             {isTracking ? <Loader2 size={16} className="animate-spin" /> : <Bookmark size={16} />}
             {isTracking ? "Tracking\u2026" : "Track"}
           </button>
           {source && (
             <a href={source} target="_blank" rel="noopener noreferrer"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[#edc8ab] bg-[#fff7ef] px-2 text-[#743c1c] transition-colors hover:bg-[#ffe6cf]"
+              className={styles.secondary+" flex-1"}
               aria-label={`View ${hackathon.name} on ${hackathon.platform || "the event website"} (opens in new tab)`}>
               View <ExternalLink size={15} />
             </a>
@@ -411,10 +411,9 @@ function DiscoverContent() {
     <>
 
       {/* Filters */}
-      <div className={`${contentWidth} pb-6 relative z-10`}>
-        <div className="flex flex-col gap-3">
-          {/* Row 1: Search + Near Me */}
-          <div className="flex flex-wrap gap-3 items-center">
+      <div className={`${contentWidth} pb-4 relative z-10`}>
+        <div className={layout.searchPanel}>
+          <div role="search" aria-label="Discover filters" className={layout.searchBar}>
             <div className="relative min-w-0 flex-[1_1_14rem] group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#586976]" />
               <input
@@ -422,13 +421,13 @@ function DiscoverContent() {
                 aria-label="Search hackathons" placeholder="Search hackathons…"
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setPage(1); syncUrl({ search: e.target.value, page: 1 }); }}
-                className="w-full pl-10 pr-4 h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] placeholder:text-[#586976] font-sans font-semibold text-sm shadow-warm-sm focus:outline-none focus:ring-2 focus:ring-[#F4A573]"
+                className="w-full pl-10 pr-4 placeholder:text-[#586976]"
               />
             </div>
 
-            <div className="ht-filters grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            <div className={layout.searchOptions}>
               {/* City filter */}
-              <div className="w-full sm:w-auto">
+              <div className="min-w-0">
                 <select aria-label="City" disabled={detectingLocation}
                   value={city}
                   onChange={(e) => {
@@ -437,7 +436,7 @@ function DiscoverContent() {
                     setPage(1);
                     syncUrl({ city: e.target.value, page: 1 });
                   }}
-                  className="w-full sm:w-[180px] h-11 px-4 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F4A573]"
+                  className="w-full px-3 cursor-pointer"
                 >
                   <option value="">All Cities</option>
                   {CITY_GROUPS.map((group) => (
@@ -457,7 +456,7 @@ function DiscoverContent() {
                 title="Find the nearest listed city within 50 km. Your coordinates stay on this device."
                 onClick={detectLocation}
                 disabled={detectingLocation}
-                className="w-full sm:w-auto h-11 px-5 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] hover:bg-[#F4A573]/15 font-sans font-bold text-sm shadow-warm-sm inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165e70]"
+                className="inline-flex w-full items-center justify-center gap-2 hover:bg-[#fff5ea]"
               >
                 {detectingLocation ? (
                   <>
@@ -473,7 +472,7 @@ function DiscoverContent() {
               </button>
 
               {/* Platform filter */}
-              <div className="w-full sm:w-auto">
+              <div className="min-w-0">
                 <Select
                   value={platform}
                   onValueChange={(v) => {
@@ -483,10 +482,9 @@ function DiscoverContent() {
                   }}
                 >
                   <SelectTrigger aria-label="Filter by platform"
-                    className="w-full sm:w-[174px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
+                    className="w-full px-3 cursor-pointer"
                   >
-                    <div className="flex items-center gap-2">
-                      <Filter className="w-3.5 h-3.5 text-[#915325] hidden sm:block" />
+                    <div className="min-w-0 truncate">
                       <SelectValue />
                     </div>
                   </SelectTrigger>
@@ -501,7 +499,7 @@ function DiscoverContent() {
               </div>
 
               {/* Sort */}
-              <div className="w-full sm:w-auto">
+              <div className="min-w-0">
                 <Select
                   value={sort}
                   onValueChange={(v) => {
@@ -511,7 +509,7 @@ function DiscoverContent() {
                   }}
                 >
                   <SelectTrigger aria-label="Sort hackathons"
-                    className="w-full sm:w-[180px] h-11 rounded-pill bg-white border border-[#F4A573]/30 text-[#1B3A47] font-sans font-semibold text-sm shadow-warm-sm focus:ring-0 outline-none"
+                    className="w-full px-3 cursor-pointer"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -530,7 +528,7 @@ function DiscoverContent() {
           {locationMessage && (
             <p role="status" className="text-sm font-medium text-[#1B3A47]">{locationMessage}</p>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {/* Active filter pills */}
             {(city || (platform !== "all")) && (
               <div className="flex flex-wrap gap-2 items-center">
@@ -570,6 +568,17 @@ function DiscoverContent() {
               </div>
             )}
 
+            {(searchQuery || city || platform !== "all" || sort !== "newest") && (
+              <button className={layout.quietLink} disabled={detectingLocation} onClick={() => {
+                setLocationMessage("");
+                setSearchQuery("");
+                setCity("");
+                setSort("newest");
+                setPlatform("all");
+                setPage(1);
+                syncUrl({ search: "", city: "", sort: "newest", platform: "all", page: 1 });
+              }}>Reset filters</button>
+            )}
             {/* Count */}
             {!loading && !loadError && (
               <span role="status" className="ml-auto text-right text-sm font-semibold text-[#586976]">
@@ -582,7 +591,7 @@ function DiscoverContent() {
       </div>
 
       {/* Grid */}
-      <div className={`${contentWidth} pb-12 relative z-10 flex-1`}>
+      <div className={`${contentWidth} !mt-0 pb-12 relative z-10 flex-1`}>
         {loadError ? (
           <div role="alert" className="py-12 text-center"><h2 className="font-bold">Couldn’t load hackathons</h2><p className="my-3">Your filters have been kept.</p><Button onClick={() => setRetry(n => n + 1)}>Try again</Button></div>
         ) : loading ? (
@@ -593,8 +602,7 @@ function DiscoverContent() {
             ))}
           </div>
         ) : hackathons.length === 0 ? (
-          <div className="ht-in text-center py-20">
-            <Terminal className="w-16 h-16 mx-auto mb-4 text-[#915325]/40" />
+          <div className={styles.panel + " text-center"}>
             <h3 className="text-lg font-display font-bold text-[#1B3A47] mb-2">
               No hackathons found
             </h3>
@@ -696,12 +704,10 @@ function DiscoverContent() {
   if (authUser === null) return <LoadingState fullPage label="Loading Discover" />;
   if (authUser) {
     return <DashboardShell>
-      <div className="mb-6">
-        <PageBanner scene="balloon" title="Discover hackathons">
-          <Link href="/radar" className="inline-flex min-h-11 items-center rounded-full bg-[#193b49] px-5 text-sm font-bold text-white hover:bg-[#305868]">Set up opportunity alerts</Link>
-        </PageBanner>
-      </div>
-      {PageContent}
+      <DashboardPage title="Discover hackathons" subtitle="Track an event to start planning in your workspace."
+        action={<Link href="/radar" className={styles.primary}>Set up opportunity alerts <ArrowRight size={16} /></Link>}>
+        {PageContent}
+      </DashboardPage>
     </DashboardShell>;
   }
 
@@ -712,7 +718,7 @@ function DiscoverContent() {
         <nav className="sticky top-0 z-50 backdrop-blur-xl bg-[#fffaf1]/95 border-b border-[#F4A573]/25 shadow-warm-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5">
-              <Logo size="md" showText />
+              <Logo size="md" wordmark />
             </Link>
             <div className="hidden sm:flex items-center gap-3">
               <Link href="/login?next=%2Fdiscover" className="inline-flex min-h-11 items-center justify-center px-4 rounded-pill border-[#F4A573]/35 text-[#1B3A47] hover:bg-[#F4A573]/15 font-bold text-xs bg-white shadow-warm-sm">Sign In</Link>
@@ -734,18 +740,17 @@ function DiscoverContent() {
           </div>
         )}
         <div className={contentWidth+" py-6"}>
-          <PageBanner scene="balloon" title="Explore open hackathons"
+          <DashboardHeading title="Explore open hackathons"
             subtitle="Find an event that fits your schedule. Track it to start planning with your team." />
         </div>
 
-        {/* Filters and Content */}
-        {PageContent}
+        <div className={styles.toolPage}>{PageContent}</div>
 
         {/* Footer */}
         <footer className="border-t border-[#F4A573]/20 py-8 mt-auto bg-white/70">
           <div className="max-w-7xl mx-auto px-4 flex items-center justify-between text-sm text-[#5C6B7A]">
             <div className="flex items-center gap-2">
-              <Logo size="sm" showText={true} />
+              <Logo size="sm" wordmark />
             </div>
           </div>
         </footer>

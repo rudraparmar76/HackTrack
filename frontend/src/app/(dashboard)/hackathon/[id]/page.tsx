@@ -623,7 +623,7 @@ export default function HackathonDetailPage() {
 
   return (
     <ProjectProvider key={hackathonId + account} workspace={hackathonId} members={team.length} refresh={fetchAll} open={openTool}>
-    <div className={`${styles.workspace} ${styles.eventWorkspace}`}>
+    <div className={`${styles.workspace} ${styles.toolPage}`}>
       <div className={styles.utility}>
         <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#405968] hover:underline">
           <ArrowLeft size={18} aria-hidden="true" />Dashboard

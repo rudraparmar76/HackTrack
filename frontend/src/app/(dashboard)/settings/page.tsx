@@ -8,12 +8,13 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { User, Globe, Eye, Lock, Link2 } from "lucide-react";
+import { Eye, Lock } from "lucide-react";
 import Link from "next/link";
 import { safeWebUrl } from "@/lib/urls";
 import { DashboardPage } from "@/components/dashboard-page";
 import { WorkspaceHeader } from "@/components/workspace-ui";
 import styles from "@/components/workspace.module.css";
+import layout from "@/components/dashboard-page.module.css";
 
 export default function SettingsPage() {
   const supabase = createClient();
@@ -22,6 +23,12 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!loading && window.location.hash === "#profile") {
+      document.getElementById("profile")?.focus();
+    }
+  }, [loading]);
 
   // Account fields
   const [name, setName] = useState("");
@@ -166,15 +173,15 @@ export default function SettingsPage() {
   };
 
   return (
-    <DashboardPage title="Settings" subtitle="Manage your account and choose what others can see."
+    <DashboardPage title="Settings" subtitle="Manage connections, profile visibility and sign-in details."
       action={<Link href="/profile" className={styles.secondary}><Eye size={17} />My Profile</Link>}>
       {loading ? <LoadingState label="Loading settings" /> : failed ?
         <div role="alert" className={styles.panel}>Couldn’t load your settings. <button className={styles.secondary} onClick={() => location.reload()}>Retry</button></div> :
         <div className={styles.overview}>
-          <ConnectedApps/>
-          <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleSaveProfile(); }}>
-            <WorkspaceHeader icon={Globe} title="Profile" subtitle="Choose a username, write a short introduction and add links." />
-            <div className={styles.split}>
+          <ConnectedApps />
+          <form id="profile" aria-label="Edit profile" tabIndex={-1} className={`${styles.panel} ${styles.form} scroll-mt-20`} onSubmit={e => { e.preventDefault(); void handleSaveProfile(); }}>
+            <WorkspaceHeader title="Profile" subtitle="Choose a username, write a short introduction and add links." />
+            <div className={layout.split}>
               <label>Display name<input className={styles.field} value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
               <label>Username
                 <input className={styles.field} required={isPublic} maxLength={30} autoCapitalize="none" value={username}
@@ -186,11 +193,11 @@ export default function SettingsPage() {
             <label>Bio<textarea className={styles.field} rows={3} maxLength={200} value={bio} onChange={e => setBio(e.target.value)} />
               <span className="text-right text-xs font-normal text-[#526672]">{bio.length} / 200</span>
             </label>
-            <h3 className="flex items-center gap-2 font-display"><Link2 size={18} />Social links</h3>
+            <h3 className="border-t border-[#eadfd2] pt-4">Social links</h3>
             {links.map(([label, value, change]) => (
               <label key={label}>{label}<input type="url" placeholder="https://…" className={styles.field} value={value} onChange={e => change(e.target.value)} /></label>
             ))}
-            <div className={`${styles.tile} flex gap-3 items-start`}>
+            <div className="flex items-start gap-3 rounded-[12px] bg-[#edf6f0] p-4">
               <input className="mt-1 size-5 shrink-0 accent-[#1b3a47]" type="checkbox" id="public" checked={isPublic} onChange={e => setIsPublic(e.target.checked)} />
               <label htmlFor="public" className="cursor-pointer">Make my profile public
                 <span className="text-sm font-normal text-[#526672]">{isPublic
@@ -201,7 +208,7 @@ export default function SettingsPage() {
             <button className={`${styles.primary} justify-self-start`} disabled={saving || ["invalid","taken","checking"].includes(usernameStatus)}>Save profile</button>
           </form>
           <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleSaveAccount(); }}>
-            <WorkspaceHeader icon={User} title="Account" subtitle="Your sign-in details." />
+            <WorkspaceHeader title="Account" subtitle="Your sign-in details." />
             <div className="flex items-center gap-3">
               <Avatar className="size-12"><AvatarImage src={safeWebUrl(avatarUrl)} alt="" referrerPolicy="no-referrer" />
                 <AvatarFallback>{(name || email).slice(0,1).toUpperCase()}</AvatarFallback>
@@ -210,7 +217,7 @@ export default function SettingsPage() {
             </div>
             <label>Full name<input className={styles.field} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label>
             <label>Avatar URL<input type="url" placeholder="https://…" className={styles.field} value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)} /></label>
-            <button className={styles.secondary} disabled={saving}>Save account</button>
+            <button className={styles.primary} disabled={saving}>Save account</button>
           </form>
         </div>}
     </DashboardPage>

@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { FileUp } from "lucide-react";
 import { importLabels, parseEventText, type Imported } from "@/lib/event-import";
 import styles from "./workspace.module.css";
 
@@ -43,9 +42,8 @@ export default function DocumentImport({
     }
   }
   return (
-    <details className={styles.panel}>
+    <details>
       <summary className="cursor-pointer font-bold">
-        <FileUp className="mr-2 inline" size={18} />
         Import a PDF, screenshot or email
       </summary>
       <fieldset disabled={!!status || disabled} className={styles.form + " mt-3 text-sm"}>

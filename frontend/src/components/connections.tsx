@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { CalendarDays, Github, Plug } from "lucide-react";
+import layout from "./dashboard-page.module.css";
 import Link from "next/link";
 import { authorize, connection, type Connections, type Provider } from "@/lib/connections";
 import styles from "./workspace.module.css";
@@ -63,11 +63,10 @@ export function ConnectedApps() {
   return (
     <section id="connections" tabIndex={-1} className={styles.panel + " space-y-4 scroll-mt-20 md:col-span-full"}>
       <h2 className="flex items-center gap-2 text-xl font-bold">
-        <Plug size={20} />
         Connected apps
       </h2>
       {data ? (
-        <div className={styles.split}>
+        <div className={layout.appList}>
           {(["github", "google"] as const).map((provider) => {
             const github = provider === "github",
               name = github ? "GitHub" : "Google Calendar",
@@ -76,10 +75,9 @@ export function ConnectedApps() {
             return (
               <section
                 key={provider}
-                className="min-w-0 space-y-3 rounded-2xl border border-[#e8dfd3] bg-[#fffbf5] p-4 text-sm"
+                className="min-w-0 space-y-3 text-sm"
               >
                 <h3 className="flex flex-wrap items-center gap-2 text-base">
-                  {github ? <Github size={18} /> : <CalendarDays size={18} />}
                   {name}
                   {connected && (
                     <span className="rounded-full bg-[#dcf3e4] px-2 py-1 text-xs font-bold text-[#225d43]">
@@ -89,8 +87,8 @@ export function ConnectedApps() {
                 </h3>
                 <p>
                   {github
-                    ? "For private repositories, grant access to the GitHub App first. Then open Overview → Set up project or Edit project → Import from GitHub → Private repositories."
-                    : "New hackathons and date edits sync to your HackTrack calendar within a few minutes. Only events you own sync automatically. Existing events stay unchanged until edited or synced manually."}
+                    ? "Grant access to selected repositories, then choose one in Progress to track commits or import it from project setup."
+                    : "Sync new events you own and changes to their dates. For existing events, use Calendar settings in Overview."}
                 </p>
                 {!github && connected && (
                   <label className="flex items-center gap-2 font-semibold">

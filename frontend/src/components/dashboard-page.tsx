@@ -1,25 +1,38 @@
-import { PageBanner, type Scene } from "@/components/page-banner";
+import { PageBanner, type Scene } from "./page-banner";
 import type { ReactNode } from "react";
 import styles from "./workspace.module.css";
+import layout from "./dashboard-page.module.css";
 
-export function DashboardPage({
-  title,
-  subtitle,
-  scene = "compass",
-  action,
-  children,
-}: {
+type HeaderProps = {
   title: string;
-  subtitle: ReactNode;
-  scene?: Scene;
+  subtitle?: ReactNode;
   action?: ReactNode;
-  children: ReactNode;
-}) {
+};
+
+export function DashboardHeading({ title, subtitle, action }: HeaderProps) {
   return (
-    <div className={`${styles.workspace} space-y-5 pb-8`}>
-      <PageBanner title={title} subtitle={subtitle} scene={scene}>
-        {action}
-      </PageBanner>
+    <header className={layout.header}>
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <div className={layout.subtitle}>{subtitle}</div>}
+      </div>
+      {action}
+    </header>
+  );
+}
+
+export function DashboardPage({ scene, children, ...header }: HeaderProps & { children: ReactNode; scene?: Scene }) {
+  if (scene) {
+    return (
+      <div className={`${styles.workspace} space-y-5 pb-8`}>
+        <PageBanner scene={scene} title={header.title} subtitle={header.subtitle}>{header.action}</PageBanner>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div className={`${styles.workspace} ${styles.toolPage} ${layout.page}`}>
+      <DashboardHeading {...header} />
       {children}
     </div>
   );

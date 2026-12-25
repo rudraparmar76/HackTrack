@@ -77,6 +77,10 @@ async function startFixture(withRadar = false,withMatching = false,withRoom = fa
     }
     const user = req.headers.get("authorization")?.slice(7);
     if (path === "/auth/v1/user") return Response.json({ id: user, email: "owner@example.test", email_confirmed_at:"2026-01-01" });
+    if (path.endsWith("/profiles") && url.searchParams.get("id") === "eq.fixture") {
+      return Response.json({id: "fixture", display_name: "Test Builder", username: "builder",
+        is_public: false, created_at: "2026-01-01", bio: "Building tools for students."});
+    }
     if (passport && path.endsWith("/profiles") && url.searchParams.get("is_public") === "eq.true") {
       const [profile] = await query("select id, username, is_public from profiles where username=$1 and is_public",url.searchParams.get("username").slice(3));
       return Response.json(profile || null);

@@ -5,11 +5,13 @@ import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { safeWebUrl } from "@/lib/urls";
-import { Bell, CheckCheck } from "lucide-react";
-import { PageBanner } from "@/components/page-banner";
+import { CheckCheck } from "lucide-react";
+import { DashboardPage } from "@/components/dashboard-page";
+import { EmptyPanel } from "@/components/workspace-ui";
+import styles from "@/components/workspace.module.css";
+import layout from "@/components/dashboard-page.module.css";
 
 interface Notification {
   id: string;
@@ -24,83 +26,107 @@ export default function NotificationsPage() {
   const supabase = createClient();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
+  const [revision, setRevision] = useState(0);
 
-  const fetchNotifications = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { data } = await supabase.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
-    setNotifications(data || []);
-    setLoading(false);
-  };
+  useEffect(() => {
+    let active = true;
+    async function loadInbox() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw Error();
+      const { data, error } = await supabase.from("notifications").select("*")
+        .eq("user_id", user.id).order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    }
 
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- State is populated after the asynchronous session and data requests.
-  useEffect(() => { fetchNotifications(); }, []);
+    loadInbox().then(items => {
+      if (!active) return;
+      setNotifications(items);
+      setFailed(false);
+    }).catch(() => {
+      if (active) setFailed(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [supabase, revision]);
 
   const markAllRead = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    await supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false);
-    window.dispatchEvent(new Event("hacktrack-notifications"));
-    fetchNotifications();
+    setSaving(true);
+    setNotice("");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw Error();
+      const { error } = await supabase.from("notifications").update({ read: true })
+        .eq("user_id", user.id).eq("read", false);
+      if (error) throw error;
+      window.dispatchEvent(new Event("hacktrack-notifications"));
+      setNotifications(items => items.map(item => ({ ...item, read: true })));
+      setRevision(value => value + 1);
+    } catch {
+      setNotice("Couldn’t mark notifications as read. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const unread = notifications.filter((n) => !n.read);
-
+  const unread = notifications.filter(n => !n.read);
+  const items = unreadOnly ? unread : notifications;
   return (
-    <div className="space-y-6">
-      <PageBanner title="Notifications" scene="mail" subtitle={loading ? "Checking your inbox…" : unread.length ? `${unread.length} unread ${unread.length===1?"notification":"notifications"}` : "All caught up!"}>
-        {unread.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={markAllRead}
-            className="gap-2 text-xs rounded-full border-[#F0D5BA] text-[#5C6B7A] hover:bg-[#FFF5EA] hover:text-[#1B3A47]"
-          >
-            <CheckCheck className="w-4 h-4 text-[#9DB67A]" /> Mark all read
-          </Button>
-        )}
-      </PageBanner>
-
-      {loading ? (
-        <LoadingState label="Loading notifications" />
-      ) : notifications.length === 0 ? (
-        <div className="text-center py-20 bg-white rounded-3xl border border-[#F0D5BA] p-8">
-          <div className="w-16 h-16 rounded-full bg-[#FFE8D6] flex items-center justify-center mx-auto mb-4 border border-[#F0D5BA]">
-            <Bell className="w-8 h-8 text-[#F4A573]" />
-          </div>
-          <h3 className="text-lg font-bold text-[#1B3A47] mb-1">No notifications yet</h3>
-          <p className="text-sm text-[#5C6B7A]">You&apos;re completely up to date. Take a breath and relax!</p>
+    <DashboardPage title="Notifications" subtitle="Event updates, reminders and new radar matches."
+      action={!loading && !failed && unread.length > 0 && (
+        <button className={styles.secondary} onClick={markAllRead} disabled={saving}>
+          <CheckCheck size={16} aria-hidden />{saving ? "Updating…" : "Mark all read"}
+        </button>
+      )}>
+      {notice && <p role="alert" className="text-sm text-[#96332b]">{notice}</p>}
+      {loading ? <LoadingState label="Loading notifications" /> : failed ? (
+        <div className={styles.panel} role="alert">Couldn’t load notifications.{" "}
+          <button onClick={() => { setLoading(true); setRevision(value => value + 1); }} className={layout.quietLink}>Retry</button>
         </div>
       ) : (
-        <div className="space-y-3">
-          {notifications.map((n) => (
-            <div key={n.id}
-              className={`ht-in rounded-2xl p-4 flex items-center gap-3 border transition-all ${
-                !n.read 
-                  ? "bg-white border-[#F4A573] shadow-sm" 
-                  : "bg-white/70 border-[#F0D5BA] opacity-80"
-              }`}
-            >
-              <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${!n.read ? "bg-[#F4A573]" : "bg-[#D5C2AF]"}`} />
-              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <p className={`text-sm ${!n.read ? "text-[#1B3A47] font-semibold" : "text-[#5C6B7A]"}`}>
-                  {n.message}
-                </p>
-                <p className="text-xs text-[#8C9BA8] mt-0.5">{formatDate(n.created_at)}</p>
-                {n.radar_url && safeWebUrl(n.radar_url) && <div className="flex flex-wrap gap-x-5 text-sm font-bold text-[#834119] underline">
-                  <a className="inline-flex min-h-11 items-center" href={safeWebUrl(n.radar_url)} target="_blank" rel="noopener noreferrer">Event website</a>
-                  <Link className="inline-flex min-h-11 items-center" href="/radar">View radar</Link>
-                </div>}
-                {n.hackathon_id && <Link className="inline-flex min-h-10 items-center text-sm font-bold text-[#834119] underline" href={"/hackathon/"+n.hackathon_id+(n.message.includes(" · Updated ")?"#event-changes":"")}>
-                  {n.message.includes(" · Updated ")?"Review changes":"Open event"}
-                </Link>}
-              </div>
-            </div>
-          ))}
-        </div>
+        <section className={layout.sheet} aria-label="Inbox">
+          <div role="group" aria-label="Filter notifications" className={layout.bar}>
+            <button aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>All ({notifications.length})</button>
+            <button aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Unread ({unread.length})</button>
+          </div>
+          {!items.length ? (
+            <EmptyPanel title={unreadOnly ? "All caught up" : "No notifications yet"}>
+              {unreadOnly ? "You have no unread notifications." : "Follow a tracked event or set up Opportunity Radar to receive updates."}
+            </EmptyPanel>
+          ) : <ul>
+            {items.map(n => {
+              const radar = safeWebUrl(n.radar_url);
+              const changed = n.message.includes(" · Updated ");
+              return (
+                <li key={n.id} className={layout.message} data-unread={!n.read}>
+                  <div className="min-w-0 flex-1">
+                    <p className={n.read ? "text-[#506672]" : "font-bold"}>
+                      {!n.read && <span className="mr-2 inline-block size-2 rounded-full bg-[#26725a]"><span className="sr-only">Unread </span></span>}
+                      {n.message}
+                    </p>
+                    <time dateTime={n.created_at} className={layout.muted}>{formatDate(n.created_at)}</time>
+                  </div>
+                  {(radar || n.hackathon_id) && <div className="flex flex-wrap gap-x-4">
+                    {radar && <>
+                      <a href={radar} target="_blank" rel="noopener noreferrer">Event website</a>
+                      <Link href="/radar">View radar</Link>
+                    </>}
+                    {n.hackathon_id && <Link href={"/hackathon/"+n.hackathon_id+(changed ? "#event-changes" : "")}>
+                      {changed ? "Review changes" : "Open event"}
+                    </Link>}
+                  </div>}
+                </li>
+              );
+            })}
+          </ul>}
+        </section>
       )}
-    </div>
+    </DashboardPage>
   );
 }

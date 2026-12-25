@@ -65,12 +65,17 @@ async def main():
             async def check_scene(name):
                 heading = page.get_by_role("heading", level=1).first
                 await heading.wait_for()
-                art = heading.locator("xpath=ancestor::header").locator('svg[aria-hidden="true"]').last
-                await art.wait_for()
-                assert await art.evaluate("el => getComputedStyle(el.parentElement).animationName === 'none'")
-                await page.emulate_media(reduced_motion="no-preference")
-                assert await art.evaluate("el => getComputedStyle(el.parentElement).animationName !== 'none'")
-                await page.emulate_media(reduced_motion="reduce")
+                if name in ("workspace", "discover"):
+                    search = page.get_by_role("search", name="Discover filters")
+                    await search.wait_for()
+                    assert await search.get_by_role("combobox").count() == 3
+                else:
+                    art = heading.locator("xpath=ancestor::header").locator('svg[aria-hidden="true"]').last
+                    await art.wait_for()
+                    assert await art.evaluate("el => getComputedStyle(el.parentElement).animationName === 'none'")
+                    await page.emulate_media(reduced_motion="no-preference")
+                    assert await art.evaluate("el => getComputedStyle(el.parentElement).animationName !== 'none'")
+                    await page.emulate_media(reduced_motion="reduce")
                 for width in (320, 390, 768, 1366):
                     await page.set_viewport_size({"width":width, "height":840})
                     await page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
@@ -184,6 +189,11 @@ async def main():
                 await page.screenshot(path=os.environ["HACKTRACK_SCREENSHOT"])
             await expand.click()
             await check_scene("workspace")
+            reset = page.get_by_role("button", name="Reset filters")
+            await reset.click()
+            await page.wait_for_url("**/discover")
+            await reset.wait_for(state="detached")
+            await cards.first.wait_for()
             for width in (768, 1024, 1280, 1440):
                 await page.set_viewport_size({"width": width, "height": 900})
                 assert await page.locator("#workspace-content").evaluate("el => el.scrollWidth <= el.clientWidth")

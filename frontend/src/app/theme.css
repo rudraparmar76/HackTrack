@@ -37,18 +37,6 @@ body:has(.ht-shell) {
   letter-spacing: -0.04em;
   color: #ac451e;
 }
-@media (max-width: 639px) {
-  .ht-filters :is(button, select) {
-    font-size: 13px;
-    padding-inline: 12px;
-    min-width: 0;
-  }
-  .ht-filters [role="combobox"] :is(span, div) {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
 .ht-nav {
   background: #fffdf9;
   border-color: #ebe2d6;

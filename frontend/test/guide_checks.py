@@ -104,6 +104,7 @@ def check_guide(page, origin, events, errors):
             page.get_by_role("button", name="New reminder").wait_for()
         if route == "settings":
             page.get_by_role("button", name="Save profile").wait_for()
+        page.locator("#workspace-content").evaluate("el => el.scrollTop = 0")
         for width in (320, 768, 1366):
             page.set_viewport_size({"width":width,"height":900})
             assert page.locator("#workspace-content").evaluate("el => el.scrollWidth <= el.clientWidth"), (route,width)
@@ -190,3 +191,73 @@ def check_guide(page, origin, events, errors):
     assert page.get_by_role("tab",name="Overview").get_attribute("aria-selected")=="true"
     assert len(events)==2 and not errors, errors
     print("Onboarding, both tracking paths, tour, workspace picker, suggestions, direct links, Help, mobile and history passed",flush=True)
+
+def check_pages(page, origin, notifications):
+    def widths(name):
+        for width in (320, 768, 1366):
+            page.set_viewport_size({"width":width,"height":900})
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+            assert page.locator("#workspace-content").evaluate("el => el.scrollWidth <= el.clientWidth"), (name,width)
+            if os.getenv("GUARDIAN_SCREENSHOTS"):
+                page.screenshot(path=os.path.join(os.environ["GUARDIAN_SCREENSHOTS"],f"{name}-{width}.png"),animations="disabled")
+
+    page.goto(origin+"/profile",timeout=90000)
+    page.get_by_role("heading",name="Test Builder").wait_for()
+    page.get_by_text("Private profile",exact=True).wait_for()
+    assert page.get_by_role("link",name="Campus Jam",exact=False).get_attribute("href")=="/hackathon/demo"
+    widths("profile")
+    page.get_by_role("link",name="Edit profile").click()
+    page.get_by_role("heading",name="Connected apps").wait_for()
+    page.get_by_label("Make my profile public").check()
+    assert page.get_by_label("Username",exact=True).is_visible()
+    page.get_by_label("Make my profile public").uncheck()
+
+    page.goto(origin+"/hackathon/new")
+    page.get_by_label("Hackathon URL").fill("https://example.org/hackathon")
+    page.get_by_role("button",name="Import details").click()
+    page.get_by_text("Details imported.",exact=False).wait_for()
+    assert page.get_by_label("Hackathon name",exact=True).input_value()=="Campus Jam"
+    page.locator("summary").filter(has_text="Team size and invitations").click()
+    assert page.get_by_label("Maximum",exact=True).input_value()=="4"
+    page.get_by_role("button",name="Add track").click()
+    page.get_by_label("Problem statement",exact=True).fill("Reduce food waste")
+    widths("track")
+    page.goto(origin+"/help")
+    page.get_by_label("Search help").fill("GitHub commits")
+    page.get_by_text("How do I track GitHub commits",exact=False).click()
+    assert page.get_by_role("link", name="Connected apps").get_attribute("href")=="/settings#connections"
+
+    page.goto(origin+"/reminders")
+    page.get_by_role("button",name="History (1)").click()
+    page.get_by_text("Finished task").wait_for()
+    page.get_by_role("button",name="Upcoming (0)").wait_for()
+    page.get_by_role("button",name="New reminder").click()
+    dialog=page.get_by_role("dialog")
+    dialog.get_by_role("combobox",name="Hackathon").select_option("river")
+    dialog.get_by_label("Message").fill("Review the demo")
+    dialog.get_by_label("Date and time",exact=False).fill("2099-05-04T09:30")
+    dialog.get_by_role("button",name="Schedule reminder").click()
+    page.get_by_text("Review the demo",exact=True).wait_for()
+    widths("scheduled")
+    notifications.append({"id":"test", "message":"New event date", "hackathon_id":"river", "read":False, "created_at":"2026-01-01"})
+    def inbox_unavailable(route):
+        if route.request.method == "GET":
+            return route.fulfill(status=400, json={"message":"Try again"}, headers={"Access-Control-Allow-Origin": origin})
+        return route.fallback()
+    page.route("**/rest/v1/notifications**", inbox_unavailable)
+    page.goto(origin+"/notifications")
+    retry = page.get_by_role("alert").get_by_role("button", name="Retry")
+    retry.wait_for()
+    page.unroute("**/rest/v1/notifications**", inbox_unavailable)
+    retry.click()
+    page.get_by_role("button",name="Unread (1)").click()
+    page.get_by_text("Unread New event date",exact=True).wait_for()
+    widths("notifications")
+    page.get_by_role("button",name="Mark all read").click()
+    page.get_by_text("All caught up",exact=True).wait_for()
+    page.get_by_role("button",name="All (1)").click()
+    page.get_by_text("New event date",exact=True).wait_for()
+    notifications.clear()
+    page.set_viewport_size({"width":390,"height":844})
+    page.goto(origin+"/hackathon/river")
+    print("Profile, visibility, link import, track fields, help, reminders and unread filters passed",flush=True)

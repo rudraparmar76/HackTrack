@@ -1,4 +1,4 @@
-"""Exercise Next.js on loopback with isolated test data. Run with the scraper test environment."""
+"""Exercise Next.js on loopback with isolated data. Set HACKTRACK_PAGES_ONLY=1 for a quick page regression run."""
 import json
 import os
 import shutil
@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
-from guide_checks import check_guide
+from guide_checks import check_guide, check_pages
 from workspace_checks import check_scroll, check_all_tabs, open_tool
 from automation_checks import check_automation
 from journey_checks import check_signup, check_submission
@@ -39,6 +39,11 @@ class AuthStub(BaseHTTPRequestHandler):
                                      "expires_in": 3600, "token_type": "bearer"}).encode())
 
     def do_GET(self):
+        if self.path.startswith("/rest/v1/hackathons?") and self.headers.get("Authorization") == "Bearer fixture":
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.end_headers()
+            return self.wfile.write(json.dumps([{"id":"demo","name":"Campus Jam","status":"building","platform":"Devfolio"}]).encode())
         if self.path != "/auth/v1/user" or self.headers.get("Authorization") != "Bearer fixture":
             return self.send_error(404)
         self.send_response(200)
@@ -87,6 +92,7 @@ def run():
             errors = []
             monitor = {"source": sample["source"], "following": False, "fields": 0, "history": []}
             notifications = []
+            reminders = [{"id":"past","sent":True,"message":"Finished task","type":"in-app","remind_at":"2026-01-01T10:00:00Z"}]
             events = []
             connected={"github":None,"google":False,"githubEnabled":True,"googleEnabled":True}
             private_queries=[]
@@ -111,6 +117,12 @@ def run():
                     return handler.fulfill(json=[{"ideas":[{"title":"Study buddy","tagline":"Flashcards for revision",
                         "tech_stack":["React"],"track":"Education","wow_factor":"Offline quiz",
                         "difficulty":"beginner","feasibility_hours":8}]}], headers=cors)
+                if path=="/rest/v1/reminders":
+                    if req.method=="POST":
+                        reminders.append({**req.post_data_json,"sent":False,"id":"new"})
+                    return handler.fulfill(json=reminders,headers=cors)
+                if path=="/api/scrape":
+                    return handler.fulfill(json={"scrape_success":True,"name":"Campus Jam","team_size":{"min":2,"max":4}},headers=cors)
                 if path=="/api/profile/me":
                     return handler.fulfill(json={"name":"Fixture"},headers=cors)
                 if path=="/api/connections":
@@ -183,6 +195,9 @@ def run():
                         monitor["following"] = False
                     return handler.fulfill(json=monitor, headers=cors)
                 if path == "/rest/v1/notifications":
+                    if req.method=="PATCH":
+                        for item in notifications:
+                            item["read"]=True
                     if req.method == "HEAD":
                         return handler.fulfill(status=200, headers={**cors,"Content-Range":"*/"+str(len(notifications))})
                     return handler.fulfill(json=notifications, headers=cors)
@@ -306,6 +321,12 @@ def run():
             assert page.get_by_role("textbox",name="Search hackathons").input_value()=="Coast Jam"
             assert not events
             print("Guest tracking returns through simulated sign-in to the chosen event search",flush=True)
+            if os.getenv("HACKTRACK_PAGES_ONLY") == "1":
+                events.append({"id":"river", "name":"River Jam", "status":"interested", "user_id":"fixture"})
+                check_pages(page, origin, notifications)
+                assert not errors, errors
+                browser.close()
+                return
             page.goto(origin+"/connect/github?code=wrong&state=wrong")
             page.get_by_text("Authorization was canceled",exact=False).wait_for()
             page.goto(origin+"/connect/github?setup_action=install&installation_id=42&code=unbound")
@@ -380,6 +401,8 @@ def run():
             page.close()
             page = check_signup(browser, origin, route, user, errors)
             check_guide(page,origin,events,errors)
+            check_pages(page,origin,notifications)
+            assert not errors,errors
             check_submission(page, origin, events, sample, errors)
             page.set_viewport_size({"width": 1366, "height": 900})
             page.goto(origin+"/hackathon/demo")
@@ -786,6 +809,8 @@ def run():
                 page.screenshot(path=os.environ["GUARDIAN_SCREENSHOTS"]+"/radar.png")
             page.set_viewport_size({"width":390,"height":844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if not page.get_by_label("Exclude keywords").is_visible():
+                page.locator("summary").filter(has_text="Dates and keywords").click()
             page.get_by_label("Exclude keywords").fill("CloudCamp")
             page.get_by_role("button", name="Preview matches").click()
             page.get_by_role("button", name="Matches (0)").wait_for()

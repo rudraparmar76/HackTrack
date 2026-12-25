@@ -10,7 +10,8 @@ import { DashboardPage } from "@/components/dashboard-page";
 import { WorkspaceHeader } from "@/components/workspace-ui";
 import DocumentImport from "@/components/document-import";
 import styles from "@/components/workspace.module.css";
-import { Link2, Calendar, FileText, Users, Plus, Trash2, Layers } from "lucide-react";
+import layout from "@/components/dashboard-page.module.css";
+import { Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 
@@ -208,9 +209,10 @@ export default function NewHackathonPage() {
   ] as const;
 
   return (
-    <DashboardPage scene="flight" title="Track New" subtitle="Import an event or start with just the hackathon name.">
-      <form className={`${styles.panel} ${styles.form}`} onSubmit={e => { e.preventDefault(); void handleScrape(); }}>
-        <WorkspaceHeader icon={Link2} title="Import from a link" subtitle="Paste the event page to fill in the details below." />
+    <DashboardPage title="Track New" subtitle="Import an event or start with just the hackathon name.">
+      <div className={layout.sheet}>
+      <form className={styles.form} onSubmit={e => { e.preventDefault(); void handleScrape(); }}>
+        <WorkspaceHeader title="Import from a link" />
         <div className="flex flex-wrap gap-3">
           <input aria-label="Hackathon URL" type="text" inputMode="url" autoComplete="url"
             onPaste={event => {
@@ -241,14 +243,15 @@ export default function NewHackathonPage() {
         }
         return count;
       }}/>
+      </div>
       <form onSubmit={e => { e.preventDefault(); void handleSave(); }}>
         <fieldset disabled={scraping || saving} className="min-w-0 space-y-5">
           <div className={styles.overview}>
             <div className="min-w-0 space-y-5">
               <section className={`${styles.panel} ${styles.form}`}>
-                <WorkspaceHeader icon={FileText} title="Event details" subtitle="These details appear on your dashboard." />
+                <WorkspaceHeader title="Event details" subtitle="Only the hackathon name is required." />
                 <label>Hackathon name<input className={styles.field} required value={name} onChange={e => setName(e.target.value)} placeholder="Enter the event name" /></label>
-                <div className={styles.split}>
+                <div className={layout.split}>
                   <label>Platform
                     <select className={styles.field} value={platform} onChange={e => setPlatform(e.target.value)}>
                       <option value="">Choose a platform</option>
@@ -263,7 +266,7 @@ export default function NewHackathonPage() {
                 </div>
                 <p className="text-sm text-[#526672]">Choose the stage you’ve already reached. Register and submit on the organizer’s site.</p>
                 <label>Description<textarea className={styles.field} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="What are you building?" /></label>
-                <div className={styles.split}>
+                <div className={layout.split}>
                   <label>Prize pool<input className={styles.field} value={prizePool} onChange={e => setPrizePool(e.target.value)} /></label>
                   <label>Banner URL<input className={styles.field} type="url" value={bannerUrl} onChange={e => setBannerUrl(e.target.value)} placeholder="https://…" /></label>
                 </div>
@@ -272,7 +275,7 @@ export default function NewHackathonPage() {
                 </div>}
               </section>
               <section className={`${styles.panel} ${styles.form}`}>
-                <WorkspaceHeader icon={Layers} title="Tracks" subtitle="Keep the challenges you’re considering in one place."
+                <WorkspaceHeader title="Tracks" subtitle="Keep the challenges you’re considering in one place."
                   action={<button type="button" className={styles.secondary} onClick={() => setProblemStatements([...problemStatements, { track: "", title: "" }])}><Plus size={16} />Add track</button>} />
                 {problemStatements.map((ps, i) => (
                   <div key={i} className="flex items-end gap-2">
@@ -288,21 +291,30 @@ export default function NewHackathonPage() {
                   </div>
                 ))}
               </section>
-              <section className={`${styles.panel} ${styles.form}`}>
-                <WorkspaceHeader icon={Users} title="Team" subtitle="Set your team size or invite people later." />
-                <div className={styles.split}>
+              <details className={styles.panel}>
+                <summary className={layout.disclosure}>
+                  <span>Team size and invitations{(teamMin || teamMax) && (
+                    <span className="block text-sm font-medium text-[#506672]">
+                      {teamMin && teamMax ? `${teamMin}–${teamMax} members` : teamMin ? "Minimum " + teamMin : "Maximum " + teamMax}
+                    </span>
+                  )}</span>
+                </summary>
+                <div className={styles.form + " mt-3"}>
+                <div className={layout.split}>
                   <label>Minimum<input className={styles.field} type="number" min={1} value={teamMin} onChange={e => setTeamMin(e.target.value)} /></label>
                   <label>Maximum<input className={styles.field} type="number" min={teamMin || 1} value={teamMax} onChange={e => setTeamMax(e.target.value)} /></label>
                 </div>
                 <label>Invite teammates<textarea rows={2} className={styles.field} value={inviteEmails} onChange={e => setInviteEmails(e.target.value)} placeholder="Email addresses" /></label>
                 <p className="text-sm text-[#526672]">Separate addresses with commas or new lines. Saving sends the invitations.</p>
-              </section>
+                </div>
+              </details>
             </div>
             <div className="min-w-0 space-y-5">
               <section className={`${styles.panel} ${styles.form}`}>
-                <WorkspaceHeader icon={Calendar} title="Key dates" subtitle="Use the organizer’s latest dates." />
+                <WorkspaceHeader title="Key dates" subtitle="Use the organizer’s latest dates." />
                 {dates.map(([label, value, change]) => <label key={label}>{label}<input type="date" className={styles.field} value={value} onChange={e => change(e.target.value)} /></label>)}
               </section>
+              {inviteEmails.trim() && <p className={layout.muted}>Saving this event will send the invitations listed under Team size and invitations.</p>}
               <div className="flex flex-wrap justify-end gap-3">
                 <Link className={styles.secondary} href="/dashboard">Cancel</Link>
                 <button className={styles.primary} disabled={saving || scraping}>{saving ? "Saving…" : "Track hackathon"}</button>

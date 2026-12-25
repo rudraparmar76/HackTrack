@@ -1,5 +1,6 @@
 "use client";
-import { PageBanner } from "@/components/page-banner";
+import { DashboardPage } from "@/components/dashboard-page";
+import layout from "@/components/dashboard-page.module.css";
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -155,6 +156,12 @@ export default function RadarPage() {
   const [limit, setLimit] = useState(8);
   const output = useRef<HTMLElement>(null);
   const editor = useRef<HTMLFieldSetElement>(null);
+  const advanced = useRef<HTMLDetailsElement>(null);
+  function revealExtra(next: Filters) {
+    if (advanced.current && (next.from || next.until || next.topics || next.exclude || next.dateField !== "start")) {
+      advanced.current.open = true;
+    }
+  }
   function show(data: SearchResult) {
     setFilters(data.filters);
     setResults(data.results);
@@ -212,6 +219,7 @@ export default function RadarPage() {
         const parsed = await request<Filters>("/parse", { text: example || text });
         setParsedText(example || text);
         change(parsed);
+        revealExtra(parsed);
         setNotice("Review the filters below. Add anything we missed before previewing.");
         requestAnimationFrame(() => editor.current?.scrollIntoView({ block: "nearest" }));
       } else {
@@ -277,9 +285,8 @@ export default function RadarPage() {
   const typed = text.trim() !== "" && text !== parsedText;
   if (busy === "loading") return <LoadingState label="Loading your radar" />;
   return (
-    <div className="mx-auto max-w-6xl space-y-5 text-[#1b3a47]">
-      <PageBanner title="Personal Opportunity Radar" scene="compass" subtitle="Find events that fit your team and get notified when new ones appear.">
-        {saved && (
+    <DashboardPage title="Personal Opportunity Radar" subtitle="Describe your ideal hackathon, preview matches and save alerts for new events."
+      action={saved && (
           <div className="flex flex-wrap items-center gap-3">
             <span className="rounded-full bg-[#def3e9] px-3 py-2 text-sm font-bold text-[#185b40]">
               Alerts on
@@ -288,8 +295,7 @@ export default function RadarPage() {
               {stopping ? "Cancel" : "Stop alerts"}
             </button>
           </div>
-        )}
-      </PageBanner>
+      )}>
       {stopping && (
         <div className={panel}>
           <p>
@@ -300,7 +306,8 @@ export default function RadarPage() {
           </button>
         </div>
       )}
-      <section className={panel}>
+      <div className={layout.sheet}>
+      <section className="space-y-3">
         <label className={label}>
           <span className="text-lg font-bold">What are you looking for?</span>
           <textarea
@@ -318,7 +325,7 @@ export default function RadarPage() {
             <button
               key={example}
               disabled={!!busy}
-              className="min-h-10 rounded-xl border border-[#e9d7c8] bg-[#fffaf5] px-3 text-left text-sm font-medium hover:bg-[#ffe8d6]"
+              className="min-h-10 rounded-[10px] bg-[#edf6f0] px-3 text-left text-sm font-medium text-[#225d43] hover:bg-[#dcefe3]"
               onClick={() => fill(example)}
             >
               {example}
@@ -340,7 +347,7 @@ export default function RadarPage() {
         )}
       </section>
       <form
-        className={panel}
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           void action("preview");
@@ -356,6 +363,7 @@ export default function RadarPage() {
                 disabled={!!busy}
                 onClick={() => {
                   show(saved);
+                  revealExtra(saved.filters);
                   fill("");
                 }}
               >
@@ -375,7 +383,7 @@ export default function RadarPage() {
             </button>
           </div>
         </div>
-        <fieldset ref={editor} className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3" disabled={!!busy}>
+        <fieldset ref={editor} className={layout.filters} disabled={!!busy}>
           {select("audience", "Eligibility", {
             any: "Any audience",
             student: "Student",
@@ -398,6 +406,10 @@ export default function RadarPage() {
             yes: "Support offered",
             no: "Explicitly unavailable",
           })}
+        </fieldset>
+        <details ref={advanced} open={Boolean(saved && (saved.filters.from || saved.filters.until || saved.filters.topics || saved.filters.exclude || saved.filters.dateField !== "start"))}>
+          <summary className={layout.disclosure + " border-t border-[#eadfd2]"}>Dates and keywords</summary>
+          <fieldset disabled={!!busy} className={layout.filters}>
           {select("dateField", "Date to check", {
             start: "Event start",
             registration: "Registration deadline",
@@ -406,11 +418,9 @@ export default function RadarPage() {
           {input("until", "Through", "", "date")}
           {input("topics", "Any of these topics", "AI, climate, fintech")}
           {input("exclude", "Exclude keywords", "Web3, blockchain")}
-        </fieldset>
-        <p className={hint}>
-          Separate places and keywords with commas. Dates are inclusive in UTC. Check the organizer’s full
-          eligibility rules and venue before applying.
-        </p>
+          </fieldset>
+          <p className={hint + " mt-3"}>Separate keywords with commas. Dates include both endpoints in UTC.</p>
+        </details>
         <div className="flex flex-wrap items-center gap-3">
           <button disabled={!!busy || typed} type="submit" className={styles.secondary}>
             <Search size={17} aria-hidden />
@@ -446,6 +456,7 @@ export default function RadarPage() {
           . Events with missing required details stay silent.
         </p>
       </form>
+      </div>
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
           {error}{" "}
@@ -475,7 +486,7 @@ export default function RadarPage() {
           aria-label="Radar results"
           className="scroll-mt-24 space-y-4 rounded-2xl"
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={layout.bar + " border-b border-[#eadfd2]"}>
             {[false, true].map((mode) => (
               <button
                 key={String(mode)}
@@ -485,7 +496,6 @@ export default function RadarPage() {
                   setReview(mode);
                   setLimit(8);
                 }}
-                className={review === mode ? styles.primary : styles.secondary}
               >
                 {mode ? "Needs verification" : "Matches"} ({mode ? uncertain : count})
               </button>
@@ -510,6 +520,6 @@ export default function RadarPage() {
           )}
         </section>
       )}
-    </div>
+    </DashboardPage>
   );
 }
