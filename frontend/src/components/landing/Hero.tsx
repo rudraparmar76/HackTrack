@@ -24,8 +24,8 @@ export default function Hero({ watchDemo }: { watchDemo: () => void }) {
               </em>
             </h1>
             <p className={s.lead}>
-              Find the right event, test your idea against the judging criteria, and catch submission mistakes
-              while there’s still time to fix them.
+              Find your next hackathon, sync deadlines with Google Calendar and turn GitHub commits into
+              daily AI progress reports.
             </p>
             <div className={s.buttons}>
               <Link href="/login?mode=signup" className={s.primary}>

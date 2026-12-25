@@ -1,13 +1,12 @@
-import { ArrowRight, Bot, CalendarDays, ChevronDown, CirclePlay, Flag, Github, Lightbulb, Radar, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Bot, ChevronDown, CirclePlay, Flag, Lightbulb, Radar, Sparkles } from "lucide-react";
 import { tools } from "@/lib/feature-guide";
 import { scenes } from "../walkthrough-timing";
 import s from "./home.module.css";
 
 const subjects = {
   ...tools,
-  calendar: { title: "Google Calendar sync", icon: CalendarDays },
   copilot: { title: "AI Hackathon Copilot", icon: Bot },
-  github: { title: "GitHub & AI progress", icon: Github },
 };
 type Preview = { key: keyof typeof subjects; copy: string } & (
   | { time: number }
@@ -34,9 +33,9 @@ const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
         copy: "See what changed when an organizer edits a deadline, prize or rule.",
       },
       {
-        key: "calendar",
-        time: scenes.calendar,
-        copy: "Connect Google Calendar and keep it in sync when you edit event dates.",
+        key: "track",
+        time: scenes.importBrief,
+        copy: "Import a link, PDF, screenshot or organizer message. Review the dates before saving.",
       },
     ],
   },
@@ -76,9 +75,9 @@ const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
     icon: Flag,
     items: [
       {
-        key: "github",
-        time: scenes.github,
-        copy: "Review daily commit summaries, suggested completions and remaining work.",
+        key: "project",
+        example: "Maya adds a study map and opening hours to her project brief. She reviews the suggested tasks, checklist and pitch before adding them to her workspace.",
+        copy: "Turn one project brief into tasks, a checklist and a pitch draft.",
       },
       {
         key: "war-room",
@@ -98,15 +97,17 @@ const stages: { title: string; icon: typeof Flag; items: Preview[] }[] = [
       {
         key: "passport",
         time: scenes.passport,
-        copy: "Share a case study with your contribution, project evidence and teammate endorsements.",
+        copy: "Start with a draft, add your contribution and share a case study with teammate endorsements.",
       },
     ],
   },
 ];
 
 export default function Features({ preview }: { preview: (time: number) => void }) {
+  const [expanded, setExpanded] = useState<string[]>([]);
+
   return (
-    <section id="features" className={s.catalog} aria-labelledby="catalog-title">
+    <section id="feature-guide" className={s.catalog} aria-labelledby="catalog-title">
       <div className={s.wrap}>
         <p className={s.eyebrow}>
           <Sparkles size={18} aria-hidden />
@@ -118,11 +119,23 @@ export default function Features({ preview }: { preview: (time: number) => void 
         <p className={s.copy}>Choose a tool to watch the demo or open an example.</p>
         <div className={s.collections}>
           {stages.map(({ title, icon: Icon, items }, index) => (
-            <section key={title} className={s.collection}>
+            <section key={title} className={s.collection} data-expanded={expanded.includes(title)}>
               <div className={s.cardHead}>
                 <div>
                   <small>0{index + 1}</small>
-                  <h3>{title}</h3>
+                  <h3>
+                    <span>{title}</span>
+                    <button
+                      type="button"
+                      aria-expanded={expanded.includes(title)}
+                      onClick={() => setExpanded((open) =>
+                        open.includes(title) ? open.filter((name) => name !== title) : [...open, title]
+                      )}
+                    >
+                      {title}
+                      <ChevronDown size={21} aria-hidden />
+                    </button>
+                  </h3>
                 </div>
                 <Icon aria-hidden size={46} strokeWidth={1.7} />
               </div>

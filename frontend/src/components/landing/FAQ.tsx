@@ -8,7 +8,15 @@ const faqs = [
   ],
   [
     "Can I track an event that isn’t in Discover?",
-    "Yes. Choose Track New and paste the organizer’s link. Review the imported dates and rules, or fill them in yourself if the site can’t be read.",
+    "Yes. In Track New, paste an event link or organizer message, or import a PDF or screenshot. Review the extracted dates and rules before saving.",
+  ],
+  [
+    "Can I use a private GitHub repository?",
+    "Yes. Connect GitHub in Settings, grant the GitHub App access to the repository, then choose it in Progress. AI analysis is optional. When enabled, it sends filtered commit subjects and open task titles to Groq. Source files, diffs and commit bodies stay out of the report request.",
+  ],
+  [
+    "Which deadlines sync to Google Calendar?",
+    "Connect Google Calendar in Settings. New hackathons you own and edits to their dates sync automatically. For an older event, use Sync to Google Calendar in its workspace. You can pause automatic sync in Settings.",
   ],
   [
     "How do I find teammates?",

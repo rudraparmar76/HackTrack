@@ -247,18 +247,50 @@ async def main():
             await page.get_by_text("Hackathon Mindfulness", exact=True).wait_for()
             await page.locator("#about summary").click()
             await page.get_by_text("Hackathon Mindfulness", exact=True).wait_for(state="detached")
+            showcase = page.locator("#features")
+            tabs = showcase.get_by_role("tab")
+            assert await tabs.count() == 4
+            assert await showcase.get_by_role("tabpanel").count() == 1
+            assert await tabs.first.get_attribute("aria-selected") == "true"
+            await showcase.get_by_role("button", name="See AI analysis").click()
+            assert await tabs.nth(1).evaluate("el=>document.activeElement===el")
+            await showcase.get_by_role("button", name="Mark sample task done").click()
+            await showcase.get_by_text("Done · Remove duplicate pins", exact=True).wait_for()
+            await showcase.get_by_role("button", name="Reset example").click()
+            await tabs.nth(1).press("ArrowRight")
+            await showcase.get_by_role("button", name="Try a 5 PM deadline").click()
+            await showcase.get_by_text("Synced", exact=True).wait_for()
+            await showcase.get_by_role("button", name="Reset example").click()
+            await tabs.nth(2).press("Home")
+            await tabs.first.press("ArrowLeft")
+            assert await tabs.last.get_attribute("aria-selected") == "true"
             await page.get_by_role("button", name="Try trimming 30 seconds").click()
             await page.get_by_text("0 blockers", exact=True).wait_for()
             await page.get_by_role("button", name="Reset example").click()
             await page.get_by_text("1 blocker", exact=True).wait_for()
             assert await page.get_by_role("link", name="Check my submission").get_attribute("href") == "/check"
-            previews = page.locator('#main-content a[href="#walkthrough"][aria-label^="Watch "]')
-            examples = page.locator("#features details")
-            assert await examples.count() == 2
+            assert await page.locator("#walkthrough video").get_attribute("src") is None
+            for i, seconds in enumerate([50.24, 55.97, 19.2]):
+                await tabs.nth(i).click()
+                await showcase.get_by_role("link", name="Watch ", exact=False).click()
+                await page.wait_for_function("""n => {
+                    const v = document.querySelector('#walkthrough video')
+                    return !v.paused && !v.seeking && v.currentTime >= n && v.currentTime < n+3
+                }""", arg=seconds)
+            previews = page.locator('#feature-guide a[href="#walkthrough"][aria-label^="Watch "]')
+            groups = page.locator("#feature-guide").get_by_role("button", expanded=False)
+            assert await groups.count() == 3
+            assert not await previews.first.is_visible()
+            for group in await page.locator("#feature-guide").get_by_role("button").all():
+                await group.press("Enter")
+                assert await group.get_attribute("aria-expanded") == "true"
+            assert await previews.first.is_visible()
+            examples = page.locator("#feature-guide details")
+            assert await examples.count() == 3
             for example in await examples.all():
                 await example.locator("summary").click()
                 assert await example.locator("p").is_visible()
-            times = [12.47, 19.2, 26.1, 32.74, 36.1, 39.5, 44.74, 50.24, 68.6, 72.15, 75.1, 87.34]
+            times = [12.47, 15.52, 26.1, 32.74, 36.1, 39.5, 44.74, 68.6, 72.15, 75.1, 87.34]
             assert await previews.count() == len(times)
             for link, seconds in zip(await previews.all(), times):
                 await link.click()

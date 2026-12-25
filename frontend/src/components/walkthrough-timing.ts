@@ -2,6 +2,7 @@
 export const scenes = {
   intro: 0,
   radar: 12.47,
+  importBrief: 15.52,
   calendar: 19.2,
   ideas: 26.1,
   scope: 32.74,
@@ -9,6 +10,7 @@ export const scenes = {
   teammates: 39.5,
   copilot: 44.74,
   github: 50.24,
+  analysis: 55.97,
   warRoom: 68.6,
   pitch: 72.15,
   guardian: 75.1,

@@ -5,7 +5,7 @@ import { useRef } from "react";
 import type { DemoHandle } from "@/components/demo-player";
 import Hero from "@/components/landing/Hero";
 import Walkthrough from "@/components/landing/Walkthrough";
-import GuardianPreview from "@/components/landing/GuardianPreview";
+import WorkspacePreview from "@/components/landing/WorkspacePreview";
 import styles from "@/components/landing/home.module.css";
 import Features from "@/components/landing/Features";
 import About from "@/components/landing/About";
@@ -28,7 +28,7 @@ export default function LandingPage() {
             name: "HackTrack",
             url: "https://www.hack-track.tech/",
             description:
-              "Find hackathons, match with teammates, test a project idea and check your submission against the organizer’s rules.",
+              "Find hackathons, sync deadlines with Google Calendar, review GitHub commits with AI and check your submission before the deadline.",
             applicationCategory: "DeveloperApplication",
             operatingSystem: "Web",
             offers: { "@type": "Offer", price: "0" },
@@ -41,7 +41,7 @@ export default function LandingPage() {
       <Navbar watchDemo={watchDemo} />
       <main id="main-content" tabIndex={-1}>
         <Hero watchDemo={watchDemo} />
-        <GuardianPreview />
+        <WorkspacePreview preview={(time) => demo.current?.play(time)} />
         <Features preview={(time) => demo.current?.play(time)} />
         <Walkthrough player={demo} />
         <FAQ />
