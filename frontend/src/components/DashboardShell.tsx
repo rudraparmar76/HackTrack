@@ -51,7 +51,7 @@ export default function DashboardShell({
       {/* Mobile Topbar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b z-40 flex items-center justify-between px-4 bg-[#fffaf1]/95 backdrop-blur-md border-[#F4A573]/25 shadow-warm-sm">
         <div className="flex items-center gap-2.5">
-          <Logo size="sm" />
+          <Logo size="sm" wordmark />
         </div>
         <Dialog open={sidebarOpen} onOpenChange={setSidebarOpen}>
           <DialogTrigger asChild>

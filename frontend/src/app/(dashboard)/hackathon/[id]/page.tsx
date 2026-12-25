@@ -290,6 +290,9 @@ export default function HackathonDetailPage() {
       const target = (section && document.getElementById(section)) ||
         document.querySelector<HTMLElement>('#event-tools [role="tabpanel"][data-state="active"]');
       if (!target) return;
+      for (let node: HTMLElement | null = target; node; node = node.parentElement) {
+        if (node instanceof HTMLDetailsElement) node.open = true;
+      }
       target.setAttribute("tabindex","-1");
       target.focus({preventScroll:true});
       const main = target.closest<HTMLElement>("#workspace-content");

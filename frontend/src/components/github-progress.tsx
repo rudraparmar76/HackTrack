@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GitCommitHorizontal } from "lucide-react";
 import { connection } from "@/lib/connections";
 import GithubImport from "./github-import";
 import { ProgressAnalysis, type Analysis, type BoardProps } from "./progress-analysis";
 import styles from "./workspace.module.css";
 
-type Summary =
+export type ActivitySummary =
   | { linked: false }
   | {
       linked: true;
@@ -18,7 +18,20 @@ type Summary =
     };
 
 export function GithubProgress({ workspace, tasks, complete }: { workspace: string } & BoardProps) {
-  const [summary, setSummary] = useState<Summary>();
+  const [summary, setSummary] = useState<ActivitySummary>();
+  const analysis = useRef<HTMLDivElement>(null);
+  const linked = summary?.linked;
+  useEffect(() => {
+    // Only follow the deep link if the user hasn't moved on while GitHub was loading.
+    if (linked === undefined) return;
+    const focus = document.activeElement;
+    if (linked && analysis.current === focus) {
+      analysis.current?.scrollIntoView({ block: "start" });
+    } else if (!linked && (focus?.id === "github-activity" || analysis.current === focus)) {
+      const picker = document.querySelector<HTMLDetailsElement>("#repository-picker");
+      if (picker) picker.open = true;
+    }
+  }, [linked]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -26,7 +39,7 @@ export function GithubProgress({ workspace, tasks, complete }: { workspace: stri
     let stale = false;
     const load = async () => {
       try {
-        const result = await connection<Summary>({
+        const result = await connection<ActivitySummary>({
           operation: "activity",
           provider: "github",
           eventId: workspace,
@@ -62,7 +75,12 @@ export function GithubProgress({ workspace, tasks, complete }: { workspace: stri
     }
   }
   return (
-    <section className={styles.panel + " space-y-3 text-sm"} aria-label="GitHub activity">
+    <section id="github-activity" className={styles.panel + " space-y-3 text-sm"} aria-label="GitHub activity"
+      onFocus={event => {
+        if (linked !== false || !["github-activity", "progress-analysis"].includes(event.target.id)) return;
+        const picker = event.currentTarget.querySelector<HTMLDetailsElement>("#repository-picker");
+        if (picker) picker.open = true;
+      }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <GitCommitHorizontal aria-hidden />
@@ -137,6 +155,10 @@ export function GithubProgress({ workspace, tasks, complete }: { workspace: stri
               Stop tracking
             </button>
           </div>
+        </>
+      )}
+      <div id="progress-analysis" ref={analysis} className="scroll-mt-20">
+        {summary?.linked ? (
           <ProgressAnalysis
             key={summary.name + summary.analysis?.generated}
             analysis={summary.analysis}
@@ -147,8 +169,10 @@ export function GithubProgress({ workspace, tasks, complete }: { workspace: stri
             complete={complete}
             toggle={(enabled) => change("analysis", enabled)}
           />
-        </>
-      )}
+        ) : summary ? (
+          <p>Choose a repository below to start tracking commits. You can then opt in to private AI progress analysis.</p>
+        ) : null}
+      </div>
       {notice && <p role="status">{notice}</p>}
       <GithubImport key={revision} workspace={workspace} onTrack={() => setRevision((r) => r + 1)} />
     </section>

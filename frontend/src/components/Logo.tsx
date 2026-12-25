@@ -13,10 +13,12 @@ type LogoSize = keyof typeof sizes;
 export default function Logo({
   size = "md",
   showText = true,
+  wordmark = false,
   className = "",
 }: {
   size?: LogoSize;
   showText?: boolean;
+  wordmark?: boolean;
   className?: string;
 }) {
   const s = sizes[size];
@@ -27,7 +29,7 @@ export default function Logo({
       style={{ gap: s.gap }}
     >
       {/* Warm Headspace Mascot Symbol */}
-      <svg
+      {!wordmark && <svg
         width={s.icon}
         height={s.icon}
         viewBox="0 0 40 40"
@@ -60,7 +62,7 @@ export default function Logo({
           strokeWidth="2"
           strokeLinecap="round"
         />
-      </svg>
+      </svg>}
 
       {/* Text logo */}
       {showText && (
@@ -72,7 +74,7 @@ export default function Logo({
           }}
         >
           <span style={{ color: "#1B3A47" }}>Hack</span>
-          <span style={{ color: "#F4A573" }}>Track</span>
+          <span style={{ color: wordmark ? "#ac451e" : "#F4A573" }}>Track</span>
         </span>
       )}
     </span>

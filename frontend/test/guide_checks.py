@@ -12,6 +12,7 @@ def check_guide(page, origin, events, errors):
     page.goto(origin+"/dashboard",timeout=80000)
     page.get_by_text("Track your first hackathon",exact=True).wait_for()
     assert not page.get_by_label("Search tracked hackathons").count()
+    assert page.get_by_role("link", name="Connected apps").get_attribute("href")=="/settings#connections"
     shot("start-mobile")
     page.get_by_role("button",name="Quick tour",exact=True).click()
     page.get_by_text("Step 1 of 3").wait_for()
@@ -117,8 +118,33 @@ def check_guide(page, origin, events, errors):
     page.get_by_role("button",name="Track Coast Jam").click()
     page.wait_for_url("**/hackathon/coast")
     page.get_by_role("heading",name="Coast Jam",exact=True).wait_for()
+    tools = page.get_by_role("region", name="Project tools")
+    for key, label, target in [
+        ("github", "GitHub", "github-activity"),
+        ("calendar", "Google Calendar", "event-calendar"),
+        ("copilot", "Copilot", "event-copilot"),
+        ("analysis", "AI progress", "progress-analysis"),
+    ]:
+        page.goto(origin+"/dashboard")
+        tools.get_by_label("Project workspace").select_option("coast")
+        tools.get_by_role("button", name=label, exact=True).click()
+        page.wait_for_function("!document.querySelector('[aria-labelledby=project-tools]').innerText.includes('Checking connection')")
+        link=tools.locator('a[href="/hackathon/coast?tool='+key+'"]')
+        link.click()
+        page.wait_for_url("**/coast?tool="+key)
+        page.wait_for_function("id=>document.activeElement.id===id", arg=target)
+        if key=="calendar":
+            page.get_by_text("No dates to sync yet.",exact=False).wait_for()
+            page.get_by_role("button",name="Clear synced dates for this event").wait_for()
+        if key=="github":
+            page.get_by_role("button", name="Browse my repositories").wait_for()
+        if key=="copilot":
+            page.get_by_label("Ask AI Copilot").wait_for()
+    print("Workspace selection and all four dashboard shortcuts passed", flush=True)
     page.goto(origin+"/dashboard")
     guide.click()
+    dialog.get_by_role("button", name="Automate", exact=True).click()
+    assert dialog.get_by_role("link",name="Connected apps",exact=False).get_attribute("href")=="/settings#connections"
     dialog.get_by_role("combobox",name="Workspace").select_option("coast")
     search.fill("pitch")
     dialog.get_by_role("link",name="AI Judge",exact=False).click()

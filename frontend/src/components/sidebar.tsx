@@ -112,7 +112,7 @@ export function Sidebar({ setIsOpen, collapsed = false, onToggle }: SidebarProps
       <nav aria-label="Workspace" className={`ht-nav flex h-full ${collapsed ? "w-[76px]" : "w-60"} flex-col overflow-y-auto overflow-x-hidden bg-[#FFFDFB] border-r border-[#F4A573]/25 py-4 motion-safe:transition-[width] duration-200`}>
         {/* Top Logo Section */}
         <div className={`pb-4 mb-5 border-b border-[#F4A573]/20 flex items-center ${collapsed ? "justify-center" : "pl-5 pr-3 justify-between"}`}>
-          {!collapsed && <Link href="/" aria-label="HackTrack home"><Logo size="md" /></Link>}
+          {!collapsed && <Link href="/" aria-label="HackTrack home"><Logo size="md" wordmark /></Link>}
           {onToggle && (
             <button type="button" aria-label={toggleLabel} title={toggleLabel}
               aria-expanded={!collapsed} aria-controls="desktop-navigation"

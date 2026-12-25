@@ -10,6 +10,11 @@ import {
   FileText,
   FolderPlus,
   Gauge,
+  CalendarDays,
+  Github,
+  MessageSquare,
+  ListTodo,
+  Plug,
   Inbox,
   Lightbulb,
   ListChecks,
@@ -26,7 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export const groups = ["Find events", "Plan", "Team up", "Submit", "Share & manage"] as const;
+export const groups = ["Find events", "Plan", "Team up", "Submit", "Share & manage", "Automate"] as const;
 export type Tool = {
   title: string;
   detail: string;
@@ -50,10 +55,10 @@ export const tools = {
   track: {
     group: 0,
     title: "Track New",
-    detail: "Paste an organizer link or enter an event name to start a workspace.",
+    detail: "Import an event link, PDF, screenshot or organizer message, or enter the name yourself.",
     path: "/hackathon/new",
     icon: FolderPlus,
-    keywords: "import add url manual",
+    keywords: "import add url manual email image",
   },
   radar: {
     group: 0,
@@ -111,7 +116,7 @@ export const tools = {
     tab: "overview",
     section: "project-brief",
     icon: FileText,
-    keywords: "automation autofill brief stack project plan",
+    keywords: "automation autofill brief stack project plan pitch passport drafts",
   },
   teammates: {
     group: 2,
@@ -136,6 +141,60 @@ export const tools = {
     tab: "progress",
     icon: PanelsTopLeft,
     keywords: "kanban track tasks sprint",
+  },
+  github: {
+    group: 5,
+    title: "GitHub activity",
+    detail: "Choose a public or private repository and check seven days of commits.",
+    tab: "progress",
+    section: "github-activity",
+    keywords: "connect repo tracking integration",
+    icon: Github,
+  },
+  analysis: {
+    group: 5,
+    title: "AI progress analysis",
+    detail: "Get private daily summaries from GitHub commits and review suggested task completions.",
+    tab: "progress",
+    section: "progress-analysis",
+    keywords: "summary report done remaining work",
+    icon: ListTodo,
+  },
+  calendar: {
+    group: 5,
+    title: "Google Calendar sync",
+    detail: "Sync saved dates, download a calendar or manage your subscription.",
+    tab: "overview",
+    section: "event-calendar",
+    keywords: "automatic dates deadlines ics",
+    icon: CalendarDays,
+  },
+  copilot: {
+    group: 5,
+    title: "AI Hackathon Copilot",
+    detail: "Ask what to prioritize based on your stage and submission readiness.",
+    tab: "overview",
+    section: "event-copilot",
+    keywords: "chat question plan",
+    icon: MessageSquare,
+  },
+  automation: {
+    group: 5,
+    title: "Automatic reminders",
+    detail: "Review readiness and manage scheduled reminders for events you own.",
+    tab: "overview",
+    section: "event-automation",
+    keywords: "alerts email",
+    icon: AlarmClock,
+  },
+  connections: {
+    group: 5,
+    title: "Connected apps",
+    detail: "Connect GitHub or Google Calendar and manage automatic sync.",
+    path: "/settings",
+    section: "connections",
+    keywords: "integration private repository access",
+    icon: Plug,
   },
   notes: {
     group: 2,

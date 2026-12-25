@@ -20,8 +20,6 @@ import { daysUntil, getStatusColor, formatDate } from "@/lib/utils";
 import CountdownTimer from "@/components/countdown-timer";
 import {
   Trophy,
-  Zap,
-  CheckCircle,
   Search,
   Plus,
   Users,
@@ -32,8 +30,7 @@ import {
   Share2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { PageBanner } from "@/components/page-banner";
-import Mascot from "@/components/landing/Mascot";
+import ProjectTools from "@/components/project-tools";
 
 interface Hackathon {
   id: string;
@@ -59,12 +56,9 @@ interface Hackathon {
   team_members?: { id: string; name: string }[];
 }
 
-const statCards = [
-  { label: "Tracked", icon: CheckCircle, key: "total", bg: "bg-[#9DB67A]/20" },
-  { label: "Active Sprints", icon: Zap, key: "active", bg: "bg-[#F4A573]/20" },
-  { label: "Participated", icon: Users, key: "participated", bg: "bg-[#B0A5D1]/25" },
-  { label: "Wins & Podiums", icon: Trophy, key: "wins", bg: "bg-[#F5867B]/20" },
-];
+const metrics = [
+  ["total", "Tracked"], ["active", "Active"], ["participated", "Participated"], ["wins", "Wins"],
+] as const;
 
 const DASHBOARD_PARTICIPATED_STATUSES = new Set(["submitted", "won", "completed", "finished", "closed", "archived", "lost", "withdrew"]);
 
@@ -98,7 +92,7 @@ function TrackedEvent({ event }: { event: Hackathon }) {
     <Link href={`/hackathon/${event.id}`} aria-labelledby={`tracked-${event.id}`}
       className="ht-event group flex min-w-0 flex-col gap-4 rounded-[20px] border border-[#ebdaca] bg-white p-5 shadow-[0_3px_10px_rgba(80,48,22,0.045)] transition-[box-shadow,border-color] hover:border-[#dda67e] hover:shadow-warm">
       <div className="flex items-center gap-3">
-        <EventMark url={event.banner_url} name={event.name} />
+        <EventMark url={event.banner_url} name={event.name} hideFallback />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold capitalize text-[#475f6b]">{event.platform || "Hackathon"}</p>
           {event.is_shared && <p className="text-xs text-[#624e87]">Shared with you</p>}
@@ -347,7 +341,20 @@ export default function DashboardPage() {
         );
       })()}
 
-      <PageBanner title="Dashboard" subtitle="Your hackathons, deadlines and team progress.">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Dashboard</h1>
+          {hackathons.length > 0 && (
+            <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#526672]">
+              {metrics.map(([key, label]) => (
+                <div key={key} className="flex flex-row-reverse items-baseline gap-1">
+                  <dt>{label}</dt>
+                  <dd className="font-extrabold tabular-nums text-[#193b49]">{stats[key]}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {!loading && !failed && <FeatureGuide events={hackathons} account={account} />}
           {profileUsername && hackathons.length>0 && (
@@ -360,26 +367,16 @@ export default function DashboardPage() {
             <Plus size={17} />Track new
           </Link>}
         </div>
-      </PageBanner>
+      </header>
 
       {loading ? <LoadingState label="Loading your dashboard" /> : failed ? (
         <div role="alert" className="rounded-2xl bg-white p-6">
           Couldn’t load your events. <button className="min-h-11 font-bold underline" onClick={()=>{setLoading(true);setFailed(false);void fetchHackathons()}}>Try again</button>
         </div>
       ) : !hackathons.length ? <FirstVisit /> : <>
-      <dl className="ht-stats grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {statCards.map(stat => (
-          <div key={stat.key} className="relative rounded-2xl border border-[#ebdaca] bg-white px-3 py-3 sm:py-4 sm:pl-[4.5rem]">
-            <dt className="text-[13px] font-semibold text-[#526672]">
-              <span className={`absolute right-3 top-3 hidden size-10 place-items-center rounded-xl sm:left-4 sm:top-1/2 sm:grid sm:-translate-y-1/2 ${stat.bg}`}>
-                <stat.icon size={19} className="text-[#314d55]" aria-hidden="true" />
-              </span>
-              {stat.label}
-            </dt>
-            <dd className="text-2xl font-bold tabular-nums">{loading ? "\u2014" : stats[stat.key as keyof typeof stats]}</dd>
-          </div>
-        ))}
-      </dl>
+      <ProjectTools events={[...hackathons].sort((a,b) =>
+        Number(isDashboardParticipatedHackathon(a)) - Number(isDashboardParticipatedHackathon(b))
+      )} />
 
       <section aria-labelledby="tracked-title">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -425,7 +422,6 @@ export default function DashboardPage() {
 
         {filtered.length === 0 ? (
           <div className="text-center flex flex-col items-center justify-center my-8 bg-white/70 rounded-[20px] p-6 sm:p-10 border border-[#F4A573]/25 shadow-warm-sm">
-            <Mascot size={110} mood="calm" showSpeechBubble={false} className="mb-4" />
             <h3 className="text-xl font-display font-bold text-[#1B3A47] mb-2">
               No matching hackathons
             </h3>

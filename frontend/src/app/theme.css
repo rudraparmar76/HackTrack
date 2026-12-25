@@ -65,30 +65,10 @@ body:has(.ht-shell) {
   font-weight: 800;
   letter-spacing: -0.026em;
 }
-.ht-event,
-.ht-stats > div {
+.ht-event {
   border-color: #e8dfd3;
   border-radius: 21px;
   box-shadow: 0 4px 12px #4b352409;
-}
-.ht-stats > div {
-  background: linear-gradient(112deg, var(--wash), white 88%);
-}
-.ht-stats > div:nth-child(1) {
-  --wash: #e7f5ee;
-}
-.ht-stats > div:nth-child(2) {
-  --wash: #ffebd7;
-}
-.ht-stats > div:nth-child(3) {
-  --wash: #f1eafd;
-}
-.ht-stats > div:nth-child(4) {
-  --wash: #ffebe7;
-}
-.ht-stats dd {
-  font-weight: 900;
-  letter-spacing: -0.04em;
 }
 .ht-event-header > div:first-child {
   border-radius: inherit;
@@ -251,21 +231,20 @@ body:has(.ht-shell) {
   .ht-filters [aria-expanded="true"] svg.lucide-chevron-down {
     rotate: 180deg;
   }
-  .ht-event,
-  .ht-stats > div {
+  .ht-event {
     animation: ht-reveal 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
     transition:
       translate 0.24s,
       box-shadow 0.24s,
       border-color 0.24s;
   }
-  :is(.ht-event, .ht-stats > div):nth-child(2) {
+  .ht-event:nth-child(2) {
     animation-delay: 45ms;
   }
-  :is(.ht-event, .ht-stats > div):nth-child(3) {
+  .ht-event:nth-child(3) {
     animation-delay: 90ms;
   }
-  :is(.ht-event, .ht-stats > div):nth-child(4) {
+  .ht-event:nth-child(4) {
     animation-delay: 135ms;
   }
   .ht-nav a svg,

@@ -10,7 +10,7 @@ test("every tool is reachable by goal, name and a fixed destination", () => {
     "utf8",
   );
   const tabs = [...page.matchAll(/<TabsContent value="([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(found.length, 25);
+  assert.equal(found.length, 31);
   assert.equal(matches("autofill", 0)[0][1].section, "project-brief");
   assert.deepEqual(new Set(found.map(([, tool]) => tool.tab).filter(Boolean)), new Set(tabs));
   assert.equal(found.length, entries.length);
@@ -43,6 +43,13 @@ test("topic search covers the ten roadmap features without needing exact names",
     "matching hours": "teammates",
     pitch: "pitch",
     emergency: "war-room",
+    "github activity": "github",
+    "google calendar": "calendar",
+    "daily summary": "analysis",
+    "ai copilot": "copilot",
+    "automatic reminders": "automation",
+    "connected apps": "connections",
+    "pdf": "track",
   }))
     assert.ok(
       matches(q, 0).some(([id]) => id === key),

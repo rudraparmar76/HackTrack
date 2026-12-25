@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { safeWebUrl } from "@/lib/urls";
 
-export default function EventMark({ name, url, large = false }: {
+export default function EventMark({ name, url, large = false, hideFallback = false }: {
   name: string;
   url: string | null;
   large?: boolean;
+  hideFallback?: boolean;
 }) {
   const [failed, setFailed] = useState<string>();
   const image = safeWebUrl(url);
+  if (hideFallback && (!image || image === failed)) return null;
   return (
     <div aria-hidden="true" className={`grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#eee4db] bg-[#fffaf5] ${large ? "size-16 sm:size-20" : "size-14"}`}>
       {image && image !== failed ? (

@@ -136,14 +136,14 @@ export function FirstVisit() {
       <div className="flex flex-wrap items-center justify-between gap-6 bg-[#1b3a47] px-6 py-8 sm:p-10">
         <div className="max-w-lg space-y-4">
           <p className="flex items-center gap-2 text-sm font-bold text-[#ffcca4]">
-            <Compass size={18} />
             Welcome to HackTrack
           </p>
           <h2 id="welcome-heading" className="text-3xl font-bold leading-tight !text-white">
             Track your first hackathon
           </h2>
           <p className="leading-7 text-[#e4f0f1]">
-            Find an event or bring your own link. You’ll get a workspace for your team, project and deadlines.
+            Find an event or import a link, PDF or screenshot. Your workspace includes a project planner,
+            team tools and an AI Copilot.
           </p>
           <div className={row}>
             <Link
@@ -176,6 +176,13 @@ export function FirstVisit() {
             ))}
           </ol>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eee4db] p-6">
+        <div className="max-w-xl">
+          <h3 className="font-bold">GitHub and Google Calendar</h3>
+          <p className={muted}>Connect your accounts now. Once you track an event, sync deadlines and opt in to daily AI progress summaries.</p>
+        </div>
+        <Link href="/settings#connections" className={styles.secondary}>Connected apps <ArrowRight size={16} /></Link>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 p-6">
         <div>
@@ -274,10 +281,10 @@ export default function FeatureGuide({
     setOpen(false);
     onPick?.(key);
   }
-  function action(key: ToolKey, text: string, compact = false, tone = 0) {
+  function action(key: ToolKey, text: string, compact = false) {
     const tool = findTool(key)!;
     const href =
-      tool.path ||
+      tool.path ? tool.path + (tool.section ? "#" + tool.section : "") :
       (!workspace && event ? "/hackathon/" + encodeURIComponent(event.id) + "?tool=" + key : null);
     const content = compact ? (
       <>
@@ -286,9 +293,6 @@ export default function FeatureGuide({
       </>
     ) : (
       <>
-        <span className={guide.tile} data-tone={tone % 4}>
-          <tool.icon size={22} aria-hidden />
-        </span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-extrabold">{text}</span>
           <span className="mt-1 block text-sm leading-5 text-[#506672]">{tool.detail}</span>
@@ -472,7 +476,7 @@ export default function FeatureGuide({
                   type="search"
                   aria-label="Search features"
                   value={search}
-                  placeholder="Try “pitch”, “deadline” or “team”"
+                  placeholder="Try “GitHub”, “calendar” or “pitch”"
                   onChange={(e) => {
                     setSearch(e.target.value);
                     list.current?.scrollTo(0, 0);
@@ -499,7 +503,7 @@ export default function FeatureGuide({
                 <p aria-live="polite" className="sr-only">
                   {results.length} features
                 </p>
-                {results.map(([key, tool], i) => action(key, tool.title, false, i))}
+                {results.map(([key, tool]) => action(key, tool.title))}
                 {!results.length && (
                   <div className="p-3">
                     <p>No matching features.</p>

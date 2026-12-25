@@ -34,9 +34,7 @@
   position: relative;
   padding: 24px var(--pad) 23px;
   color: white;
-  background:
-    url("/walkthrough/trail.svg") right bottom / auto 100% no-repeat,
-    linear-gradient(107deg, #183848 20%, #285965);
+  background: linear-gradient(107deg, #183848 20%, #285965);
 }
 .title {
   color: #fff;
@@ -147,28 +145,6 @@
   transition: transform 0.15s;
   color: #66808a;
 }
-.tile {
-  width: 48px;
-  height: 48px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  background: #ffebda;
-  color: #a24b1a;
-  border-radius: 15px;
-}
-.tile[data-tone="1"] {
-  background: #eee9ff;
-  color: #654da2;
-}
-.tile[data-tone="2"] {
-  background: #dff3ea;
-  color: #256348;
-}
-.tile[data-tone="3"] {
-  background: #e2efff;
-  color: #345f9d;
-}
 .actions {
   display: flex;
   gap: 18px;
@@ -214,9 +190,6 @@
 @media (max-width: 600px) {
   .banner {
     padding-block: 19px;
-    background-size:
-      auto 72%,
-      cover;
   }
   .title {
     font-size: 22px;
@@ -236,19 +209,13 @@
     grid-column: span 2;
     padding-inline: 4px;
   }
-  .goals button:nth-child(n+4) {
-    grid-column: span 3;
-  }
+
   .tool {
     gap: 10px;
     padding: 12px;
     align-items: flex-start;
   }
-  .tile {
-    width: 39px;
-    height: 39px;
-    border-radius: 12px;
-  }
+
   .arrow {
     align-self: center;
   }

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Check, ChevronDown, GitCommitHorizontal, Sparkles } from "lucide-react";
+import { Check, ChevronDown, GitCommitHorizontal } from "lucide-react";
 import styles from "./workspace.module.css";
 
 export type BoardTask = { id: string; title: string; status: string; priority: string };
@@ -30,7 +30,6 @@ export function ProgressAnalysis({ analysis, name, busy, toggle, tasks, complete
   const [skipped, setSkipped] = useState<string[]>([]);
   const heading = (
     <h3 className="flex items-center gap-2 text-lg font-bold">
-      <Sparkles size={18} aria-hidden />
       AI progress analysis
     </h3>
   );

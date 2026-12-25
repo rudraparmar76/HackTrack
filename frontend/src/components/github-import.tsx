@@ -137,7 +137,7 @@ export default function GithubImport({ workspace, onTrack }: { workspace: string
     );
   }
   return (
-    <details className="rounded-2xl border border-[#e8dfd3] bg-[#fffbf5] p-3 text-sm">
+    <details id={onTrack ? "repository-picker" : undefined} className="rounded-2xl border border-[#e8dfd3] bg-[#fffbf5] p-3 text-sm">
       <summary className="cursor-pointer font-bold">
         <Github size={16} className="mr-1 inline" />
         {onTrack ? "Choose a repository" : "Import from GitHub"}

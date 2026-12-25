@@ -1,7 +1,7 @@
 "use client";
 import { CalendarConnection } from "./connections";
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronDown, WandSparkles, RefreshCw, Send } from "lucide-react";
+import { CalendarDays, ChevronDown, RefreshCw, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { calendar, milestones, type Dates } from "@/lib/calendar";
 import type { ToolKey } from "@/lib/feature-guide";
@@ -110,11 +110,8 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
   return (
-    <details className={styles.panel + " group"}>
+    <details id="event-automation" className={styles.panel + " group"}>
       <summary className="flex cursor-pointer list-none items-center gap-3">
-        <span className="rounded-xl bg-[#f1eafa] p-2.5 text-[#654785]">
-          <WandSparkles size={20} />
-        </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-bold">Automation &amp; AI Copilot</h2>
           <p className="text-sm text-[#506977]" role="status">
@@ -208,6 +205,7 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
             </>
           )}
           <form
+            id="event-copilot"
             className="space-y-2"
             onSubmit={(e) => {
               e.preventDefault();
@@ -241,7 +239,6 @@ export function EventAutomation({ event, open }: { event: Dates; open: (key: Too
               className="space-y-3 rounded-2xl border border-[#e3d8ef] bg-[#faf7ff] p-4 [overflow-wrap:anywhere]"
             >
               <h3 className="flex items-center gap-2 font-bold text-[#654785]">
-                <WandSparkles size={16} />
                 {answer.restricted
                   ? "Hackathon questions only"
                   : answer.ai

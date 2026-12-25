@@ -15,6 +15,9 @@ export function ConnectedApps() {
   const token = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let current = true;
+    if (window.location.hash === "#connections") {
+      document.getElementById("connections")?.focus();
+    }
     connection<Connections>({ operation: "status" })
       .then((value) => {
         if (!current) return;
@@ -58,7 +61,7 @@ export function ConnectedApps() {
     }
   }
   return (
-    <section id="connections" className={styles.panel + " space-y-4 scroll-mt-20 md:col-span-full"}>
+    <section id="connections" tabIndex={-1} className={styles.panel + " space-y-4 scroll-mt-20 md:col-span-full"}>
       <h2 className="flex items-center gap-2 text-xl font-bold">
         <Plug size={20} />
         Connected apps
@@ -267,12 +270,14 @@ export function CalendarConnection({ id, hasDates }: { id: string; hasDates: boo
   }
   return (
     <details
+      id="event-calendar"
       className="rounded-xl border bg-[#fffbf5] p-3"
       onToggle={(e) => {
         if (e.currentTarget.open && !loaded && !busy) void run("status");
       }}
     >
       <summary className="cursor-pointer font-bold">Connect a calendar</summary>
+      {!hasDates && <p className="mt-3">No dates to sync yet. The event owner can add dates using Edit in the workspace.</p>}
       {loaded && (
         <div className="mt-3 space-y-3">
           {google ? (
